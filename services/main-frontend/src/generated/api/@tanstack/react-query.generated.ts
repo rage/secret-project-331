@@ -15,6 +15,8 @@ import { client } from "../client.generated"
 import {
   addCodeGiveawayCodes,
   addCoursePlanMember,
+  addLtiPlatformDeployment,
+  addLtiToolDeployment,
   addRole,
   addTeacherGradingForExamSubmission,
   adjustCourseDesignerSchedule,
@@ -56,11 +58,14 @@ import {
   authorizeOauthPost,
   changeRole,
   changeUserPassword,
+  checkLtiPlatformConnection,
+  checkLtiTool,
   chooseMyCertificate,
   chooseMyMoocfiCompletionCertificate,
   claimStudentNumberVerificationToken,
   configureChatbot,
   confirmCourseSuspectedCheater,
+  confirmLtiLink,
   confirmMyEnrolment,
   confirmMyMoocfiCompletionEnrolment,
   continueMoocfiHandoff,
@@ -84,6 +89,10 @@ import {
   createExerciseRepository,
   createExerciseService,
   createExternalCourse,
+  createLtiPlatformDraft,
+  createLtiPlatformRegistration,
+  createLtiPlatformRegistrationLink,
+  createLtiToolRegistration,
   createMyMoocfiHandoff,
   createOrganization,
   createOrganizationExam,
@@ -110,6 +119,10 @@ import {
   deleteExternalCourse,
   deleteGlossaryTerm,
   deleteLanguageVersionProblemDismissal,
+  deleteLtiPlatformDeployment,
+  deleteLtiPlatformRegistration,
+  deleteLtiToolDeployment,
+  deleteLtiToolRegistration,
   deleteOrganizationImage,
   deletePage,
   deletePageAudioFile,
@@ -142,6 +155,7 @@ import {
   exportExerciseDefinitionsCsv,
   extendCourseDesignerStage,
   finalizeCourseDesignerSchedule,
+  findLtiLinks,
   generateCertificate,
   getAccountLinkingCourseEnrolees,
   getAccountLinkingCourses,
@@ -213,6 +227,8 @@ import {
   getCourseLanguageVersions,
   getCourseLinkableExams,
   getCourseLinkedExams,
+  getCourseLtiLinkScores,
+  getCourseLtiPublications,
   getCourseModelSolutionSettings,
   getCourseModule,
   getCourseModuleCompletion,
@@ -268,6 +284,8 @@ import {
   getEmailVerificationCodeForTestMode,
   getExam,
   getExamExercises,
+  getExamLtiPublications,
+  getExamLtiScores,
   getExamSubmissionsWithExamId,
   getExamSubmissionsWithExerciseId,
   getExamUserExerciseStateInfo,
@@ -295,6 +313,16 @@ import {
   getLanguageVersionSplitPreview,
   getLanguageVersionStructure,
   getLanguageVersionSuggestions,
+  getLtiAdminSettings,
+  getLtiLinksOfUser,
+  getLtiPlatformRegistration,
+  getLtiPlatformSetupValues,
+  getLtiSignUpPrefill,
+  getLtiStatus,
+  getLtiToolOfExercise,
+  getLtiToolOnPage,
+  getLtiToolRegistration,
+  getLtiToolSetupValues,
   getMoocfiCourseLink,
   getMyCertificates,
   getMyCourses,
@@ -331,6 +359,7 @@ import {
   getOrganizationExamByExamId,
   getOrganizationExams,
   getOrganizations,
+  getOwnLtiLinks,
   getPageAudioFiles,
   getPageHistory,
   getPageHistoryCount,
@@ -407,11 +436,22 @@ import {
   listCreditRegistrationIdsForAdmin,
   listCreditRegistrationPhases,
   listCreditRegistrationsForAdmin,
+  listLtiCourseLineItems,
+  listLtiLaunches,
+  listLtiLineItemScoreLog,
+  listLtiPlatformRegistrations,
+  listLtiServiceCalls,
+  listLtiToolGrantableScopes,
+  listLtiToolRegistrations,
   listOwnSubmissionShares,
   listSuotarApiCalls,
   listVerifiedStudentNumbersForAdmin,
+  lookAtLtiLaunch,
   markFeedbackAsRead,
   newCourseDesignerAssistantConversation,
+  openLtiLaunch,
+  openLtiPicker,
+  openLtiPickerCourse,
   type Options,
   postLanguageVersionCounterpart,
   postLanguageVersionExerciseLinks,
@@ -425,17 +465,22 @@ import {
   previewStudentNumberVerificationToken,
   processEditProposal,
   publishAgentChangeset,
+  publishCourseToLtiPlatform,
+  publishExamToLtiPlatform,
   receivePlaygroundGrading,
   recheckCreditRegistrationEnrolment,
   recordMyEnrolmentPageVisit,
   recordMyMoocfiCompletionEnrolmentPageVisit,
   releaseExamGrades,
   removeCoursePlanMember,
+  removeLtiLinkOfUser,
+  removeOwnLtiLink,
   removeRole,
   reprocessCourseCompletions,
   requestCreditRegistrationEnrolmentRecheck,
   requestEmailVerificationCode,
   resendCourseCreditRegistrationLinkingEmail,
+  resendLtiScores,
   resetCourseProgressForEveryone,
   resetCourseProgressForTeacherThemselves,
   resetExercisesForSelectedUsers,
@@ -460,13 +505,18 @@ import {
   setCourseDesignerTaskAssignee,
   setCourseDesignerWeeklyDigestSubscription,
   setCourseJoinCode,
+  setCourseLtiReportMode,
   setCourseModuleCertificateGeneration,
   setExamCourse,
+  setLtiPlatformRegistrationState,
+  setLtiScoresStopped,
+  setLtiToolRegistrationState,
   setMyCreditJustification,
   setMyEnrolmentRoute,
   setMyMoocfiCompletionCreditJustification,
   setMyMoocfiCompletionEnrolmentRoute,
   softDeleteOrganization,
+  submitLtiPicker,
   syncExerciseRepository,
   teacherLockStudentChapter,
   teacherSetStudentChapterStatus,
@@ -474,6 +524,8 @@ import {
   unarchiveCourseDesignerPlan,
   unhideCourseFromMyCourses,
   unlinkMyStudentNumber,
+  unpublishCourseFromLtiPlatform,
+  unpublishExamFromLtiPlatform,
   unsetExamCourse,
   updateCertificateConfiguration,
   updateChapter,
@@ -493,6 +545,9 @@ import {
   updateExternalCourse,
   updateGeneratedCertificate,
   updateGlossaryTerm,
+  updateLtiPlatformDraft,
+  updateLtiPlatformRegistration,
+  updateLtiToolRegistration,
   updateMetadata,
   updateOrganization,
   updateOrganizationImage,
@@ -514,6 +569,10 @@ import type {
   AddCodeGiveawayCodesResponse,
   AddCoursePlanMemberData,
   AddCoursePlanMemberResponse,
+  AddLtiPlatformDeploymentData,
+  AddLtiPlatformDeploymentResponse,
+  AddLtiToolDeploymentData,
+  AddLtiToolDeploymentResponse,
   AddRoleData,
   AddTeacherGradingForExamSubmissionData,
   AddTeacherGradingForExamSubmissionResponse,
@@ -582,6 +641,10 @@ import type {
   ChangeRoleData,
   ChangeUserPasswordData,
   ChangeUserPasswordResponse,
+  CheckLtiPlatformConnectionData,
+  CheckLtiPlatformConnectionResponse,
+  CheckLtiToolData,
+  CheckLtiToolResponse,
   ChooseMyCertificateData,
   ChooseMyCertificateResponse,
   ChooseMyMoocfiCompletionCertificateData,
@@ -590,6 +653,8 @@ import type {
   ConfigureChatbotData,
   ConfigureChatbotResponse,
   ConfirmCourseSuspectedCheaterData,
+  ConfirmLtiLinkData,
+  ConfirmLtiLinkResponse,
   ConfirmMyEnrolmentData,
   ConfirmMyEnrolmentResponse,
   ConfirmMyMoocfiCompletionEnrolmentData,
@@ -632,6 +697,14 @@ import type {
   CreateExerciseServiceResponse,
   CreateExternalCourseData,
   CreateExternalCourseResponse,
+  CreateLtiPlatformDraftData,
+  CreateLtiPlatformDraftResponse,
+  CreateLtiPlatformRegistrationData,
+  CreateLtiPlatformRegistrationLinkData,
+  CreateLtiPlatformRegistrationLinkResponse,
+  CreateLtiPlatformRegistrationResponse,
+  CreateLtiToolRegistrationData,
+  CreateLtiToolRegistrationResponse,
   CreateMyMoocfiHandoffData,
   CreateMyMoocfiHandoffResponse,
   CreateOrganizationData,
@@ -672,6 +745,10 @@ import type {
   DeleteExternalCourseResponse,
   DeleteGlossaryTermData,
   DeleteLanguageVersionProblemDismissalData,
+  DeleteLtiPlatformDeploymentData,
+  DeleteLtiPlatformRegistrationData,
+  DeleteLtiToolDeploymentData,
+  DeleteLtiToolRegistrationData,
   DeleteOrganizationImageData,
   DeletePageAudioFileData,
   DeletePageData,
@@ -729,6 +806,8 @@ import type {
   ExtendCourseDesignerStageResponse,
   FinalizeCourseDesignerScheduleData,
   FinalizeCourseDesignerScheduleResponse,
+  FindLtiLinksData,
+  FindLtiLinksResponse,
   GenerateCertificateData,
   GenerateCertificateResponse,
   GetAccountLinkingCourseEnroleesData,
@@ -865,6 +944,10 @@ import type {
   GetCourseLinkableExamsResponse,
   GetCourseLinkedExamsData,
   GetCourseLinkedExamsResponse,
+  GetCourseLtiLinkScoresData,
+  GetCourseLtiLinkScoresResponse,
+  GetCourseLtiPublicationsData,
+  GetCourseLtiPublicationsResponse,
   GetCourseModelSolutionSettingsData,
   GetCourseModelSolutionSettingsResponse,
   GetCourseModuleCompletionData,
@@ -974,6 +1057,10 @@ import type {
   GetExamData,
   GetExamExercisesData,
   GetExamExercisesResponse,
+  GetExamLtiPublicationsData,
+  GetExamLtiPublicationsResponse,
+  GetExamLtiScoresData,
+  GetExamLtiScoresResponse,
   GetExamResponse,
   GetExamSubmissionsWithExamIdData,
   GetExamSubmissionsWithExamIdResponse,
@@ -1029,6 +1116,26 @@ import type {
   GetLanguageVersionStructureResponse,
   GetLanguageVersionSuggestionsData,
   GetLanguageVersionSuggestionsResponse,
+  GetLtiAdminSettingsData,
+  GetLtiAdminSettingsResponse,
+  GetLtiLinksOfUserData,
+  GetLtiLinksOfUserResponse,
+  GetLtiPlatformRegistrationData,
+  GetLtiPlatformRegistrationResponse,
+  GetLtiPlatformSetupValuesData,
+  GetLtiPlatformSetupValuesResponse,
+  GetLtiSignUpPrefillData,
+  GetLtiSignUpPrefillResponse,
+  GetLtiStatusData,
+  GetLtiStatusResponse,
+  GetLtiToolOfExerciseData,
+  GetLtiToolOfExerciseResponse,
+  GetLtiToolOnPageData,
+  GetLtiToolOnPageResponse,
+  GetLtiToolRegistrationData,
+  GetLtiToolRegistrationResponse,
+  GetLtiToolSetupValuesData,
+  GetLtiToolSetupValuesResponse,
   GetMoocfiCourseLinkData,
   GetMoocfiCourseLinkResponse,
   GetMyCertificatesData,
@@ -1098,6 +1205,8 @@ import type {
   GetOrganizationResponse,
   GetOrganizationsData,
   GetOrganizationsResponse,
+  GetOwnLtiLinksData,
+  GetOwnLtiLinksResponse,
   GetPageAudioFilesData,
   GetPageAudioFilesResponse,
   GetPageHistoryCountData,
@@ -1248,15 +1357,37 @@ import type {
   ListCreditRegistrationPhasesResponse,
   ListCreditRegistrationsForAdminData,
   ListCreditRegistrationsForAdminResponse,
+  ListLtiCourseLineItemsData,
+  ListLtiCourseLineItemsResponse,
+  ListLtiLaunchesData,
+  ListLtiLaunchesResponse,
+  ListLtiLineItemScoreLogData,
+  ListLtiLineItemScoreLogResponse,
+  ListLtiPlatformRegistrationsData,
+  ListLtiPlatformRegistrationsResponse,
+  ListLtiServiceCallsData,
+  ListLtiServiceCallsResponse,
+  ListLtiToolGrantableScopesData,
+  ListLtiToolGrantableScopesResponse,
+  ListLtiToolRegistrationsData,
+  ListLtiToolRegistrationsResponse,
   ListOwnSubmissionSharesData,
   ListOwnSubmissionSharesResponse,
   ListSuotarApiCallsData,
   ListSuotarApiCallsResponse,
   ListVerifiedStudentNumbersForAdminData,
   ListVerifiedStudentNumbersForAdminResponse,
+  LookAtLtiLaunchData,
+  LookAtLtiLaunchResponse,
   MarkFeedbackAsReadData,
   NewCourseDesignerAssistantConversationData,
   NewCourseDesignerAssistantConversationResponse,
+  OpenLtiLaunchData,
+  OpenLtiLaunchResponse,
+  OpenLtiPickerCourseData,
+  OpenLtiPickerCourseResponse,
+  OpenLtiPickerData,
+  OpenLtiPickerResponse,
   PostLanguageVersionCounterpartData,
   PostLanguageVersionCounterpartResponse,
   PostLanguageVersionExerciseLinksData,
@@ -1279,6 +1410,8 @@ import type {
   ProcessEditProposalData,
   PublishAgentChangesetData,
   PublishAgentChangesetResponse,
+  PublishCourseToLtiPlatformData,
+  PublishExamToLtiPlatformData,
   ReceivePlaygroundGradingData,
   RecheckCreditRegistrationEnrolmentData,
   RecheckCreditRegistrationEnrolmentResponse,
@@ -1287,6 +1420,8 @@ import type {
   ReleaseExamGradesData,
   RemoveCoursePlanMemberData,
   RemoveCoursePlanMemberResponse,
+  RemoveLtiLinkOfUserData,
+  RemoveOwnLtiLinkData,
   RemoveRoleData,
   ReprocessCourseCompletionsData,
   ReprocessCourseCompletionsResponse,
@@ -1296,6 +1431,7 @@ import type {
   RequestEmailVerificationCodeResponse,
   ResendCourseCreditRegistrationLinkingEmailData,
   ResendCourseCreditRegistrationLinkingEmailResponse,
+  ResendLtiScoresData,
   ResetCourseProgressForEveryoneData,
   ResetCourseProgressForEveryoneResponse,
   ResetCourseProgressForTeacherThemselvesData,
@@ -1342,9 +1478,15 @@ import type {
   SetCourseDesignerWeeklyDigestSubscriptionData,
   SetCourseDesignerWeeklyDigestSubscriptionResponse,
   SetCourseJoinCodeData,
+  SetCourseLtiReportModeData,
   SetCourseModuleCertificateGenerationData,
   SetCourseModuleCertificateGenerationResponse,
   SetExamCourseData,
+  SetLtiPlatformRegistrationStateData,
+  SetLtiPlatformRegistrationStateResponse,
+  SetLtiScoresStoppedData,
+  SetLtiToolRegistrationStateData,
+  SetLtiToolRegistrationStateResponse,
   SetMyCreditJustificationData,
   SetMyCreditJustificationResponse,
   SetMyEnrolmentRouteData,
@@ -1353,6 +1495,8 @@ import type {
   SetMyMoocfiCompletionCreditJustificationResponse,
   SetMyMoocfiCompletionEnrolmentRouteData,
   SoftDeleteOrganizationData,
+  SubmitLtiPickerData,
+  SubmitLtiPickerResponse,
   SyncExerciseRepositoryData,
   SyncExerciseRepositoryResponse,
   TeacherLockStudentChapterData,
@@ -1366,6 +1510,8 @@ import type {
   UnhideCourseFromMyCoursesData,
   UnlinkMyStudentNumberData,
   UnlinkMyStudentNumberResponse,
+  UnpublishCourseFromLtiPlatformData,
+  UnpublishExamFromLtiPlatformData,
   UnsetExamCourseData,
   UpdateCertificateConfigurationData,
   UpdateCertificateConfigurationResponse,
@@ -1398,6 +1544,12 @@ import type {
   UpdateGeneratedCertificateData,
   UpdateGeneratedCertificateResponse,
   UpdateGlossaryTermData,
+  UpdateLtiPlatformDraftData,
+  UpdateLtiPlatformDraftResponse,
+  UpdateLtiPlatformRegistrationData,
+  UpdateLtiPlatformRegistrationResponse,
+  UpdateLtiToolRegistrationData,
+  UpdateLtiToolRegistrationResponse,
   UpdateMetadataData,
   UpdateMetadataResponse,
   UpdateOrganizationData,
@@ -10283,37 +10435,8 @@ export const getCreditRegistrationSettingsOptions = (
     queryKey: getCreditRegistrationSettingsQueryKey(options),
   })
 
-export const previewStudentNumberVerificationTokenQueryKey = (
-  options: Options<PreviewStudentNumberVerificationTokenData>,
-) => createQueryKey("previewStudentNumberVerificationToken", options)
-
 /**
- * GET `/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}` - What the
- * mailed link would link, without linking it.
- *
- * Writes nothing: the link has to survive a mail scanner fetching it.
- */
-export const previewStudentNumberVerificationTokenOptions = (
-  options: Options<PreviewStudentNumberVerificationTokenData>,
-) =>
-  queryOptions<
-    PreviewStudentNumberVerificationTokenResponse,
-    DefaultError,
-    PreviewStudentNumberVerificationTokenResponse,
-    ReturnType<typeof previewStudentNumberVerificationTokenQueryKey>
-  >({
-    queryFn: async ({ queryKey, signal }) =>
-      await previewStudentNumberVerificationToken({
-        ...options,
-        ...queryKey[0],
-        signal,
-        throwOnError: true,
-      }),
-    queryKey: previewStudentNumberVerificationTokenQueryKey(options),
-  })
-
-/**
- * POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}/claim` - Spends
+ * POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/claim` - Spends
  * a mailed link and links the student number to the signed-in account.
  *
  * Any signed-in account may claim any valid token: holding it proves control of the Sisu-held mailbox,
@@ -10334,6 +10457,34 @@ export const claimStudentNumberVerificationTokenMutation = (
   > = {
     mutationFn: async (fnOptions) =>
       await claimStudentNumberVerificationToken({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/preview` - What the
+ * mailed link would link, without linking it.
+ *
+ * Writes nothing: the link has to survive a mail scanner opening it.
+ */
+export const previewStudentNumberVerificationTokenMutation = (
+  options?: Partial<Options<PreviewStudentNumberVerificationTokenData>>,
+): UseMutationOptions<
+  PreviewStudentNumberVerificationTokenResponse,
+  DefaultError,
+  Options<PreviewStudentNumberVerificationTokenData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PreviewStudentNumberVerificationTokenResponse,
+    DefaultError,
+    Options<PreviewStudentNumberVerificationTokenData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await previewStudentNumberVerificationToken({
         ...options,
         ...fnOptions,
         throwOnError: true,
@@ -11991,6 +12142,1462 @@ export const getLanguageVersionAiSuggestionsOptions = (
       }),
     queryKey: getLanguageVersionAiSuggestionsQueryKey(options),
   })
+
+export const getCourseLtiPublicationsQueryKey = (options: Options<GetCourseLtiPublicationsData>) =>
+  createQueryKey("getCourseLtiPublications", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/course-publications/{course_id}` - The platforms the course is or can
+ * be published to.
+ */
+export const getCourseLtiPublicationsOptions = (options: Options<GetCourseLtiPublicationsData>) =>
+  queryOptions<
+    GetCourseLtiPublicationsResponse,
+    DefaultError,
+    GetCourseLtiPublicationsResponse,
+    ReturnType<typeof getCourseLtiPublicationsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseLtiPublications({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseLtiPublicationsQueryKey(options),
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}` -
+ * Stops new launches from the platform. Learners who already opened the course from it keep their
+ * access. Requires the right to edit every language version of the course.
+ */
+export const unpublishCourseFromLtiPlatformMutation = (
+  options?: Partial<Options<UnpublishCourseFromLtiPlatformData>>,
+): UseMutationOptions<unknown, DefaultError, Options<UnpublishCourseFromLtiPlatformData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<UnpublishCourseFromLtiPlatformData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await unpublishCourseFromLtiPlatform({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * PUT `/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}` - Lets
+ * the platform open the course and everything in it, or changes the settings if it already can.
+ *
+ * Only for an active platform, unless the course is already published to it.
+ * Requires the right to edit every language version of the course.
+ */
+export const publishCourseToLtiPlatformMutation = (
+  options?: Partial<Options<PublishCourseToLtiPlatformData>>,
+): UseMutationOptions<unknown, DefaultError, Options<PublishCourseToLtiPlatformData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<PublishCourseToLtiPlatformData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await publishCourseToLtiPlatform({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * PUT `/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}/report-mode` -
+ * Changes what a link to the whole course reports to the platform. If scores are sent there, those of
+ * everyone who has opened such a link are sent again.
+ *
+ * Requires the right to edit every language version of the course.
+ */
+export const setCourseLtiReportModeMutation = (
+  options?: Partial<Options<SetCourseLtiReportModeData>>,
+): UseMutationOptions<unknown, DefaultError, Options<SetCourseLtiReportModeData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<SetCourseLtiReportModeData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await setCourseLtiReportMode({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getExamLtiPublicationsQueryKey = (options: Options<GetExamLtiPublicationsData>) =>
+  createQueryKey("getExamLtiPublications", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/exam-publications/{exam_id}` - The platforms the exam is or can be
+ * published to.
+ */
+export const getExamLtiPublicationsOptions = (options: Options<GetExamLtiPublicationsData>) =>
+  queryOptions<
+    GetExamLtiPublicationsResponse,
+    DefaultError,
+    GetExamLtiPublicationsResponse,
+    ReturnType<typeof getExamLtiPublicationsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getExamLtiPublications({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getExamLtiPublicationsQueryKey(options),
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}` - Stops
+ * new launches from the platform. Students who already opened the exam from it stay eligible.
+ */
+export const unpublishExamFromLtiPlatformMutation = (
+  options?: Partial<Options<UnpublishExamFromLtiPlatformData>>,
+): UseMutationOptions<unknown, DefaultError, Options<UnpublishExamFromLtiPlatformData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<UnpublishExamFromLtiPlatformData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await unpublishExamFromLtiPlatform({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * PUT `/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}` - Lets the
+ * platform open the exam, or changes the settings if it already can.
+ *
+ * Only for an active platform, unless the exam is already published to it.
+ */
+export const publishExamToLtiPlatformMutation = (
+  options?: Partial<Options<PublishExamToLtiPlatformData>>,
+): UseMutationOptions<unknown, DefaultError, Options<PublishExamToLtiPlatformData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<PublishExamToLtiPlatformData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await publishExamToLtiPlatform({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const listLtiLaunchesQueryKey = (options?: Options<ListLtiLaunchesData>) =>
+  createQueryKey("listLtiLaunches", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/launches` - A page of the launch log, newest first.
+ */
+export const listLtiLaunchesOptions = (options?: Options<ListLtiLaunchesData>) =>
+  queryOptions<
+    ListLtiLaunchesResponse,
+    DefaultError,
+    ListLtiLaunchesResponse,
+    ReturnType<typeof listLtiLaunchesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await listLtiLaunches({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: listLtiLaunchesQueryKey(options),
+  })
+
+export const listLtiLaunchesInfiniteQueryKey = (
+  options?: Options<ListLtiLaunchesData>,
+): QueryKey<Options<ListLtiLaunchesData>> => createQueryKey("listLtiLaunches", options, true)
+
+/**
+ * GET `/api/v0/main-frontend/lti/launches` - A page of the launch log, newest first.
+ */
+export const listLtiLaunchesInfiniteOptions = (options?: Options<ListLtiLaunchesData>) => {
+  const opts = infiniteQueryOptions<
+    ListLtiLaunchesResponse,
+    DefaultError,
+    InfiniteData<ListLtiLaunchesResponse>,
+    QueryKey<Options<ListLtiLaunchesData>>,
+    number | Pick<QueryKey<Options<ListLtiLaunchesData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<
+          QueryKey<Options<ListLtiLaunchesData>>[0],
+          "body" | "headers" | "path" | "query"
+        > =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  page: pageParam,
+                },
+              }
+        const params = createInfiniteParams(queryKey, page)
+        return await listLtiLaunches({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        })
+      },
+      queryKey: listLtiLaunchesInfiniteQueryKey(options),
+    },
+  )
+  return opts as Omit<typeof opts, "initialData">
+}
+
+export const listLtiCourseLineItemsQueryKey = (options: Options<ListLtiCourseLineItemsData>) =>
+  createQueryKey("listLtiCourseLineItems", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/line-items/courses/{course_id}` - The course's line items.
+ */
+export const listLtiCourseLineItemsOptions = (options: Options<ListLtiCourseLineItemsData>) =>
+  queryOptions<
+    ListLtiCourseLineItemsResponse,
+    DefaultError,
+    ListLtiCourseLineItemsResponse,
+    ReturnType<typeof listLtiCourseLineItemsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await listLtiCourseLineItems({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: listLtiCourseLineItemsQueryKey(options),
+  })
+
+export const listLtiLineItemScoreLogQueryKey = (options: Options<ListLtiLineItemScoreLogData>) =>
+  createQueryKey("listLtiLineItemScoreLog", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/line-items/courses/{course_id}/{line_item_id}/score-log` - A page of
+ * the line item's scores that gave no points or took them away, the latest first.
+ */
+export const listLtiLineItemScoreLogOptions = (options: Options<ListLtiLineItemScoreLogData>) =>
+  queryOptions<
+    ListLtiLineItemScoreLogResponse,
+    DefaultError,
+    ListLtiLineItemScoreLogResponse,
+    ReturnType<typeof listLtiLineItemScoreLogQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await listLtiLineItemScoreLog({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: listLtiLineItemScoreLogQueryKey(options),
+  })
+
+export const listLtiLineItemScoreLogInfiniteQueryKey = (
+  options: Options<ListLtiLineItemScoreLogData>,
+): QueryKey<Options<ListLtiLineItemScoreLogData>> =>
+  createQueryKey("listLtiLineItemScoreLog", options, true)
+
+/**
+ * GET `/api/v0/main-frontend/lti/line-items/courses/{course_id}/{line_item_id}/score-log` - A page of
+ * the line item's scores that gave no points or took them away, the latest first.
+ */
+export const listLtiLineItemScoreLogInfiniteOptions = (
+  options: Options<ListLtiLineItemScoreLogData>,
+) => {
+  const opts = infiniteQueryOptions<
+    ListLtiLineItemScoreLogResponse,
+    DefaultError,
+    InfiniteData<ListLtiLineItemScoreLogResponse>,
+    QueryKey<Options<ListLtiLineItemScoreLogData>>,
+    | number
+    | Pick<QueryKey<Options<ListLtiLineItemScoreLogData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<
+          QueryKey<Options<ListLtiLineItemScoreLogData>>[0],
+          "body" | "headers" | "path" | "query"
+        > =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  page: pageParam,
+                },
+              }
+        const params = createInfiniteParams(queryKey, page)
+        return await listLtiLineItemScoreLog({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        })
+      },
+      queryKey: listLtiLineItemScoreLogInfiniteQueryKey(options),
+    },
+  )
+  return opts as Omit<typeof opts, "initialData">
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/picker/course` - What the teacher can pick in one language version of a
+ * course.
+ *
+ * 401 when nobody is signed in.
+ */
+export const openLtiPickerCourseMutation = (
+  options?: Partial<Options<OpenLtiPickerCourseData>>,
+): UseMutationOptions<
+  OpenLtiPickerCourseResponse,
+  DefaultError,
+  Options<OpenLtiPickerCourseData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    OpenLtiPickerCourseResponse,
+    DefaultError,
+    Options<OpenLtiPickerCourseData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await openLtiPickerCourse({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/picker/open` - What the signed-in teacher can pick for the platform.
+ *
+ * 401 when nobody is signed in.
+ */
+export const openLtiPickerMutation = (
+  options?: Partial<Options<OpenLtiPickerData>>,
+): UseMutationOptions<OpenLtiPickerResponse, DefaultError, Options<OpenLtiPickerData>> => {
+  const mutationOptions: UseMutationOptions<
+    OpenLtiPickerResponse,
+    DefaultError,
+    Options<OpenLtiPickerData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await openLtiPicker({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/picker/submit` - Takes the teacher's choice, publishing what is not
+ * published yet. The platform gets it once the returned code is submitted.
+ *
+ * Spends the code once the choice is accepted, so a refused one can be corrected. 401 when nobody is
+ * signed in.
+ */
+export const submitLtiPickerMutation = (
+  options?: Partial<Options<SubmitLtiPickerData>>,
+): UseMutationOptions<SubmitLtiPickerResponse, DefaultError, Options<SubmitLtiPickerData>> => {
+  const mutationOptions: UseMutationOptions<
+    SubmitLtiPickerResponse,
+    DefaultError,
+    Options<SubmitLtiPickerData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await submitLtiPicker({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const listLtiPlatformRegistrationsQueryKey = (
+  options?: Options<ListLtiPlatformRegistrationsData>,
+) => createQueryKey("listLtiPlatformRegistrations", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/platforms`
+ */
+export const listLtiPlatformRegistrationsOptions = (
+  options?: Options<ListLtiPlatformRegistrationsData>,
+) =>
+  queryOptions<
+    ListLtiPlatformRegistrationsResponse,
+    DefaultError,
+    ListLtiPlatformRegistrationsResponse,
+    ReturnType<typeof listLtiPlatformRegistrationsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await listLtiPlatformRegistrations({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: listLtiPlatformRegistrationsQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/platforms`
+ */
+export const createLtiPlatformRegistrationMutation = (
+  options?: Partial<Options<CreateLtiPlatformRegistrationData>>,
+): UseMutationOptions<
+  CreateLtiPlatformRegistrationResponse,
+  DefaultError,
+  Options<CreateLtiPlatformRegistrationData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    CreateLtiPlatformRegistrationResponse,
+    DefaultError,
+    Options<CreateLtiPlatformRegistrationData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await createLtiPlatformRegistration({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/platforms/drafts`
+ */
+export const createLtiPlatformDraftMutation = (
+  options?: Partial<Options<CreateLtiPlatformDraftData>>,
+): UseMutationOptions<
+  CreateLtiPlatformDraftResponse,
+  DefaultError,
+  Options<CreateLtiPlatformDraftData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    CreateLtiPlatformDraftResponse,
+    DefaultError,
+    Options<CreateLtiPlatformDraftData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await createLtiPlatformDraft({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLtiPlatformSetupValuesQueryKey = (
+  options?: Options<GetLtiPlatformSetupValuesData>,
+) => createQueryKey("getLtiPlatformSetupValues", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/platforms/setup-values`
+ */
+export const getLtiPlatformSetupValuesOptions = (
+  options?: Options<GetLtiPlatformSetupValuesData>,
+) =>
+  queryOptions<
+    GetLtiPlatformSetupValuesResponse,
+    DefaultError,
+    GetLtiPlatformSetupValuesResponse,
+    ReturnType<typeof getLtiPlatformSetupValuesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiPlatformSetupValues({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiPlatformSetupValuesQueryKey(options),
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/registrations/platforms/{id}`
+ */
+export const deleteLtiPlatformRegistrationMutation = (
+  options?: Partial<Options<DeleteLtiPlatformRegistrationData>>,
+): UseMutationOptions<unknown, DefaultError, Options<DeleteLtiPlatformRegistrationData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<DeleteLtiPlatformRegistrationData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await deleteLtiPlatformRegistration({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLtiPlatformRegistrationQueryKey = (
+  options: Options<GetLtiPlatformRegistrationData>,
+) => createQueryKey("getLtiPlatformRegistration", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/platforms/{id}`
+ */
+export const getLtiPlatformRegistrationOptions = (
+  options: Options<GetLtiPlatformRegistrationData>,
+) =>
+  queryOptions<
+    GetLtiPlatformRegistrationResponse,
+    DefaultError,
+    GetLtiPlatformRegistrationResponse,
+    ReturnType<typeof getLtiPlatformRegistrationQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiPlatformRegistration({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiPlatformRegistrationQueryKey(options),
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/platforms/{id}`
+ */
+export const updateLtiPlatformRegistrationMutation = (
+  options?: Partial<Options<UpdateLtiPlatformRegistrationData>>,
+): UseMutationOptions<
+  UpdateLtiPlatformRegistrationResponse,
+  DefaultError,
+  Options<UpdateLtiPlatformRegistrationData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateLtiPlatformRegistrationResponse,
+    DefaultError,
+    Options<UpdateLtiPlatformRegistrationData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await updateLtiPlatformRegistration({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments`
+ */
+export const addLtiPlatformDeploymentMutation = (
+  options?: Partial<Options<AddLtiPlatformDeploymentData>>,
+): UseMutationOptions<
+  AddLtiPlatformDeploymentResponse,
+  DefaultError,
+  Options<AddLtiPlatformDeploymentData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AddLtiPlatformDeploymentResponse,
+    DefaultError,
+    Options<AddLtiPlatformDeploymentData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await addLtiPlatformDeployment({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments/{deployment_row_id}`
+ */
+export const deleteLtiPlatformDeploymentMutation = (
+  options?: Partial<Options<DeleteLtiPlatformDeploymentData>>,
+): UseMutationOptions<unknown, DefaultError, Options<DeleteLtiPlatformDeploymentData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<DeleteLtiPlatformDeploymentData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await deleteLtiPlatformDeployment({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/platforms/{id}/draft`
+ */
+export const updateLtiPlatformDraftMutation = (
+  options?: Partial<Options<UpdateLtiPlatformDraftData>>,
+): UseMutationOptions<
+  UpdateLtiPlatformDraftResponse,
+  DefaultError,
+  Options<UpdateLtiPlatformDraftData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateLtiPlatformDraftResponse,
+    DefaultError,
+    Options<UpdateLtiPlatformDraftData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await updateLtiPlatformDraft({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/platforms/{id}/registration-link`
+ *
+ * Cancels the draft's earlier link.
+ */
+export const createLtiPlatformRegistrationLinkMutation = (
+  options?: Partial<Options<CreateLtiPlatformRegistrationLinkData>>,
+): UseMutationOptions<
+  CreateLtiPlatformRegistrationLinkResponse,
+  DefaultError,
+  Options<CreateLtiPlatformRegistrationLinkData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    CreateLtiPlatformRegistrationLinkResponse,
+    DefaultError,
+    Options<CreateLtiPlatformRegistrationLinkData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await createLtiPlatformRegistrationLink({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/platforms/{id}/state`
+ */
+export const setLtiPlatformRegistrationStateMutation = (
+  options?: Partial<Options<SetLtiPlatformRegistrationStateData>>,
+): UseMutationOptions<
+  SetLtiPlatformRegistrationStateResponse,
+  DefaultError,
+  Options<SetLtiPlatformRegistrationStateData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    SetLtiPlatformRegistrationStateResponse,
+    DefaultError,
+    Options<SetLtiPlatformRegistrationStateData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await setLtiPlatformRegistrationState({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLtiAdminSettingsQueryKey = (options?: Options<GetLtiAdminSettingsData>) =>
+  createQueryKey("getLtiAdminSettings", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/settings`
+ */
+export const getLtiAdminSettingsOptions = (options?: Options<GetLtiAdminSettingsData>) =>
+  queryOptions<
+    GetLtiAdminSettingsResponse,
+    DefaultError,
+    GetLtiAdminSettingsResponse,
+    ReturnType<typeof getLtiAdminSettingsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiAdminSettings({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiAdminSettingsQueryKey(options),
+  })
+
+export const listLtiToolRegistrationsQueryKey = (options?: Options<ListLtiToolRegistrationsData>) =>
+  createQueryKey("listLtiToolRegistrations", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/tools`
+ */
+export const listLtiToolRegistrationsOptions = (options?: Options<ListLtiToolRegistrationsData>) =>
+  queryOptions<
+    ListLtiToolRegistrationsResponse,
+    DefaultError,
+    ListLtiToolRegistrationsResponse,
+    ReturnType<typeof listLtiToolRegistrationsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await listLtiToolRegistrations({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: listLtiToolRegistrationsQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/tools`
+ */
+export const createLtiToolRegistrationMutation = (
+  options?: Partial<Options<CreateLtiToolRegistrationData>>,
+): UseMutationOptions<
+  CreateLtiToolRegistrationResponse,
+  DefaultError,
+  Options<CreateLtiToolRegistrationData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    CreateLtiToolRegistrationResponse,
+    DefaultError,
+    Options<CreateLtiToolRegistrationData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await createLtiToolRegistration({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const listLtiToolGrantableScopesQueryKey = (
+  options?: Options<ListLtiToolGrantableScopesData>,
+) => createQueryKey("listLtiToolGrantableScopes", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/tools/grantable-scopes`
+ */
+export const listLtiToolGrantableScopesOptions = (
+  options?: Options<ListLtiToolGrantableScopesData>,
+) =>
+  queryOptions<
+    ListLtiToolGrantableScopesResponse,
+    DefaultError,
+    ListLtiToolGrantableScopesResponse,
+    ReturnType<typeof listLtiToolGrantableScopesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await listLtiToolGrantableScopes({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: listLtiToolGrantableScopesQueryKey(options),
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/registrations/tools/{id}`
+ */
+export const deleteLtiToolRegistrationMutation = (
+  options?: Partial<Options<DeleteLtiToolRegistrationData>>,
+): UseMutationOptions<unknown, DefaultError, Options<DeleteLtiToolRegistrationData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<DeleteLtiToolRegistrationData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await deleteLtiToolRegistration({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLtiToolRegistrationQueryKey = (options: Options<GetLtiToolRegistrationData>) =>
+  createQueryKey("getLtiToolRegistration", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/tools/{id}`
+ */
+export const getLtiToolRegistrationOptions = (options: Options<GetLtiToolRegistrationData>) =>
+  queryOptions<
+    GetLtiToolRegistrationResponse,
+    DefaultError,
+    GetLtiToolRegistrationResponse,
+    ReturnType<typeof getLtiToolRegistrationQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiToolRegistration({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiToolRegistrationQueryKey(options),
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/tools/{id}`
+ */
+export const updateLtiToolRegistrationMutation = (
+  options?: Partial<Options<UpdateLtiToolRegistrationData>>,
+): UseMutationOptions<
+  UpdateLtiToolRegistrationResponse,
+  DefaultError,
+  Options<UpdateLtiToolRegistrationData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateLtiToolRegistrationResponse,
+    DefaultError,
+    Options<UpdateLtiToolRegistrationData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await updateLtiToolRegistration({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/tools/{id}/check` - Checks now whether the tool's
+ * addresses answer.
+ */
+export const checkLtiToolMutation = (
+  options?: Partial<Options<CheckLtiToolData>>,
+): UseMutationOptions<CheckLtiToolResponse, DefaultError, Options<CheckLtiToolData>> => {
+  const mutationOptions: UseMutationOptions<
+    CheckLtiToolResponse,
+    DefaultError,
+    Options<CheckLtiToolData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await checkLtiTool({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/tools/{id}/deployments`
+ */
+export const addLtiToolDeploymentMutation = (
+  options?: Partial<Options<AddLtiToolDeploymentData>>,
+): UseMutationOptions<
+  AddLtiToolDeploymentResponse,
+  DefaultError,
+  Options<AddLtiToolDeploymentData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AddLtiToolDeploymentResponse,
+    DefaultError,
+    Options<AddLtiToolDeploymentData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await addLtiToolDeployment({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/registrations/tools/{id}/deployments/{deployment_id}`
+ */
+export const deleteLtiToolDeploymentMutation = (
+  options?: Partial<Options<DeleteLtiToolDeploymentData>>,
+): UseMutationOptions<unknown, DefaultError, Options<DeleteLtiToolDeploymentData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<DeleteLtiToolDeploymentData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await deleteLtiToolDeployment({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLtiToolSetupValuesQueryKey = (options: Options<GetLtiToolSetupValuesData>) =>
+  createQueryKey("getLtiToolSetupValues", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/tools/{id}/setup-values`
+ */
+export const getLtiToolSetupValuesOptions = (options: Options<GetLtiToolSetupValuesData>) =>
+  queryOptions<
+    GetLtiToolSetupValuesResponse,
+    DefaultError,
+    GetLtiToolSetupValuesResponse,
+    ReturnType<typeof getLtiToolSetupValuesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiToolSetupValues({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiToolSetupValuesQueryKey(options),
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/tools/{id}/state`
+ */
+export const setLtiToolRegistrationStateMutation = (
+  options?: Partial<Options<SetLtiToolRegistrationStateData>>,
+): UseMutationOptions<
+  SetLtiToolRegistrationStateResponse,
+  DefaultError,
+  Options<SetLtiToolRegistrationStateData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    SetLtiToolRegistrationStateResponse,
+    DefaultError,
+    Options<SetLtiToolRegistrationStateData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await setLtiToolRegistrationState({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getCourseLtiLinkScoresQueryKey = (options: Options<GetCourseLtiLinkScoresData>) =>
+  createQueryKey("getCourseLtiLinkScores", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/score-deliveries/courses/:course_id` - The platform links that scores of the course are sent through, with how many learners' scores wait or were given up.
+ *
+ * Covers every language version, so it requires the right to teach all of them.
+ */
+export const getCourseLtiLinkScoresOptions = (options: Options<GetCourseLtiLinkScoresData>) =>
+  queryOptions<
+    GetCourseLtiLinkScoresResponse,
+    DefaultError,
+    GetCourseLtiLinkScoresResponse,
+    ReturnType<typeof getCourseLtiLinkScoresQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseLtiLinkScores({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseLtiLinkScoresQueryKey(options),
+  })
+
+export const getExamLtiScoresQueryKey = (options: Options<GetExamLtiScoresData>) =>
+  createQueryKey("getExamLtiScores", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/score-deliveries/exams/:exam_id` - The links that open the exam, and the name and score of each learner who has opened one.
+ */
+export const getExamLtiScoresOptions = (options: Options<GetExamLtiScoresData>) =>
+  queryOptions<
+    GetExamLtiScoresResponse,
+    DefaultError,
+    GetExamLtiScoresResponse,
+    ReturnType<typeof getExamLtiScoresQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getExamLtiScores({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getExamLtiScoresQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/score-deliveries/resource-links/:id/resend` - Queues the scores of everyone who has opened the link, or of one of them, to be sent again.
+ */
+export const resendLtiScoresMutation = (
+  options?: Partial<Options<ResendLtiScoresData>>,
+): UseMutationOptions<unknown, DefaultError, Options<ResendLtiScoresData>> => {
+  const mutationOptions: UseMutationOptions<unknown, DefaultError, Options<ResendLtiScoresData>> = {
+    mutationFn: async (fnOptions) =>
+      await resendLtiScores({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * PUT `/api/v0/main-frontend/lti/score-deliveries/resource-links/:id/stopped` - Stops the scores of the link, or starts them again. Starting looks at the scores of everyone who has opened it.
+ *
+ * Requires the right to edit what the link opens, in every language version.
+ */
+export const setLtiScoresStoppedMutation = (
+  options?: Partial<Options<SetLtiScoresStoppedData>>,
+): UseMutationOptions<unknown, DefaultError, Options<SetLtiScoresStoppedData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<SetLtiScoresStoppedData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await setLtiScoresStopped({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const listLtiServiceCallsQueryKey = (options?: Options<ListLtiServiceCallsData>) =>
+  createQueryKey("listLtiServiceCalls", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/service-calls` - A page of the requests made to platforms, newest
+ * first.
+ */
+export const listLtiServiceCallsOptions = (options?: Options<ListLtiServiceCallsData>) =>
+  queryOptions<
+    ListLtiServiceCallsResponse,
+    DefaultError,
+    ListLtiServiceCallsResponse,
+    ReturnType<typeof listLtiServiceCallsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await listLtiServiceCalls({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: listLtiServiceCallsQueryKey(options),
+  })
+
+export const listLtiServiceCallsInfiniteQueryKey = (
+  options?: Options<ListLtiServiceCallsData>,
+): QueryKey<Options<ListLtiServiceCallsData>> =>
+  createQueryKey("listLtiServiceCalls", options, true)
+
+/**
+ * GET `/api/v0/main-frontend/lti/service-calls` - A page of the requests made to platforms, newest
+ * first.
+ */
+export const listLtiServiceCallsInfiniteOptions = (options?: Options<ListLtiServiceCallsData>) => {
+  const opts = infiniteQueryOptions<
+    ListLtiServiceCallsResponse,
+    DefaultError,
+    InfiniteData<ListLtiServiceCallsResponse>,
+    QueryKey<Options<ListLtiServiceCallsData>>,
+    | number
+    | Pick<QueryKey<Options<ListLtiServiceCallsData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<
+          QueryKey<Options<ListLtiServiceCallsData>>[0],
+          "body" | "headers" | "path" | "query"
+        > =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  page: pageParam,
+                },
+              }
+        const params = createInfiniteParams(queryKey, page)
+        return await listLtiServiceCalls({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        })
+      },
+      queryKey: listLtiServiceCallsInfiniteQueryKey(options),
+    },
+  )
+  return opts as Omit<typeof opts, "initialData">
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/service-calls/registrations/{registration_id}/check-connection` - Asks
+ * the platform for a token and reads its line items. Changes nothing on the platform.
+ */
+export const checkLtiPlatformConnectionMutation = (
+  options?: Partial<Options<CheckLtiPlatformConnectionData>>,
+): UseMutationOptions<
+  CheckLtiPlatformConnectionResponse,
+  DefaultError,
+  Options<CheckLtiPlatformConnectionData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    CheckLtiPlatformConnectionResponse,
+    DefaultError,
+    Options<CheckLtiPlatformConnectionData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await checkLtiPlatformConnection({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLtiStatusQueryKey = (options?: Options<GetLtiStatusData>) =>
+  createQueryKey("getLtiStatus", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/status` and `/api/v0/cms/lti/status` - For everyone, guests included.
+ */
+export const getLtiStatusOptions = (options?: Options<GetLtiStatusData>) =>
+  queryOptions<
+    GetLtiStatusResponse,
+    DefaultError,
+    GetLtiStatusResponse,
+    ReturnType<typeof getLtiStatusQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiStatus({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiStatusQueryKey(options),
+  })
+
+export const getLtiToolOfExerciseQueryKey = (options: Options<GetLtiToolOfExerciseData>) =>
+  createQueryKey("getLtiToolOfExercise", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/tool-links/exercises/{exercise_id}` - The tool of an exercise.
+ *
+ * For everyone who can see the exercise, guests included. Opening the tool needs an account.
+ */
+export const getLtiToolOfExerciseOptions = (options: Options<GetLtiToolOfExerciseData>) =>
+  queryOptions<
+    GetLtiToolOfExerciseResponse,
+    DefaultError,
+    GetLtiToolOfExerciseResponse,
+    ReturnType<typeof getLtiToolOfExerciseQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiToolOfExercise({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiToolOfExerciseQueryKey(options),
+  })
+
+export const getLtiToolOnPageQueryKey = (options: Options<GetLtiToolOnPageData>) =>
+  createQueryKey("getLtiToolOnPage", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/tool-links/pages/{page_id}/{link_id}` - A tool placed on a page.
+ *
+ * For everyone who can see the page, guests included. Opening the tool needs an account.
+ */
+export const getLtiToolOnPageOptions = (options: Options<GetLtiToolOnPageData>) =>
+  queryOptions<
+    GetLtiToolOnPageResponse,
+    DefaultError,
+    GetLtiToolOnPageResponse,
+    ReturnType<typeof getLtiToolOnPageQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiToolOnPage({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiToolOnPageQueryKey(options),
+  })
+
+export const getOwnLtiLinksQueryKey = (options?: Options<GetOwnLtiLinksData>) =>
+  createQueryKey("getOwnLtiLinks", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/user-links` - The platforms the signed-in account is linked to.
+ */
+export const getOwnLtiLinksOptions = (options?: Options<GetOwnLtiLinksData>) =>
+  queryOptions<
+    GetOwnLtiLinksResponse,
+    DefaultError,
+    GetOwnLtiLinksResponse,
+    ReturnType<typeof getOwnLtiLinksQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getOwnLtiLinks({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getOwnLtiLinksQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/user-links/continue` - Takes a launch as far as it goes without asking:
+ * opens the target if the signed-in account is linked, and otherwise says what to show.
+ *
+ * Spends the code once the content opens or is refused.
+ */
+export const openLtiLaunchMutation = (
+  options?: Partial<Options<OpenLtiLaunchData>>,
+): UseMutationOptions<OpenLtiLaunchResponse, DefaultError, Options<OpenLtiLaunchData>> => {
+  const mutationOptions: UseMutationOptions<
+    OpenLtiLaunchResponse,
+    DefaultError,
+    Options<OpenLtiLaunchData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await openLtiLaunch({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/user-links/continue/confirm` - Links the signed-in account to the
+ * platform's user, as the learner confirmed, and opens the target.
+ */
+export const confirmLtiLinkMutation = (
+  options?: Partial<Options<ConfirmLtiLinkData>>,
+): UseMutationOptions<ConfirmLtiLinkResponse, DefaultError, Options<ConfirmLtiLinkData>> => {
+  const mutationOptions: UseMutationOptions<
+    ConfirmLtiLinkResponse,
+    DefaultError,
+    Options<ConfirmLtiLinkData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await confirmLtiLink({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/user-links/continue/sign-up-prefill` - The name and email the platform
+ * sent, for the browser that made the launch. The learner may change them, and they prove nothing: no
+ * account is looked up by them.
+ *
+ * Does not spend the code, which has to work after the sign-up. A POST, so that the code is not in this request's address too.
+ */
+export const getLtiSignUpPrefillMutation = (
+  options?: Partial<Options<GetLtiSignUpPrefillData>>,
+): UseMutationOptions<
+  GetLtiSignUpPrefillResponse,
+  DefaultError,
+  Options<GetLtiSignUpPrefillData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    GetLtiSignUpPrefillResponse,
+    DefaultError,
+    Options<GetLtiSignUpPrefillData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await getLtiSignUpPrefill({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/lti/user-links/continue/signed-out` - What a launch offers someone who is not
+ * signed in: to sign in, and to read without that if anyone may read the content.
+ *
+ * Spends the code only if it refuses the launch.
+ */
+export const lookAtLtiLaunchMutation = (
+  options?: Partial<Options<LookAtLtiLaunchData>>,
+): UseMutationOptions<LookAtLtiLaunchResponse, DefaultError, Options<LookAtLtiLaunchData>> => {
+  const mutationOptions: UseMutationOptions<
+    LookAtLtiLaunchResponse,
+    DefaultError,
+    Options<LookAtLtiLaunchData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await lookAtLtiLaunch({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const findLtiLinksQueryKey = (options: Options<FindLtiLinksData>) =>
+  createQueryKey("findLtiLinks", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/user-links/search` - The link of a platform's user, if there is one, also to
+ * an account that has been deleted. Global admins only.
+ */
+export const findLtiLinksOptions = (options: Options<FindLtiLinksData>) =>
+  queryOptions<
+    FindLtiLinksResponse,
+    DefaultError,
+    FindLtiLinksResponse,
+    ReturnType<typeof findLtiLinksQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await findLtiLinks({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: findLtiLinksQueryKey(options),
+  })
+
+export const getLtiLinksOfUserQueryKey = (options: Options<GetLtiLinksOfUserData>) =>
+  createQueryKey("getLtiLinksOfUser", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/user-links/users/{user_id}` - A user's links. Global admins only.
+ */
+export const getLtiLinksOfUserOptions = (options: Options<GetLtiLinksOfUserData>) =>
+  queryOptions<
+    GetLtiLinksOfUserResponse,
+    DefaultError,
+    GetLtiLinksOfUserResponse,
+    ReturnType<typeof getLtiLinksOfUserQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiLinksOfUser({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiLinksOfUserQueryKey(options),
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/user-links/users/{user_id}/{link_id}` - Removes a user's link.
+ * Global admins only. 404 when the link is not that user's.
+ */
+export const removeLtiLinkOfUserMutation = (
+  options?: Partial<Options<RemoveLtiLinkOfUserData>>,
+): UseMutationOptions<unknown, DefaultError, Options<RemoveLtiLinkOfUserData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<RemoveLtiLinkOfUserData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await removeLtiLinkOfUser({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/user-links/{link_id}` - Removes one of the signed-in account's own
+ * links. 404 for anyone else's, 422 for one that only an admin can remove.
+ */
+export const removeOwnLtiLinkMutation = (
+  options?: Partial<Options<RemoveOwnLtiLinkData>>,
+): UseMutationOptions<unknown, DefaultError, Options<RemoveOwnLtiLinkData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<RemoveOwnLtiLinkData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await removeOwnLtiLink({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
 
 export const getMyMoocfiCreditRegistrationsQueryKey = (
   options: Options<GetMyMoocfiCreditRegistrationsData>,

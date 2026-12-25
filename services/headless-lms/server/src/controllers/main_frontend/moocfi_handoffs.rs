@@ -34,6 +34,7 @@ use crate::domain::oauth::redirects::pct_encode;
 use crate::domain::rate_limit_middleware_builder::{
     EndpointLimiters, RateLimitConfig, request_client_ip,
 };
+use crate::domain::request_origin::{is_same_origin, sec_fetch_site};
 use crate::prelude::*;
 
 #[derive(OpenApi)]
@@ -417,29 +418,6 @@ fn signed_in_account(session: &Session, continuation: &PendingContinuation) -> S
         Some(user_id) if user_id == continuation.user_id => SignedInAccount::Same,
         Some(_) => SignedInAccount::Different,
         None => SignedInAccount::None,
-    }
-}
-
-fn sec_fetch_site(request: &HttpRequest) -> Option<&str> {
-    request
-        .headers()
-        .get("Sec-Fetch-Site")
-        .and_then(|value| value.to_str().ok())
-}
-
-/// From a page of ours. Browsers without Fetch Metadata, such as Safari before 16.4, still send
-/// `Origin` on a POST.
-fn is_same_origin(request: &HttpRequest, app_conf: &ApplicationConfiguration) -> bool {
-    match sec_fetch_site(request) {
-        Some(site) => site == "same-origin",
-        None => request
-            .headers()
-            .get("Origin")
-            .and_then(|value| value.to_str().ok())
-            .is_some_and(|origin| {
-                url::Url::parse(&app_conf.base_url)
-                    .is_ok_and(|base_url| base_url.origin().ascii_serialization() == origin)
-            }),
     }
 }
 

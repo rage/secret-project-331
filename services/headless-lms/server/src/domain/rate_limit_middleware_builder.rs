@@ -176,6 +176,8 @@ pub struct RateLimit {
     limiters: Arc<EndpointLimiters>,
     key: RateLimitKey,
     bypass: Bypass,
+    exempt_paths: &'static [&'static str],
+    exempt_prefixes: &'static [&'static str],
 }
 
 impl RateLimit {
@@ -202,12 +204,33 @@ impl RateLimit {
             limiters: Arc::new(EndpointLimiters::from_config(&cfg)),
             key: RateLimitKey::default(),
             bypass: Bypass::Off,
+            exempt_paths: &[],
+            exempt_prefixes: &[],
         }
     }
 
     /// Shares each quota by `key` instead of by client IP.
     pub fn keyed_by(self, key: RateLimitKey) -> Self {
         Self { key, ..self }
+    }
+
+    /// Skips requests whose full path is exactly one of `paths`, for routes that have their own
+    /// limit. They do not use up the quota either.
+    pub fn exempting(self, paths: &'static [&'static str]) -> Self {
+        Self {
+            exempt_paths: paths,
+            ..self
+        }
+    }
+
+    /// Like [`Self::exempting`], for every path under `prefixes`. Each must end with a slash, so
+    /// that it matches no sibling.
+    pub fn exempting_under(self, prefixes: &'static [&'static str]) -> Self {
+        debug_assert!(prefixes.iter().all(|prefix| prefix.ends_with('/')));
+        Self {
+            exempt_prefixes: prefixes,
+            ..self
+        }
     }
 
     /// Lets requests carrying the configured `RATELIMIT_PROTECTION_SAFE_API_KEY` in
@@ -246,6 +269,8 @@ where
             limiters: self.limiters.clone(),
             key: self.key,
             bypass: self.bypass.clone(),
+            exempt_paths: self.exempt_paths,
+            exempt_prefixes: self.exempt_prefixes,
         }))
     }
 }
@@ -255,9 +280,19 @@ pub struct RateLimitInner<S> {
     limiters: Arc<EndpointLimiters>,
     key: RateLimitKey,
     bypass: Bypass,
+    exempt_paths: &'static [&'static str],
+    exempt_prefixes: &'static [&'static str],
 }
 
 impl<S> RateLimitInner<S> {
+    fn is_exempt(&self, path: &str) -> bool {
+        self.exempt_paths.contains(&path)
+            || self
+                .exempt_prefixes
+                .iter()
+                .any(|prefix| path.starts_with(prefix))
+    }
+
     fn carries_bypass_key(&self, req: &ServiceRequest) -> bool {
         let Some(provided) = req
             .headers()
@@ -292,7 +327,7 @@ where
     }
 
     fn call(&self, req: ServiceRequest) -> Self::Future {
-        if self.limiters.is_empty() || self.carries_bypass_key(&req) {
+        if self.limiters.is_empty() || self.carries_bypass_key(&req) || self.is_exempt(req.path()) {
             let fut = self.service.call(req);
             return Box::pin(async move { fut.await.map(|r| r.map_into_left_body()) });
         }
@@ -704,5 +739,42 @@ mod tests {
 
         assert_eq!(r1.status(), StatusCode::OK);
         assert_eq!(r2.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[actix_web::test]
+    async fn exempt_paths_are_matched_exactly_and_use_no_quota() {
+        let ok = || async { HttpResponse::Ok().finish() };
+        let app = test::init_service(
+            App::new().service(
+                web::scope("/api")
+                    .wrap(mw(Some(1), None, None, None).exempting(&["/api/launch"]))
+                    .default_service(web::to(ok)),
+            ),
+        )
+        .await;
+        let status = async |uri: &str| {
+            let request = test::TestRequest::get()
+                .uri(uri)
+                .insert_header(("x-forwarded-for", "1.2.3.4"))
+                .to_request();
+            test::call_service(&app, request).await.status()
+        };
+
+        for uri in ["/api/launch", "/api/launch?a=1", "/api/launch"] {
+            assert_eq!(status(uri).await, StatusCode::OK, "{uri}");
+        }
+
+        assert_eq!(status("/api/other").await, StatusCode::OK);
+        for uri in [
+            "/api/other",
+            "/api/launch/",
+            "/api/launch/more",
+            "/api/Launch",
+            "/api/other?path=/api/launch",
+        ] {
+            assert_eq!(status(uri).await, StatusCode::TOO_MANY_REQUESTS, "{uri}");
+        }
+
+        assert_eq!(status("/api/launch").await, StatusCode::OK);
     }
 }

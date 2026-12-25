@@ -184,3 +184,92 @@ where
     let writer = writer.finish().await?;
     Ok(writer)
 }
+
+#[cfg(test)]
+mod tests {
+    use headless_lms_models::{
+        course_instance_enrollments::{self, NewCourseInstanceEnrollment},
+        exercises,
+        library::grading::{self, ExternalScore},
+    };
+
+    use super::*;
+    use crate::{domain::csv_export::points::export_course_instance_points, test_helper::*};
+
+    fn rows(csv: Vec<u8>) -> Vec<Vec<String>> {
+        csv::ReaderBuilder::new()
+            .has_headers(false)
+            .from_reader(csv.as_slice())
+            .records()
+            .map(|record| record.unwrap().iter().map(str::to_string).collect())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn an_external_tools_score_is_in_the_submissions_and_points() {
+        insert_data!(:tx, :user, :org, :course, :instance, :course_module, :chapter, :page, :exercise, slide: _s, :task);
+        let conn: &mut PgConnection = tx.as_mut();
+        course_instance_enrollments::insert_enrollment_and_set_as_current(
+            conn,
+            NewCourseInstanceEnrollment {
+                user_id: user,
+                course_id: course,
+                course_instance_id: instance.id,
+            },
+        )
+        .await
+        .unwrap();
+        exercises::edit_for_testing(conn, exercise, |it| {
+            it.uses_lti_tool = true;
+            it.score_maximum = 10;
+        })
+        .await
+        .unwrap();
+        let exercise = exercises::get_by_id(conn, exercise).await.unwrap();
+        let score = ExternalScore {
+            fraction: Some(0.75),
+            comment: None,
+            raw: serde_json::json!({ "scoreGiven": 3 }),
+        };
+        grading::lock_state_for_external_score(conn, &exercise, user)
+            .await
+            .unwrap();
+        grading::apply_external_score(conn, &exercise, user, &score)
+            .await
+            .unwrap();
+
+        let submissions = export_course_exercise_task_submissions(
+            conn,
+            course,
+            Vec::new(),
+            &init_file_store(),
+            &init_app_conf().unwrap(),
+        )
+        .await
+        .unwrap();
+        let submissions = rows(submissions);
+        assert_eq!(submissions.len(), 2);
+        assert_eq!(submissions[1][2], user.to_string());
+        assert_eq!(
+            submissions[1][5..],
+            [
+                exercise.id.to_string(),
+                task.to_string(),
+                "7.5".to_string(),
+                r#"{"scoreGiven":3}"#.to_string(),
+                "[]".to_string(),
+            ]
+        );
+
+        let points = export_course_instance_points(conn, instance.id, Vec::new())
+            .await
+            .unwrap();
+        assert_eq!(
+            rows(points),
+            [
+                vec!["user_id".to_string(), "1".to_string()],
+                vec![user.to_string(), "7.5".to_string()],
+            ]
+        );
+    }
+}

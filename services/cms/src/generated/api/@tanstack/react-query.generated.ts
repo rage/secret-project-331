@@ -7,6 +7,7 @@ import { type DefaultError, queryOptions, type UseMutationOptions } from "@tanst
 
 import { client } from "../client.generated"
 import {
+  createCmsLtiToolLink,
   deleteCmsCoursePartnersBlock,
   deleteCmsEmailTemplate,
   getAllChaptersByCourseId,
@@ -26,6 +27,8 @@ import {
   getCmsEmailTemplate,
   getCmsExamInstructions,
   getCmsExerciseServices,
+  getCmsLtiAvailableTools,
+  getCmsLtiToolLink,
   getCmsPage,
   getCmsPageInfo,
   getCmsPageLanguageVersions,
@@ -34,6 +37,7 @@ import {
   getCmsRepositoryExercisesForCourse,
   getCmsRepositoryExercisesForExam,
   getExercisesWithSubmissions,
+  getLtiStatus,
   linkCmsPageCounterpart,
   type Options,
   previewCmsEmailTemplate,
@@ -43,6 +47,7 @@ import {
   updateCmsCourseDefaultPeerReview,
   updateCmsEmailTemplate,
   updateCmsExamInstructions,
+  updateCmsLtiToolLink,
   updateCmsPage,
   uploadCmsCourseMedia,
   uploadCmsExamMedia,
@@ -51,6 +56,8 @@ import {
   upsertCmsCourseResearchForm,
 } from "../sdk.generated"
 import type {
+  CreateCmsLtiToolLinkData,
+  CreateCmsLtiToolLinkResponse,
   DeleteCmsCoursePartnersBlockData,
   DeleteCmsCoursePartnersBlockResponse,
   DeleteCmsEmailTemplateData,
@@ -89,6 +96,10 @@ import type {
   GetCmsExamInstructionsResponse,
   GetCmsExerciseServicesData,
   GetCmsExerciseServicesResponse,
+  GetCmsLtiAvailableToolsData,
+  GetCmsLtiAvailableToolsResponse,
+  GetCmsLtiToolLinkData,
+  GetCmsLtiToolLinkResponse,
   GetCmsPageData,
   GetCmsPageInfoData,
   GetCmsPageInfoResponse,
@@ -105,6 +116,8 @@ import type {
   GetCmsRepositoryExercisesForExamResponse,
   GetExercisesWithSubmissionsData,
   GetExercisesWithSubmissionsResponse,
+  GetLtiStatusData,
+  GetLtiStatusResponse,
   LinkCmsPageCounterpartData,
   LinkCmsPageCounterpartResponse,
   PreviewCmsEmailTemplateData,
@@ -121,6 +134,8 @@ import type {
   UpdateCmsEmailTemplateResponse,
   UpdateCmsExamInstructionsData,
   UpdateCmsExamInstructionsResponse,
+  UpdateCmsLtiToolLinkData,
+  UpdateCmsLtiToolLinkResponse,
   UpdateCmsPageData,
   UpdateCmsPageResponse,
   UploadCmsCourseMediaData,
@@ -942,6 +957,129 @@ export const getCmsExerciseServicesOptions = (options?: Options<GetCmsExerciseSe
         throwOnError: true,
       }),
     queryKey: getCmsExerciseServicesQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/cms/lti-tool-links/courses/{course_id}`
+ *
+ * A link for an exercise is created without its exercise, which may not have been saved yet.
+ */
+export const createCmsLtiToolLinkMutation = (
+  options?: Partial<Options<CreateCmsLtiToolLinkData>>,
+): UseMutationOptions<
+  CreateCmsLtiToolLinkResponse,
+  DefaultError,
+  Options<CreateCmsLtiToolLinkData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    CreateCmsLtiToolLinkResponse,
+    DefaultError,
+    Options<CreateCmsLtiToolLinkData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await createCmsLtiToolLink({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getCmsLtiAvailableToolsQueryKey = (options: Options<GetCmsLtiAvailableToolsData>) =>
+  createQueryKey("getCmsLtiAvailableTools", options)
+
+/**
+ * GET `/api/v0/cms/lti-tool-links/courses/{course_id}/tools`
+ */
+export const getCmsLtiAvailableToolsOptions = (options: Options<GetCmsLtiAvailableToolsData>) =>
+  queryOptions<
+    GetCmsLtiAvailableToolsResponse,
+    DefaultError,
+    GetCmsLtiAvailableToolsResponse,
+    ReturnType<typeof getCmsLtiAvailableToolsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCmsLtiAvailableTools({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCmsLtiAvailableToolsQueryKey(options),
+  })
+
+export const getCmsLtiToolLinkQueryKey = (options: Options<GetCmsLtiToolLinkData>) =>
+  createQueryKey("getCmsLtiToolLink", options)
+
+/**
+ * GET `/api/v0/cms/lti-tool-links/{id}`
+ */
+export const getCmsLtiToolLinkOptions = (options: Options<GetCmsLtiToolLinkData>) =>
+  queryOptions<
+    GetCmsLtiToolLinkResponse,
+    DefaultError,
+    GetCmsLtiToolLinkResponse,
+    ReturnType<typeof getCmsLtiToolLinkQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCmsLtiToolLink({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCmsLtiToolLinkQueryKey(options),
+  })
+
+/**
+ * PUT `/api/v0/cms/lti-tool-links/{id}`
+ *
+ * The tool, course and placement of a link never change: tools keep data under its id.
+ */
+export const updateCmsLtiToolLinkMutation = (
+  options?: Partial<Options<UpdateCmsLtiToolLinkData>>,
+): UseMutationOptions<
+  UpdateCmsLtiToolLinkResponse,
+  DefaultError,
+  Options<UpdateCmsLtiToolLinkData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateCmsLtiToolLinkResponse,
+    DefaultError,
+    Options<UpdateCmsLtiToolLinkData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await updateCmsLtiToolLink({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLtiStatusQueryKey = (options?: Options<GetLtiStatusData>) =>
+  createQueryKey("getLtiStatus", options)
+
+/**
+ * GET `/api/v0/main-frontend/lti/status` and `/api/v0/cms/lti/status` - For everyone, guests included.
+ */
+export const getLtiStatusOptions = (options?: Options<GetLtiStatusData>) =>
+  queryOptions<
+    GetLtiStatusResponse,
+    DefaultError,
+    GetLtiStatusResponse,
+    ReturnType<typeof getLtiStatusQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLtiStatus({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLtiStatusQueryKey(options),
   })
 
 export const getCmsPageQueryKey = (options: Options<GetCmsPageData>) =>

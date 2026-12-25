@@ -60,6 +60,13 @@ async fn create_teacher_grading_decision(
         Res::Exercise(student_state.exercise_id),
     )
     .await?;
+    // Nothing would ever reveal it, and the student would still get its points.
+    if hidden && exercise.exam_id.is_none() {
+        return Err(controller_err!(
+            BadRequest,
+            "Only a decision on an exam exercise can be hidden".to_string()
+        ));
+    }
     // A match rather than an if/else chain: a new decision type must be given points here
     // deliberately instead of silently falling through to "Invalid query".
     let points_given = match *action {
@@ -158,4 +165,182 @@ async fn create_teacher_grading_decision(
 
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route("", web::post().to(create_teacher_grading_decision));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::controllers::main_frontend::exercise_slide_submissions;
+    use crate::test_helper::*;
+    use actix_session::{Session, SessionMiddleware, storage::CookieSessionStore};
+    use actix_web::cookie::Key;
+    use actix_web::http::StatusCode;
+    use actix_web::{App, test};
+    use models::roles::{RoleDomain, UserRole};
+    use serde_json::json;
+
+    /// Puts a user into the session without a login flow, so `AuthUser` resolves.
+    async fn test_login(user_id: web::Path<Uuid>, session: Session) -> HttpResponse {
+        let now = Utc::now();
+        let user = models::users::User {
+            id: *user_id,
+            created_at: now,
+            updated_at: now,
+            deleted_at: None,
+            upstream_id: None,
+            email_domain: None,
+        };
+        crate::domain::authentication::remember(&session, user).expect("session");
+        HttpResponse::Ok().finish()
+    }
+
+    #[derive(Clone, Copy)]
+    enum Route {
+        Decision,
+        ExamGrading,
+    }
+
+    /// Gives `points` through `route` for a student's answer to a course or an exam exercise.
+    /// Returns the response status and whether a decision was stored.
+    async fn give_points(
+        route: Route,
+        in_exam: bool,
+        points: f32,
+        hidden: bool,
+    ) -> (StatusCode, bool) {
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: teacher, org: org, course: course, instance: _instance, :course_module, chapter: chapter, page: page, exercise: exercise, slide: _slide, task: _task);
+        insert_data!(tx: tx; user: student);
+        models::roles::insert(tx.as_mut(), teacher, UserRole::Admin, RoleDomain::Global)
+            .await
+            .expect("role");
+        let exam = if in_exam {
+            let exam = models::exams::insert(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                &models::exams::NewExam {
+                    name: "Exam".to_string(),
+                    starts_at: None,
+                    ends_at: None,
+                    time_minutes: 60,
+                    organization_id: org,
+                    minimum_points_treshold: 0,
+                    grade_manually: true,
+                },
+            )
+            .await
+            .expect("exam");
+            models::exercises::move_to_exam_for_tests(tx.as_mut(), exercise, exam)
+                .await
+                .expect("move the exercise into the exam");
+            Some(exam)
+        } else {
+            None
+        };
+        let state = models::user_exercise_states::get_or_create_user_exercise_state(
+            tx.as_mut(),
+            student,
+            exercise,
+            (!in_exam).then_some(course),
+            exam,
+        )
+        .await
+        .expect("exercise state")
+        .id;
+        tx.commit().await;
+
+        let pool = PgPool::connect(&isolated_database_url().await)
+            .await
+            .expect("pool");
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(pool.clone()))
+                .app_data(web::Data::new(init_app_conf().expect("app conf")))
+                .route("/test-login/{user_id}", web::post().to(test_login))
+                .service(web::scope("/decisions").configure(_add_routes))
+                .service(
+                    web::scope("/submissions").configure(exercise_slide_submissions::_add_routes),
+                )
+                .wrap(
+                    SessionMiddleware::builder(CookieSessionStore::default(), Key::generate())
+                        .cookie_secure(false)
+                        .build(),
+                ),
+        )
+        .await;
+        let login = test::TestRequest::post()
+            .uri(&format!("/test-login/{teacher}"))
+            .to_request();
+        let login = test::call_service(&app, login).await;
+        let session = login
+            .response()
+            .cookies()
+            .next()
+            .expect("session cookie")
+            .into_owned();
+        let request = match route {
+            Route::Decision => test::TestRequest::post().uri("/decisions"),
+            Route::ExamGrading => {
+                test::TestRequest::put().uri("/submissions/add-teacher-grading-for-exam-submission")
+            }
+        }
+        .cookie(session)
+        .set_json(json!({
+            "user_exercise_state_id": state,
+            "exercise_id": exercise,
+            "action": "CustomPoints",
+            "manual_points": points,
+            "justification": null,
+            "hidden": hidden,
+            "reset_exercise": false,
+        }))
+        .to_request();
+        let status = test::call_service(&app, request).await.status();
+        let mut conn = pool.acquire().await.expect("connection");
+        let decision = models::teacher_grading_decisions::try_to_get_latest_grading_decision_by_user_exercise_state_id(&mut conn, state)
+            .await
+            .expect("decision");
+        (status, decision.is_some())
+    }
+
+    #[actix_web::test]
+    async fn exam_grading_refuses_a_course_exercise() {
+        assert_eq!(
+            give_points(Route::ExamGrading, false, 0.0, true).await,
+            (StatusCode::UNPROCESSABLE_ENTITY, false)
+        );
+    }
+
+    #[actix_web::test]
+    async fn exam_grading_refuses_negative_points() {
+        assert_eq!(
+            give_points(Route::ExamGrading, true, -1.0, true).await,
+            (StatusCode::UNPROCESSABLE_ENTITY, false)
+        );
+    }
+
+    #[actix_web::test]
+    async fn exam_grading_accepts_an_exam_exercise() {
+        assert_eq!(
+            give_points(Route::ExamGrading, true, 0.0, true).await,
+            (StatusCode::OK, true)
+        );
+    }
+
+    #[actix_web::test]
+    async fn a_decision_on_a_course_exercise_cannot_be_hidden() {
+        assert_eq!(
+            give_points(Route::Decision, false, 0.0, true).await,
+            (StatusCode::UNPROCESSABLE_ENTITY, false)
+        );
+    }
+
+    #[actix_web::test]
+    async fn a_visible_decision_on_a_course_exercise_is_accepted() {
+        assert_eq!(
+            give_points(Route::Decision, false, 0.0, false).await,
+            (StatusCode::OK, true)
+        );
+    }
 }

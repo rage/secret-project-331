@@ -6,10 +6,14 @@ pub mod program_config;
 use crate::{
     OAuthClient,
     config::{database_pool::DatabasePoolConfig, program_config::ProgramConfig},
+    controllers::lti::{
+        platform::{SERVICE_PREFIXES, TOKEN_PATH},
+        tool::{launch::LAUNCH_PATH, login::LOGIN_PATH},
+    },
     domain::{
         answer_proof::{AnswerProofSettings, AnswerProofs, ServicePolicyOverride},
         models_requests::JwtKey,
-        rate_limit_middleware_builder::RateLimit,
+        rate_limit_middleware_builder::{RateLimit, RateLimitConfig},
         request_span_middleware::RequestSpan,
     },
     mock_suotar::store::MockSuotarStore,
@@ -23,11 +27,14 @@ use actix_web::{
 use anyhow::Context;
 use headless_lms_base::config::{ApplicationConfiguration, key_secret_from_env};
 use headless_lms_credit_registration::is_waiting_item;
+use headless_lms_lti::keys::{JwksClient, LtiSigner};
+use headless_lms_lti::state::LtiStateStore;
 use headless_lms_models::sisu_api_calls::PgSisuCallLog;
 use headless_lms_models::suotar_api_calls::PgSuotarCallAudit;
 use headless_lms_utils::{
     cache::Cache, file_store::FileStore, icu4x::Icu4xBlob, ip_to_country::IpToCountryMapper,
-    services::sisu::kori::KoriClient, services::suotar::SuotarClient, services::tmc::TmcClient,
+    safe_fetch::AllowedTargets, services::sisu::kori::KoriClient, services::suotar::SuotarClient,
+    services::tmc::TmcClient,
 };
 use oauth2::{AuthUrl, ClientId, ClientSecret, TokenUrl, basic::BasicClient};
 use secrecy::{ExposeSecret, SecretString};
@@ -342,6 +349,7 @@ impl ServerConfigBuilder {
             self.answer_proof_settings,
             app_conf.test_mode,
         ));
+        let lti_state_store = Data::new(LtiStateStore::new(cache.clone()));
         let cache = Data::new(cache);
 
         // Only the mock's own routes need this, and they exist only under the same flag.
@@ -382,6 +390,17 @@ impl ServerConfigBuilder {
             )),
         ));
 
+        let lti_signer = if app_conf.lti_configuration.enabled {
+            let signer = LtiSigner::from_config(&app_conf.lti_configuration)?;
+            Some(Data::new(signer))
+        } else {
+            None
+        };
+        let lti_jwks_client = Data::new(JwksClient::new(
+            cache.as_ref().clone(),
+            AllowedTargets::for_lti(&app_conf.lti_configuration),
+        ));
+
         let config = ServerConfig {
             json_config,
             db_pool,
@@ -392,6 +411,7 @@ impl ServerConfigBuilder {
             app_conf,
             jwt_key,
             cache,
+            lti_state_store,
             answer_proofs,
             payload_config,
             tmc_client,
@@ -399,6 +419,8 @@ impl ServerConfigBuilder {
             suotar_client,
             mock_suotar_store,
             mcp_endpoint,
+            lti_signer,
+            lti_jwks_client,
         };
         Ok(config)
     }
@@ -415,6 +437,7 @@ pub struct ServerConfig {
     pub file_store: Arc<dyn FileStore + Send + Sync>,
     pub app_conf: Data<ApplicationConfiguration>,
     pub cache: Data<Cache>,
+    pub lti_state_store: Data<LtiStateStore>,
     pub answer_proofs: Data<AnswerProofs>,
     pub jwt_key: Data<JwtKey>,
     pub tmc_client: Data<TmcClient>,
@@ -422,6 +445,17 @@ pub struct ServerConfig {
     pub suotar_client: Data<SuotarClient>,
     pub mock_suotar_store: Option<Data<MockSuotarStore>>,
     pub mcp_endpoint: Data<headless_lms_mcp::http::McpEndpoint>,
+    /// `None` unless LTI is enabled.
+    pub lti_signer: Option<Data<LtiSigner>>,
+    pub lti_jwks_client: Data<JwksClient>,
+}
+
+/// The limiter around all of `/api/v0`. The exempt routes have limits of their own.
+fn api_rate_limit(limits: RateLimitConfig) -> RateLimit {
+    RateLimit::new(limits)
+        .bypassable()
+        .exempting(&[LOGIN_PATH, LAUNCH_PATH, TOKEN_PATH])
+        .exempting_under(SERVICE_PREFIXES)
 }
 
 /// Common configuration that is used by both production and testing.
@@ -436,6 +470,7 @@ pub fn configure(config: &mut ServiceConfig, server_config: ServerConfig) {
         app_conf,
         jwt_key,
         cache,
+        lti_state_store,
         answer_proofs,
         payload_config,
         tmc_client,
@@ -443,6 +478,8 @@ pub fn configure(config: &mut ServiceConfig, server_config: ServerConfig) {
         suotar_client,
         mock_suotar_store,
         mcp_endpoint,
+        lti_signer,
+        lti_jwks_client,
     } = server_config;
     let api_rate_limit_config = RateLimit::global_api_rate_limit_config(app_conf.test_mode);
     // turns file_store from `dyn FileStore + Send + Sync` to `dyn FileStore` to match controllers
@@ -450,6 +487,9 @@ pub fn configure(config: &mut ServiceConfig, server_config: ServerConfig) {
     let file_store = Data::from(file_store as Arc<dyn FileStore>);
     if let Some(mock_suotar_store) = mock_suotar_store {
         config.app_data(mock_suotar_store);
+    }
+    if let Some(lti_signer) = lti_signer {
+        config.app_data(lti_signer);
     }
     config
         .app_data(payload_config)
@@ -462,15 +502,17 @@ pub fn configure(config: &mut ServiceConfig, server_config: ServerConfig) {
         .app_data(app_conf.clone())
         .app_data(jwt_key)
         .app_data(cache)
+        .app_data(lti_state_store)
         .app_data(answer_proofs)
         .app_data(tmc_client)
         .app_data(kori_client)
         .app_data(suotar_client)
         .app_data(mcp_endpoint)
+        .app_data(lti_jwks_client)
         .service(web::scope("/.well-known").configure(crate::controllers::well_known::_add_routes))
         .service(
             web::scope("/api/v0")
-                .wrap(RateLimit::new(api_rate_limit_config).bypassable())
+                .wrap(api_rate_limit(api_rate_limit_config))
                 .wrap(RequestSpan)
                 .configure(|c| crate::controllers::configure_controllers(c, app_conf)),
         );
@@ -509,5 +551,61 @@ mod answer_proof_settings_tests {
         assert!(
             parse_service_overrides(r#"{"tmc": {"free_answers_per_10_minutes": 40}}"#).is_err()
         );
+    }
+}
+
+#[cfg(test)]
+mod rate_limit_tests {
+    use actix_web::{App, test};
+
+    use super::*;
+
+    #[actix_web::test]
+    async fn only_lti_calls_from_other_servers_skip_the_global_limit() {
+        let limits = RateLimitConfig {
+            per_minute: Some(1),
+            ..Default::default()
+        };
+        let app = test::init_service(
+            App::new().service(
+                web::scope("/api/v0")
+                    .wrap(api_rate_limit(limits))
+                    .default_service(web::to(HttpResponse::Ok)),
+            ),
+        )
+        .await;
+        let status = async |path: &str| {
+            let request = test::TestRequest::get()
+                .uri(&format!("/api/v0{path}"))
+                .insert_header(("x-forwarded-for", "1.2.3.4"))
+                .to_request();
+            test::call_service(&app, request).await.status()
+        };
+        let id = uuid::Uuid::new_v4();
+
+        assert_eq!(status("/main-frontend/lti").await, StatusCode::OK);
+        for path in [
+            "/lti/tool/login".to_string(),
+            "/lti/tool/launch".to_string(),
+            "/lti/platform/token".to_string(),
+            format!("/lti/platform/ags/courses/{id}/lineitems?limit=10"),
+            format!("/lti/platform/ags/lineitems/{id}/scores"),
+        ] {
+            assert_eq!(status(&path).await, StatusCode::OK, "{path}");
+        }
+        for path in [
+            "/main-frontend/lti".to_string(),
+            format!("/main-frontend/courses/{id}"),
+            "/lti/platform/token/more".to_string(),
+            "/lti/platform/ags".to_string(),
+            "/lti/platform/agsx/1".to_string(),
+            "/lti/platform/auth".to_string(),
+            format!("/lti/platform/launch/{id}"),
+            "/lti/platform/deep-link".to_string(),
+            "/lti/platform/jwks.json".to_string(),
+        ] {
+            let status = status(&path).await;
+            assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{path}");
+        }
     }
 }

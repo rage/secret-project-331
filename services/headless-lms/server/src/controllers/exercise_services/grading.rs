@@ -66,7 +66,7 @@ fn verify_claim_matches_submission(
 }
 
 /// Applies a grading result to the submission's existing grading.
-async fn apply_grading_update(
+pub(crate) async fn apply_grading_update(
     conn: &mut PgConnection,
     submission_id: Uuid,
     grading_result: &ExerciseTaskGradingResult,
@@ -91,7 +91,8 @@ async fn apply_grading_update(
     })?;
     let exercise = models::exercises::get_by_id(conn, slide.exercise_id).await?;
     let mut tx = conn.begin().await?;
-    let grading = models::exercise_task_gradings::get_by_id_for_update(&mut tx, grading_id).await?;
+    let grading =
+        models::library::grading::lock_state_and_grading(&mut tx, &submission, grading_id).await?;
     if grading.grading_progress == models::exercises::GradingProgress::Failed {
         // The host gave up on this grading and told the student the try did not count.
         warn!(%grading_id, "Ignored a result for a grading that had already failed");

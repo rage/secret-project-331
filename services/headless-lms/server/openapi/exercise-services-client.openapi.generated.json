@@ -1289,7 +1289,7 @@
             }
           },
           "422": {
-            "description": "The user is not enrolled to this exercise's course (message_key `not_enrolled`), its deadline has passed (`deadline_passed`), the slide is out of tries (`out_of_tries`), the referenced slide/task belongs to another exercise, the task's exercise service or another task's on the slide cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)",
+            "description": "The user is not enrolled to this exercise's course (message_key `not_enrolled`), its deadline has passed (`deadline_passed`), the slide is out of tries (`out_of_tries`) or is not the one the user was given (`wrong_exercise_slide`), the referenced slide/task belongs to another exercise, the task's exercise service or another task's on the slide cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)",
             "content": {
               "application/json": {
                 "schema": {

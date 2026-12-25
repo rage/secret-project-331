@@ -210,6 +210,10 @@ export type CmsPageExercise = {
   score_maximum: number
   teacher_reviews_answer_after_locking: boolean
   use_course_default_peer_or_self_review_config: boolean
+  /**
+   * Whether an external LTI tool provides the exercise. Absent from old page history.
+   */
+  uses_lti_tool?: boolean
 }
 
 export type CmsPageExerciseSlide = {
@@ -544,6 +548,7 @@ export type EmailTemplateType =
   | "teacher_newsletter"
   | "verify_network"
   | "course_designer_weekly_digest"
+  | "lti_failure_digest"
   | "credit_registration_not_enrolled"
   | "credit_registration_wrong_course"
   | "credit_registration_old_account_sisu_address"
@@ -670,6 +675,90 @@ export type LanguageVersionPage = {
  */
 export type LinkPageCounterpartRequest = {
   counterpart_page_id: string
+}
+
+/**
+ * A tool a teacher can place in the course.
+ */
+export type LtiAvailableTool = {
+  /**
+   * Whether the tool's frame may ask for the microphone, the camera and the screen.
+   */
+  allow_media_capture: boolean
+  /**
+   * Opens the tool's content picker, once `placement` and `accept_multiple`, and `link_id` for an
+   * existing link, are added to the query. `None` if the tool has none.
+   */
+  content_picker_url?: string | null
+  lti_tool_registration_id: string
+  name: string
+  /**
+   * The origins the picker's frame may send messages from.
+   */
+  tool_origins: Array<string>
+}
+
+/**
+ * Pages show nothing about LTI unless it is on.
+ */
+export type LtiStatus = {
+  enabled: boolean
+}
+
+/**
+ * A placement of a tool, as the editor shows it.
+ */
+export type LtiToolLink = {
+  course_id: string
+  /**
+   * Only for exercises; `None` until the exercise has been saved.
+   */
+  exercise_id?: string | null
+  id: string
+  /**
+   * `false` if the tool cannot be opened until an administrator makes it available again.
+   */
+  is_available: boolean
+  lti_tool_registration_id: string
+  placement: LtiToolPlacement
+  settings: LtiToolLinkSettings
+  /**
+   * `None` if the tool's registration has been deleted.
+   */
+  tool_name?: string | null
+}
+
+/**
+ * The settings of a placement that a teacher edits.
+ */
+export type LtiToolLinkSettings = {
+  custom_parameters: {
+    [key: string]: string
+  }
+  description?: string | null
+  opens_in_new_window: boolean
+  /**
+   * `None` opens the tool's own start page.
+   */
+  target_link_uri?: string | null
+  title: string
+}
+
+/**
+ * The kind of place where a tool is in a course.
+ */
+export type LtiToolPlacement = "block" | "exercise" | "course_link"
+
+/**
+ * A placement to add to a course.
+ */
+export type NewLtiToolLinkPayload = {
+  /**
+   * One of the tools available in the course.
+   */
+  lti_tool_registration_id: string
+  placement: LtiToolPlacement
+  settings: LtiToolLinkSettings
 }
 
 export type NewResearchForm = {
@@ -1621,6 +1710,109 @@ export type GetCmsExerciseServicesResponses = {
 
 export type GetCmsExerciseServicesResponse =
   GetCmsExerciseServicesResponses[keyof GetCmsExerciseServicesResponses]
+
+export type CreateCmsLtiToolLinkData = {
+  body: NewLtiToolLinkPayload
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/cms/lti-tool-links/courses/{course_id}"
+}
+
+export type CreateCmsLtiToolLinkResponses = {
+  /**
+   * Created link
+   */
+  200: LtiToolLink
+}
+
+export type CreateCmsLtiToolLinkResponse =
+  CreateCmsLtiToolLinkResponses[keyof CreateCmsLtiToolLinkResponses]
+
+export type GetCmsLtiAvailableToolsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/cms/lti-tool-links/courses/{course_id}/tools"
+}
+
+export type GetCmsLtiAvailableToolsResponses = {
+  /**
+   * Tools available in the course
+   */
+  200: Array<LtiAvailableTool>
+}
+
+export type GetCmsLtiAvailableToolsResponse =
+  GetCmsLtiAvailableToolsResponses[keyof GetCmsLtiAvailableToolsResponses]
+
+export type GetCmsLtiToolLinkData = {
+  body?: never
+  path: {
+    /**
+     * Resource link id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/cms/lti-tool-links/{id}"
+}
+
+export type GetCmsLtiToolLinkResponses = {
+  /**
+   * Link
+   */
+  200: LtiToolLink
+}
+
+export type GetCmsLtiToolLinkResponse = GetCmsLtiToolLinkResponses[keyof GetCmsLtiToolLinkResponses]
+
+export type UpdateCmsLtiToolLinkData = {
+  body: LtiToolLinkSettings
+  path: {
+    /**
+     * Resource link id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/cms/lti-tool-links/{id}"
+}
+
+export type UpdateCmsLtiToolLinkResponses = {
+  /**
+   * Updated link
+   */
+  200: LtiToolLink
+}
+
+export type UpdateCmsLtiToolLinkResponse =
+  UpdateCmsLtiToolLinkResponses[keyof UpdateCmsLtiToolLinkResponses]
+
+export type GetLtiStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/cms/lti/status"
+}
+
+export type GetLtiStatusResponses = {
+  /**
+   * Whether LTI is on
+   */
+  200: LtiStatus
+}
+
+export type GetLtiStatusResponse = GetLtiStatusResponses[keyof GetLtiStatusResponses]
 
 export type GetCmsPageData = {
   body?: never

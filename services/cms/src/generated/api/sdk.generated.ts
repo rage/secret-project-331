@@ -13,6 +13,8 @@ import {
 } from "./client"
 import { client } from "./client.generated"
 import type {
+  CreateCmsLtiToolLinkData,
+  CreateCmsLtiToolLinkResponses,
   DeleteCmsCoursePartnersBlockData,
   DeleteCmsCoursePartnersBlockResponses,
   DeleteCmsEmailTemplateData,
@@ -51,6 +53,10 @@ import type {
   GetCmsExamInstructionsResponses,
   GetCmsExerciseServicesData,
   GetCmsExerciseServicesResponses,
+  GetCmsLtiAvailableToolsData,
+  GetCmsLtiAvailableToolsResponses,
+  GetCmsLtiToolLinkData,
+  GetCmsLtiToolLinkResponses,
   GetCmsPageData,
   GetCmsPageInfoData,
   GetCmsPageInfoResponses,
@@ -67,6 +73,8 @@ import type {
   GetCmsRepositoryExercisesForExamResponses,
   GetExercisesWithSubmissionsData,
   GetExercisesWithSubmissionsResponses,
+  GetLtiStatusData,
+  GetLtiStatusResponses,
   LinkCmsPageCounterpartData,
   LinkCmsPageCounterpartResponses,
   PreviewCmsEmailTemplateData,
@@ -84,6 +92,8 @@ import type {
   UpdateCmsEmailTemplateResponses,
   UpdateCmsExamInstructionsData,
   UpdateCmsExamInstructionsResponses,
+  UpdateCmsLtiToolLinkData,
+  UpdateCmsLtiToolLinkResponses,
   UpdateCmsPageData,
   UpdateCmsPageErrors,
   UpdateCmsPageResponses,
@@ -99,6 +109,7 @@ import type {
   UpsertCmsCourseResearchFormResponses,
 } from "./types.generated"
 import {
+  zCreateCmsLtiToolLinkResponse,
   zDeleteCmsCoursePartnersBlockResponse,
   zDeleteCmsEmailTemplateResponse,
   zGetAllChaptersByCourseIdResponse,
@@ -118,6 +129,8 @@ import {
   zGetCmsEmailTemplateResponse,
   zGetCmsExamInstructionsResponse,
   zGetCmsExerciseServicesResponse,
+  zGetCmsLtiAvailableToolsResponse,
+  zGetCmsLtiToolLinkResponse,
   zGetCmsPageInfoResponse,
   zGetCmsPageLanguageVersionsResponse,
   zGetCmsPageNavigationResponse,
@@ -126,6 +139,7 @@ import {
   zGetCmsRepositoryExercisesForCourseResponse,
   zGetCmsRepositoryExercisesForExamResponse,
   zGetExercisesWithSubmissionsResponse,
+  zGetLtiStatusResponse,
   zLinkCmsPageCounterpartResponse,
   zPreviewCmsEmailTemplateResponse,
   zRequestChartSpecGenerationResponse,
@@ -134,6 +148,7 @@ import {
   zUpdateCmsCourseDefaultPeerReviewResponse,
   zUpdateCmsEmailTemplateResponse,
   zUpdateCmsExamInstructionsResponse,
+  zUpdateCmsLtiToolLinkResponse,
   zUpdateCmsPageResponse,
   zUploadCmsCourseMediaResponse,
   zUploadCmsExamMediaResponse,
@@ -714,6 +729,83 @@ export const getCmsExerciseServices = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zGetCmsExerciseServicesResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/cms/exercise-services",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/cms/lti-tool-links/courses/{course_id}`
+ *
+ * A link for an exercise is created without its exercise, which may not have been saved yet.
+ */
+export const createCmsLtiToolLink = <ThrowOnError extends boolean = true>(
+  options: Options<CreateCmsLtiToolLinkData, ThrowOnError>,
+): RequestResult<CreateCmsLtiToolLinkResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<CreateCmsLtiToolLinkResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zCreateCmsLtiToolLinkResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/cms/lti-tool-links/courses/{course_id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/cms/lti-tool-links/courses/{course_id}/tools`
+ */
+export const getCmsLtiAvailableTools = <ThrowOnError extends boolean = true>(
+  options: Options<GetCmsLtiAvailableToolsData, ThrowOnError>,
+): RequestResult<GetCmsLtiAvailableToolsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetCmsLtiAvailableToolsResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetCmsLtiAvailableToolsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/cms/lti-tool-links/courses/{course_id}/tools",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/cms/lti-tool-links/{id}`
+ */
+export const getCmsLtiToolLink = <ThrowOnError extends boolean = true>(
+  options: Options<GetCmsLtiToolLinkData, ThrowOnError>,
+): RequestResult<GetCmsLtiToolLinkResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetCmsLtiToolLinkResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetCmsLtiToolLinkResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/cms/lti-tool-links/{id}",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/cms/lti-tool-links/{id}`
+ *
+ * The tool, course and placement of a link never change: tools keep data under its id.
+ */
+export const updateCmsLtiToolLink = <ThrowOnError extends boolean = true>(
+  options: Options<UpdateCmsLtiToolLinkData, ThrowOnError>,
+): RequestResult<UpdateCmsLtiToolLinkResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<UpdateCmsLtiToolLinkResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zUpdateCmsLtiToolLinkResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/cms/lti-tool-links/{id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/status` and `/api/v0/cms/lti/status` - For everyone, guests included.
+ */
+export const getLtiStatus = <ThrowOnError extends boolean = true>(
+  options?: Options<GetLtiStatusData, ThrowOnError>,
+): RequestResult<GetLtiStatusResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<GetLtiStatusResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLtiStatusResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/cms/lti/status",
     ...options,
   })
 

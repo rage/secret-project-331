@@ -1025,6 +1025,170 @@
         }
       }
     },
+    "/api/v0/cms/lti-tool-links/courses/{course_id}": {
+      "post": {
+        "tags": ["cms_lti_tool_links"],
+        "summary": "POST `/api/v0/cms/lti-tool-links/courses/{course_id}`\n\nA link for an exercise is created without its exercise, which may not have been saved yet.",
+        "operationId": "createCmsLtiToolLink",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLtiToolLinkPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Created link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolLink"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/cms/lti-tool-links/courses/{course_id}/tools": {
+      "get": {
+        "tags": ["cms_lti_tool_links"],
+        "summary": "GET `/api/v0/cms/lti-tool-links/courses/{course_id}/tools`",
+        "operationId": "getCmsLtiAvailableTools",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tools available in the course",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LtiAvailableTool"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/cms/lti-tool-links/{id}": {
+      "get": {
+        "tags": ["cms_lti_tool_links"],
+        "summary": "GET `/api/v0/cms/lti-tool-links/{id}`",
+        "operationId": "getCmsLtiToolLink",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Resource link id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolLink"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["cms_lti_tool_links"],
+        "summary": "PUT `/api/v0/cms/lti-tool-links/{id}`\n\nThe tool, course and placement of a link never change: tools keep data under its id.",
+        "operationId": "updateCmsLtiToolLink",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Resource link id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiToolLinkSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolLink"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/cms/lti/status": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/status` and `/api/v0/cms/lti/status` - For everyone, guests included.",
+        "operationId": "getLtiStatus",
+        "responses": {
+          "200": {
+            "description": "Whether LTI is on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/cms/pages/{page_id}": {
       "get": {
         "tags": ["cms_pages"],
@@ -1908,6 +2072,10 @@
           },
           "use_course_default_peer_or_self_review_config": {
             "type": "boolean"
+          },
+          "uses_lti_tool": {
+            "type": "boolean",
+            "description": "Whether an external LTI tool provides the exercise. Absent from old page history."
           }
         }
       },
@@ -2815,6 +2983,7 @@
           "teacher_newsletter",
           "verify_network",
           "course_designer_weekly_digest",
+          "lti_failure_digest",
           "credit_registration_not_enrolled",
           "credit_registration_wrong_course",
           "credit_registration_old_account_sisu_address",
@@ -3058,6 +3227,142 @@
           "counterpart_page_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "LtiAvailableTool": {
+        "type": "object",
+        "description": "A tool a teacher can place in the course.",
+        "required": ["lti_tool_registration_id", "name", "tool_origins", "allow_media_capture"],
+        "properties": {
+          "allow_media_capture": {
+            "type": "boolean",
+            "description": "Whether the tool's frame may ask for the microphone, the camera and the screen."
+          },
+          "content_picker_url": {
+            "type": ["string", "null"],
+            "description": "Opens the tool's content picker, once `placement` and `accept_multiple`, and `link_id` for an\nexisting link, are added to the query. `None` if the tool has none."
+          },
+          "lti_tool_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tool_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The origins the picker's frame may send messages from."
+          }
+        }
+      },
+      "LtiStatus": {
+        "type": "object",
+        "description": "Pages show nothing about LTI unless it is on.",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LtiToolLink": {
+        "type": "object",
+        "description": "A placement of a tool, as the editor shows it.",
+        "required": [
+          "id",
+          "course_id",
+          "placement",
+          "lti_tool_registration_id",
+          "is_available",
+          "settings"
+        ],
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exercise_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Only for exercises; `None` until the exercise has been saved."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_available": {
+            "type": "boolean",
+            "description": "`false` if the tool cannot be opened until an administrator makes it available again."
+          },
+          "lti_tool_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/LtiToolPlacement"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/LtiToolLinkSettings"
+          },
+          "tool_name": {
+            "type": ["string", "null"],
+            "description": "`None` if the tool's registration has been deleted."
+          }
+        }
+      },
+      "LtiToolLinkSettings": {
+        "type": "object",
+        "description": "The settings of a placement that a teacher edits.",
+        "required": ["title", "custom_parameters", "opens_in_new_window"],
+        "properties": {
+          "custom_parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "opens_in_new_window": {
+            "type": "boolean"
+          },
+          "target_link_uri": {
+            "type": ["string", "null"],
+            "description": "`None` opens the tool's own start page."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "LtiToolPlacement": {
+        "type": "string",
+        "description": "The kind of place where a tool is in a course.",
+        "enum": ["block", "exercise", "course_link"]
+      },
+      "NewLtiToolLinkPayload": {
+        "type": "object",
+        "description": "A placement to add to a course.",
+        "required": ["lti_tool_registration_id", "placement", "settings"],
+        "properties": {
+          "lti_tool_registration_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "One of the tools available in the course."
+          },
+          "placement": {
+            "$ref": "#/components/schemas/LtiToolPlacement"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/LtiToolLinkSettings"
           }
         }
       },

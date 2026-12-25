@@ -1,5 +1,5 @@
 pub mod client;
-mod grading;
+pub(crate) mod grading;
 
 use crate::prelude::*;
 

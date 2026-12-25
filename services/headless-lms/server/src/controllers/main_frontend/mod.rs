@@ -33,6 +33,7 @@ pub mod external_courses;
 pub mod feedback;
 pub mod global_stats;
 pub mod glossary;
+pub mod lti;
 pub mod moocfi_credit_registrations;
 pub mod moocfi_handoffs;
 pub mod oauth;
@@ -53,6 +54,7 @@ pub mod user_details;
 pub mod users;
 
 use actix_web::web::{self, ServiceConfig};
+use headless_lms_base::config::ApplicationConfiguration;
 use utoipa::OpenApi;
 
 #[derive(OpenApi)]
@@ -86,6 +88,7 @@ use utoipa::OpenApi;
         (path = "/global-stats", api = global_stats::MainFrontendGlobalStatsApiDoc),
         (path = "/glossary", api = glossary::MainFrontendGlossaryApiDoc),
         (path = "/language-version-ai-suggestions", api = courses::language_versions::MainFrontendLanguageVersionAiSuggestionsApiDoc),
+        (path = "/lti", api = lti::MainFrontendLtiApiDoc),
         (path = "/moocfi-credit-registrations", api = moocfi_credit_registrations::MainFrontendMoocfiCreditRegistrationsApiDoc),
         (path = "/moocfi-handoffs", api = moocfi_handoffs::MainFrontendMoocfiHandoffsApiDoc),
         (path = "/oauth", api = oauth::MainFrontendOauthApiDoc),
@@ -111,7 +114,7 @@ use utoipa::OpenApi;
 pub struct MainFrontendRoutesApiDoc;
 
 /// Add controllers from all the submodules.
-pub fn _add_routes(cfg: &mut ServiceConfig) {
+pub fn _add_routes(cfg: &mut ServiceConfig, app_conf: &ApplicationConfiguration) {
     cfg.service(web::scope("/agent-changesets").configure(agent_changesets::_add_routes))
         .service(web::scope("/agent-preview").configure(agent_preview::_add_routes))
         .service(web::scope("/chapters").configure(chapters::_add_routes))
@@ -159,6 +162,9 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
             web::scope("/language-version-ai-suggestions")
                 .configure(courses::language_versions::_add_ai_suggestion_routes),
         )
+        .service(web::scope("/lti").configure(|cfg| {
+            lti::_add_routes(cfg, app_conf.lti_configuration.enabled);
+        }))
         .service(web::scope("/roles").configure(roles::_add_routes))
         .service(web::scope("/exercise-repositories").configure(exercise_repositories::_add_routes))
         .service(web::scope("/regradings").configure(regradings::_add_routes))

@@ -129,6 +129,7 @@ pub async fn authorize_snapshotting(
         authorize_access_to_course_exercise(conn, Some(user_id), course_id, exercise.chapter_id)
             .await?;
     verify_was_enrolled(conn, user_id, course_id).await?;
+    exercise.refuse_if_lti()?;
     Ok((token, course_id))
 }
 

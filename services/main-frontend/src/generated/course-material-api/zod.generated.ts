@@ -612,6 +612,7 @@ export const zExercise = z.object({
   teacher_reviews_answer_after_locking: z.boolean(),
   updated_at: z.iso.datetime(),
   use_course_default_peer_or_self_review_config: z.boolean(),
+  uses_lti_tool: z.boolean(),
 })
 
 /**
@@ -1636,6 +1637,7 @@ export const zExamEnrollmentData = z.union([
           teacher_reviews_answer_after_locking: z.boolean(),
           updated_at: z.iso.datetime(),
           use_course_default_peer_or_self_review_config: z.boolean(),
+          uses_lti_tool: z.boolean(),
         }),
       ]),
     ),

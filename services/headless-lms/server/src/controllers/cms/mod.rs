@@ -14,6 +14,7 @@ pub mod email_templates;
 pub mod exams;
 pub mod exercise_services;
 pub mod gutenberg;
+pub mod lti_tool_links;
 pub mod migration;
 pub mod organizations;
 pub mod pages;
@@ -21,6 +22,8 @@ pub mod repository_exercises;
 
 use actix_web::web::{self, ServiceConfig};
 use utoipa::OpenApi;
+
+use crate::controllers::main_frontend::lti::status::{LtiStatusApiDoc, get_lti_status};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -33,6 +36,8 @@ use utoipa::OpenApi;
         (path = "/email-templates", api = email_templates::CmsEmailTemplatesApiDoc),
         (path = "/exams", api = exams::CmsExamsApiDoc),
         (path = "/exercise-services", api = exercise_services::CmsExerciseServicesApiDoc),
+        (path = "/lti/status", api = LtiStatusApiDoc),
+        (path = "/lti-tool-links", api = lti_tool_links::CmsLtiToolLinksApiDoc),
         (path = "/pages", api = pages::CmsPagesApiDoc),
         (path = "/repository-exercises", api = repository_exercises::CmsRepositoryExercisesApiDoc)
     )
@@ -46,6 +51,8 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .service(web::scope("/course-instances").configure(course_instances::_add_routes))
         .service(web::scope("/email-templates").configure(email_templates::_add_routes))
         .service(web::scope("/gutenberg").configure(gutenberg::_add_routes))
+        .route("/lti/status", web::get().to(get_lti_status))
+        .service(web::scope("/lti-tool-links").configure(lti_tool_links::_add_routes))
         .service(web::scope("/organizations").configure(organizations::_add_routes))
         .service(web::scope("/courses").configure(courses::_add_routes))
         .service(web::scope("/exams").configure(exams::_add_routes))

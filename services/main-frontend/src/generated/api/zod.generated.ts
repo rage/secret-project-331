@@ -1344,10 +1344,11 @@ export const zClaimStudentNumberVerificationTokenOutcome = z.enum([
 ])
 
 /**
- * The answer to the confirmation page's name question.
+ * The token and the answer to the confirmation page's name question.
  */
 export const zClaimStudentNumberVerificationTokenRequest = z.object({
   first_name: z.string().nullish(),
+  token: z.string(),
 })
 
 export const zClaimStudentNumberVerificationTokenResult = z.object({
@@ -1540,6 +1541,14 @@ export const zCompletionPolicy = z.union([
     method: z.enum(["teacher_adds"]),
   }),
 ])
+
+/**
+ * The learner's answer that the account and the platform's user belong together.
+ */
+export const zConfirmLtiLinkPayload = z.object({
+  code: z.string(),
+  user_id: z.uuid(),
+})
 
 export const zConsentData = z.object({
   consent: z.boolean(),
@@ -3715,6 +3724,7 @@ export const zEmailTemplateType = z.enum([
   "teacher_newsletter",
   "verify_network",
   "course_designer_weekly_digest",
+  "lti_failure_digest",
   "credit_registration_not_enrolled",
   "credit_registration_wrong_course",
   "credit_registration_old_account_sisu_address",
@@ -4072,6 +4082,18 @@ export const zExamEnrollment = z.object({
 })
 
 /**
+ * Why a score may not leave yet. The first that applies is the one to tell.
+ */
+export const zExamHoldReason = z.enum([
+  "no_end_time",
+  "not_ended",
+  "just_ended",
+  "grade_hidden",
+  "grade_missing",
+  "grading_unfinished",
+])
+
+/**
  * Whether passing a module requires an exam, and where it is held.
  */
 export const zExamRequirement = z.enum(["none", "platform", "examinarium", "elsewhere"])
@@ -4160,6 +4182,7 @@ export const zExercise = z.object({
   teacher_reviews_answer_after_locking: z.boolean(),
   updated_at: z.iso.datetime(),
   use_course_default_peer_or_self_review_config: z.boolean(),
+  uses_lti_tool: z.boolean(),
 })
 
 /**
@@ -5244,6 +5267,794 @@ export const zAdminCourseEnrolees = z.object({
   study_registry_unavailable: z.boolean(),
 })
 
+/**
+ * What the server's configuration turns on.
+ */
+export const zLtiAdminSettings = z.object({
+  tools_enabled: z.boolean(),
+})
+
+/**
+ * What trying one service showed.
+ */
+export const zLtiConnectionCheckOutcome = z.enum([
+  "works",
+  "not_captured",
+  "not_offered",
+  "refused",
+  "unavailable",
+  "postponed",
+  "internal_error",
+])
+
+/**
+ * What a link to a course's content opens, for the teacher's list.
+ */
+export const zLtiCourseContentKind = z.enum(["course", "chapter", "page", "exercise"])
+
+/**
+ * The line item of an exercise, as staff see it.
+ */
+export const zLtiCourseLineItem = z.object({
+  exercise_id: z.uuid().nullish(),
+  exercise_name: z.string(),
+  id: z.uuid(),
+  link_title: z.string(),
+  log_entry_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  score_maximum: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  tool_name: z.string(),
+})
+
+/**
+ * How one address of a tool answered.
+ */
+export const zLtiEndpointCheck = z.union([
+  z.object({
+    result: z.enum(["working"]),
+  }),
+  z.object({
+    result: z.enum(["unusable_address"]),
+  }),
+  z.object({
+    result: z.enum(["no_answer"]),
+  }),
+  z.object({
+    result: z.enum(["http_status"]),
+    status: z
+      .int()
+      .gte(0)
+      .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  }),
+  z.object({
+    result: z.enum(["too_large"]),
+  }),
+  z.object({
+    result: z.enum(["not_a_key_set"]),
+  }),
+  z.object({
+    result: z.enum(["no_keys"]),
+  }),
+])
+
+/**
+ * Why an LTI message was refused. Codes are stored and shown to users: never rename one.
+ */
+export const zLtiErrorCode = z.enum([
+  "unknown_registration",
+  "registration_inactive",
+  "unknown_deployment",
+  "key_set_unreachable",
+  "unknown_key",
+  "malformed_token",
+  "bad_signature",
+  "wrong_issuer",
+  "wrong_audience",
+  "token_expired",
+  "clock_skew",
+  "nonce_mismatch",
+  "nonce_replayed",
+  "jti_replayed",
+  "state_missing",
+  "state_mismatch",
+  "launch_expired",
+  "platform_refused",
+  "unsupported_version",
+  "unsupported_message_type",
+  "invalid_claims",
+  "invalid_target",
+  "target_not_found",
+  "target_not_published",
+  "account_conflict",
+  "login_hint_mismatch",
+  "redirect_uri_mismatch",
+  "unknown_launch",
+  "invalid_deep_linking_data",
+  "too_many_items",
+  "not_signed_in",
+  "tool_not_available",
+  "too_many_requests",
+  "internal_error",
+])
+
+/**
+ * Names a waiting launch. It is found only in the browser that made it.
+ */
+export const zLtiLaunchCodePayload = z.object({
+  code: z.string(),
+})
+
+/**
+ * Whether a launch was accepted.
+ */
+export const zLtiLaunchOutcome = z.enum(["succeeded", "rejected"])
+
+/**
+ * Why no score goes to a line item that a launch named.
+ */
+export const zLtiLineItemProblem = z.enum([
+  "another_link",
+  "no_owner",
+  "no_scope",
+  "another_site",
+  "gone",
+])
+
+/**
+ * Whether a link has a line item for its scores.
+ */
+export const zLtiLineItemStatus = z.enum(["confirmed", "named", "missing"])
+
+/**
+ * A link that opens a course or something in it, on a platform that its scores are sent to.
+ */
+export const zCourseLinkScores = z.object({
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  context_title: z.string().nullish(),
+  failed_learners: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  kind: zLtiCourseContentKind,
+  language_code: z.string().nullish(),
+  last_error: z.string().nullish(),
+  last_http_status: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  line_item: zLtiLineItemStatus,
+  line_item_problem: zLtiLineItemProblem.nullish(),
+  link_title: z.string().nullish(),
+  platform_name: z.string(),
+  resource_link_id: z.uuid(),
+  scores_stopped_at: z.iso.datetime().nullish(),
+  title: z.string(),
+  waiting_learners: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+})
+
+/**
+ * A platform's link that opens an exam.
+ */
+export const zExamLink = z.object({
+  context_title: z.string().nullish(),
+  is_sending: z.boolean(),
+  line_item: zLtiLineItemStatus,
+  line_item_problem: zLtiLineItemProblem.nullish(),
+  link_title: z.string().nullish(),
+  platform_name: z.string(),
+  registration_id: z.uuid(),
+  resource_link_id: z.uuid(),
+  scores_stopped_at: z.iso.datetime().nullish(),
+})
+
+/**
+ * Which side of the link already belongs to someone else.
+ */
+export const zLtiLinkConflict = z.enum(["platform_user_linked", "account_linked"])
+
+/**
+ * Which two sides a link joins, for the learner to recognize.
+ */
+export const zLtiLinkParties = z.object({
+  account_email: z.string(),
+  platform_name: z.string(),
+  platform_user_email: z.string().nullish(),
+  platform_user_name: z.string().nullish(),
+})
+
+/**
+ * One place in the platform where this app has been installed. Launches from others are refused.
+ */
+export const zLtiPlatformDeployment = z.object({
+  created_at: z.iso.datetime(),
+  deleted_at: z.iso.datetime().nullish(),
+  deployment_id: z.string(),
+  id: z.uuid(),
+  lti_platform_registration_id: z.uuid(),
+  name: z.string().nullish(),
+  updated_at: z.iso.datetime(),
+})
+
+/**
+ * A platform registration that the platform itself will fill in.
+ */
+export const zLtiPlatformDraftPayload = z.object({
+  extra_origins: z.array(z.string()).optional(),
+  name: z.string(),
+})
+
+/**
+ * An edit of a draft, refused if it has changed since `updated_at` or is no longer a draft.
+ */
+export const zLtiPlatformDraftUpdate = z.object({
+  draft: zLtiPlatformDraftPayload,
+  updated_at: z.iso.datetime(),
+})
+
+/**
+ * What the platform's admin opens.
+ */
+export const zLtiPlatformRegistrationLink = z.object({
+  expires_at: z.iso.datetime(),
+  url: z.string(),
+})
+
+/**
+ * The service of a platform that a request was for.
+ */
+export const zLtiPlatformService = z.enum(["token", "line_items", "scores"])
+
+/**
+ * What the admin of a platform copies into it.
+ */
+export const zLtiPlatformSetupValues = z.object({
+  custom_parameter: z.string(),
+  deep_linking_url: z.string(),
+  jwks_url: z.string(),
+  launch_url: z.string(),
+  login_url: z.string(),
+})
+
+/**
+ * What a learner can do about a refusal. Many codes share one; the code itself is for support.
+ */
+export const zLtiProblem = z.enum([
+  "expired",
+  "platform_refused",
+  "not_connected",
+  "content",
+  "account",
+  "invalid_request",
+  "too_many_requests",
+  "internal",
+])
+
+/**
+ * How the launches of a registration have gone.
+ */
+export const zLtiRecentLaunches = z.object({
+  last_succeeded_at: z.iso.datetime().nullish(),
+  refused_last_day: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+})
+
+/**
+ * A refusal as our own pages show it.
+ */
+export const zLtiRefusal = z.object({
+  error_code: zLtiErrorCode,
+  problem: zLtiProblem,
+  reference_id: z.uuid(),
+})
+
+/**
+ * Where the choice goes next, or why it was refused.
+ */
+export const zLtiPickerSubmission = z.union([
+  z.object({
+    code: z.string(),
+    status: z.enum(["submitted"]),
+    submit_path: z.string(),
+  }),
+  zLtiRefusal.and(
+    z.object({
+      status: z.enum(["refused"]),
+    }),
+  ),
+])
+
+/**
+ * Whether a platform or tool registration works.
+ */
+export const zLtiRegistrationState = z.enum(["pending", "active", "inactive"])
+
+/**
+ * A platform that the exam is or can be published to.
+ */
+export const zExamPublicationPlatform = z.object({
+  grade_sync: z.boolean().nullish(),
+  name: z.string(),
+  registration_id: z.uuid(),
+  state: zLtiRegistrationState,
+})
+
+/**
+ * What an exam's teacher sees about the platforms it is or can be published to.
+ */
+export const zExamLtiPublications = z.object({
+  platforms: z.array(zExamPublicationPlatform),
+  target: z.string(),
+})
+
+/**
+ * A platform and what it takes to trust its launches and call its services.
+ */
+export const zLtiPlatformRegistration = z.object({
+  auth_login_url: z.string().nullish(),
+  auth_token_url: z.string().nullish(),
+  client_id: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  deleted_at: z.iso.datetime().nullish(),
+  extra_origins: z.array(z.string()),
+  id: z.uuid(),
+  issuer: z.string().nullish(),
+  jwks_url: z.string().nullish(),
+  name: z.string(),
+  public_key_pem: z.string().nullish(),
+  state: zLtiRegistrationState,
+  token_audience: z.string().nullish(),
+  updated_at: z.iso.datetime(),
+})
+
+/**
+ * Activates or deactivates a registration.
+ */
+export const zLtiRegistrationStateChange = z.union([
+  z.object({
+    state: z.enum(["active"]),
+    updated_at: z.iso.datetime(),
+  }),
+  z.object({
+    state: z.enum(["inactive"]),
+  }),
+])
+
+/**
+ * What a link to the whole course reports to the platform.
+ */
+export const zLtiReportMode = z.enum(["points", "completion", "grade"])
+
+/**
+ * A platform that the course is or can be published to.
+ */
+export const zCoursePublicationPlatform = z.object({
+  grade_sync: z.boolean().nullish(),
+  learner_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  name: z.string(),
+  registration_id: z.uuid(),
+  report_mode: zLtiReportMode.nullish(),
+  state: zLtiRegistrationState,
+})
+
+/**
+ * What a course's teacher sees about the platforms it is or can be published to.
+ */
+export const zCourseLtiPublications = z.object({
+  platforms: z.array(zCoursePublicationPlatform),
+  scores_per_minute: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  target: z.string(),
+})
+
+/**
+ * The way back to the platform the learner came from.
+ */
+export const zLtiReturnLink = z.object({
+  platform_name: z.string(),
+  url: z.string(),
+})
+
+/**
+ * Course material that anyone may read. Nothing that is done there reaches the platform.
+ */
+export const zLtiReading = z.object({
+  path: z.string(),
+  platform_name: z.string(),
+  return_link: zLtiReturnLink.nullish(),
+})
+
+/**
+ * What the continue page does next.
+ */
+export const zLtiContinueStep = z.union([
+  z.object({
+    path: z.string(),
+    return_link: zLtiReturnLink.nullish(),
+    status: z.enum(["opened"]),
+  }),
+  z.object({
+    reading: zLtiReading.nullish(),
+    status: z.enum(["sign_in"]),
+  }),
+  z.object({
+    is_preview_user: z.boolean(),
+    reading: zLtiReading,
+    status: z.enum(["read_only"]),
+  }),
+  z.object({
+    parties: zLtiLinkParties,
+    status: z.enum(["confirm_link"]),
+    user_id: z.uuid(),
+  }),
+  z.object({
+    conflict: zLtiLinkConflict,
+    parties: zLtiLinkParties,
+    reference_id: z.uuid(),
+    status: z.enum(["account_conflict"]),
+  }),
+  z.object({
+    is_preview_user: z.boolean(),
+    platform_name: z.string(),
+    reference_id: z.uuid(),
+    status: z.enum(["anonymous"]),
+  }),
+  zLtiRefusal.and(
+    z.object({
+      status: z.enum(["refused"]),
+    }),
+  ),
+])
+
+/**
+ * Which side of LTI this app is on.
+ */
+export const zLtiRole = z.enum(["tool", "platform"])
+
+/**
+ * One launch attempt.
+ */
+export const zLtiLaunchEntry = z.object({
+  claims: z.unknown().optional(),
+  created_at: z.iso.datetime(),
+  deployment_id: z.uuid().nullish(),
+  error_code: z.string().nullish(),
+  error_detail: z.string().nullish(),
+  id: z.uuid(),
+  message_type: z.string().nullish(),
+  outcome: zLtiLaunchOutcome,
+  registration_id: z.uuid().nullish(),
+  registration_name: z.string().nullish(),
+  role: zLtiRole,
+  target: z.string().nullish(),
+  user_id: z.uuid().nullish(),
+})
+
+/**
+ * The learner a tool sent a score for, as staff may see them.
+ */
+export const zLtiScoreLogLearner = z.object({
+  email: z.string().nullish(),
+  first_name: z.string().nullish(),
+  last_name: z.string().nullish(),
+  user_id: z.uuid(),
+})
+
+/**
+ * Scores of one learner that ended the same way.
+ */
+export const zLtiScoreLogEntry = z.object({
+  first_received_at: z.iso.datetime(),
+  id: z.uuid(),
+  last_received_at: z.iso.datetime(),
+  learner: zLtiScoreLogLearner.nullish(),
+  outcome: z.string(),
+  score_given: z.number().nullish(),
+  score_maximum: z.number().nullish(),
+  times_received: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+})
+
+/**
+ * How a learner's score under a link stands with the platform.
+ */
+export const zLtiScoreStatus = z.enum(["waiting", "sent", "nothing", "failing", "given_up"])
+
+/**
+ * A learner's score as staff see it.
+ */
+export const zLtiScoreOverview = z.object({
+  email: z.string().nullish(),
+  first_name: z.string().nullish(),
+  id: z.uuid(),
+  is_learner: z.boolean(),
+  last_error: z.string().nullish(),
+  last_http_status: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  last_name: z.string().nullish(),
+  resource_link_id: z.uuid(),
+  sent_at: z.iso.datetime().nullish(),
+  status: zLtiScoreStatus,
+  user_id: z.uuid(),
+})
+
+/**
+ * One learner's score through one of the exam's links.
+ */
+export const zExamLtiScore = zLtiScoreOverview.and(
+  z.object({
+    hold_reason: zExamHoldReason.nullish(),
+  }),
+)
+
+/**
+ * The exam's links and the scores through them. A score names its link by `resource_link_id`.
+ */
+export const zExamLtiScores = z.object({
+  links: z.array(zExamLink),
+  scores: z.array(zExamLtiScore),
+})
+
+/**
+ * Scores are not sent to a platform that keeps failing, except one now and then.
+ */
+export const zLtiSendingPause = z.object({
+  consecutive_failures: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  failing_since: z.iso.datetime().nullish(),
+  paused_until: z.iso.datetime(),
+})
+
+/**
+ * A platform with what its page shows.
+ */
+export const zLtiPlatformDetails = z.object({
+  deployments: z.array(zLtiPlatformDeployment),
+  registration: zLtiPlatformRegistration,
+  sending_pause: zLtiSendingPause.nullish(),
+})
+
+/**
+ * A platform with how it has worked lately.
+ */
+export const zLtiPlatformListEntry = zLtiPlatformRegistration.and(
+  z.object({
+    launches: zLtiRecentLaunches,
+    sending_pause: zLtiSendingPause.nullish(),
+  }),
+)
+
+/**
+ * One request to a platform.
+ */
+export const zLtiServiceCallEntry = z.object({
+  duration_ms: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  error_message: z.string().nullish(),
+  http_method: z.string(),
+  http_status: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  id: z.uuid(),
+  lti_platform_registration_id: z.uuid(),
+  lti_score_id: z.uuid().nullish(),
+  registration_name: z.string(),
+  service: zLtiPlatformService,
+  started_at: z.iso.datetime(),
+  succeeded: z.boolean(),
+  url: z.string(),
+  user_id: z.uuid().nullish(),
+})
+
+/**
+ * The result for one service, for the admin.
+ */
+export const zLtiServiceCheck = z.object({
+  error_message: z.string().nullish(),
+  outcome: zLtiConnectionCheckOutcome,
+  retry_at: z.iso.datetime().nullish(),
+})
+
+/**
+ * The results for everything that sending scores to a platform needs.
+ */
+export const zLtiConnectionCheck = z.object({
+  is_complete: z.boolean(),
+  line_items: zLtiServiceCheck,
+  token: zLtiServiceCheck,
+})
+
+/**
+ * Suggestions for the sign-up form. Everything is `None` when the code finds no launch, whatever the
+ * reason.
+ */
+export const zLtiSignUpPrefill = z.object({
+  email: z.string().nullish(),
+  first_name: z.string().nullish(),
+  last_name: z.string().nullish(),
+  platform_name: z.string().nullish(),
+})
+
+/**
+ * Pages show nothing about LTI unless it is on.
+ */
+export const zLtiStatus = z.object({
+  enabled: z.boolean(),
+})
+
+/**
+ * Why a tool last got no access token, for the admin who set it up.
+ */
+export const zLtiTokenRefusal = z.object({
+  code: zLtiErrorCode,
+  refused_at: z.iso.datetime(),
+})
+
+/**
+ * What a check found. Never says the addresses, which may hold a password.
+ */
+export const zLtiToolCheck = z.object({
+  key_set: zLtiEndpointCheck.nullish(),
+  login_url: zLtiEndpointCheck,
+})
+
+/**
+ * A deployment with the name of its place.
+ */
+export const zLtiToolDeploymentWithPlace = z.object({
+  course_id: z.uuid().nullish(),
+  course_name: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  id: z.uuid(),
+  organization_id: z.uuid().nullish(),
+  organization_name: z.string().nullish(),
+})
+
+/**
+ * A tool, how to launch it and what it may receive.
+ */
+export const zLtiToolRegistration = z.object({
+  allow_media_capture: z.boolean(),
+  allowed_scopes: z.array(z.string()),
+  client_id: z.string(),
+  created_at: z.iso.datetime(),
+  custom_parameters: z.unknown(),
+  deep_linking_url: z.string().nullish(),
+  deleted_at: z.iso.datetime().nullish(),
+  id: z.uuid(),
+  jwks_url: z.string().nullish(),
+  login_url: z.string(),
+  name: z.string(),
+  operator_name: z.string().nullish(),
+  privacy_policy_url: z.string().nullish(),
+  public_key_pem: z.string().nullish(),
+  redirect_uris: z.array(z.string()),
+  share_email: z.boolean(),
+  share_name: z.boolean(),
+  state: zLtiRegistrationState,
+  target_link_uri: z.string(),
+  updated_at: z.iso.datetime(),
+})
+
+/**
+ * A tool with what its page shows.
+ */
+export const zLtiToolDetails = z.object({
+  deployments: z.array(zLtiToolDeploymentWithPlace),
+  registration: zLtiToolRegistration,
+})
+
+/**
+ * A tool with how it has worked lately.
+ */
+export const zLtiToolListEntry = zLtiToolRegistration.and(
+  z.object({
+    launches: zLtiRecentLaunches,
+  }),
+)
+
+/**
+ * What the admin of a tool copies into it.
+ */
+export const zLtiToolSetupValues = z.object({
+  auth_url: z.string(),
+  client_id: z.string(),
+  deployment_id: z.string(),
+  issuer: z.string(),
+  jwks_url: z.string(),
+  last_token_refusal: zLtiTokenRefusal.nullish(),
+  test_launch_url: z.string(),
+  token_audience: z.string(),
+  token_url: z.string(),
+})
+
+/**
+ * Why the user cannot open a tool on a page.
+ */
+export const zLtiToolUnavailableReason = z.enum([
+  "tool_not_available",
+  "not_in_course",
+  "chapter_not_unlocked",
+])
+
+/**
+ * A tool on a course page, as the user sees it.
+ */
+export const zLtiToolOnPage = z.object({
+  allow_media_capture: z.boolean(),
+  description: z.string().nullish(),
+  launch_url: z.string().nullish(),
+  notice_url: z.string().nullish(),
+  opens_in_new_window: z.boolean(),
+  title: z.string(),
+  tool_origins: z.array(z.string()),
+  unavailable_reason: zLtiToolUnavailableReason.nullish(),
+})
+
+/**
+ * A link with the name of its platform, for listing.
+ */
+export const zLtiUserLinkWithPlatform = z.object({
+  created_at: z.iso.datetime(),
+  id: z.uuid(),
+  is_account_deleted: z.boolean(),
+  last_used_at: z.iso.datetime(),
+  lti_platform_registration_id: z.uuid(),
+  platform_name: z.string(),
+  sub: z.string(),
+  user_id: z.uuid(),
+})
+
 export const zManualCompletionPreviewUser = z.object({
   first_name: z.string().nullish(),
   grade: z
@@ -5870,6 +6681,74 @@ export const zNewExternalCourse = z.object({
   url: z.string(),
 })
 
+/**
+ * A deployment to accept launches from.
+ */
+export const zNewLtiPlatformDeploymentPayload = z.object({
+  deployment_id: z.string(),
+  name: z.string().nullish(),
+})
+
+/**
+ * What an admin or the platform decides, also as a request body. Never the state: a body must not be able
+ * to activate anything. An active registration needs the endpoints and a key.
+ */
+export const zNewLtiPlatformRegistration = z.object({
+  auth_login_url: z.string().nullish(),
+  auth_token_url: z.string().nullish(),
+  client_id: z.string().nullish(),
+  extra_origins: z.array(z.string()).optional(),
+  issuer: z.string().nullish(),
+  jwks_url: z.string().nullish(),
+  name: z.string(),
+  public_key_pem: z.string().nullish(),
+  token_audience: z.string().nullish(),
+})
+
+/**
+ * An edit, refused if the registration has changed since `updated_at`.
+ */
+export const zLtiPlatformRegistrationUpdate = z.object({
+  registration: zNewLtiPlatformRegistration,
+  updated_at: z.iso.datetime(),
+})
+
+/**
+ * At most one of the two; neither makes the tool available everywhere.
+ */
+export const zNewLtiToolDeploymentPayload = z.object({
+  course_id: z.uuid().nullish(),
+  organization_id: z.uuid().nullish(),
+})
+
+/**
+ * What an admin decides. The client id is chosen once, in [`insert`], and the state changes on its own.
+ */
+export const zNewLtiToolRegistration = z.object({
+  allow_media_capture: z.boolean(),
+  allowed_scopes: z.array(z.string()),
+  custom_parameters: z.record(z.string(), z.string()),
+  deep_linking_url: z.string().nullish(),
+  jwks_url: z.string().nullish(),
+  login_url: z.string(),
+  name: z.string(),
+  operator_name: z.string().nullish(),
+  privacy_policy_url: z.string().nullish(),
+  public_key_pem: z.string().nullish(),
+  redirect_uris: z.array(z.string()),
+  share_email: z.boolean(),
+  share_name: z.boolean(),
+  target_link_uri: z.string(),
+})
+
+/**
+ * An edit, refused if the registration has changed since `updated_at`.
+ */
+export const zLtiToolRegistrationUpdate = z.object({
+  registration: zNewLtiToolRegistration,
+  updated_at: z.iso.datetime(),
+})
+
 export const zNewMaterialReference = z.object({
   citation_key: z.string(),
   reference: z.string(),
@@ -5947,6 +6826,21 @@ export const zOAuthGrant = z.object({
   scopes: z.array(z.string()),
 })
 
+/**
+ * Asks for what can be picked in a course.
+ */
+export const zOpenLtiPickerCoursePayload = z.object({
+  code: z.string(),
+  course_id: z.uuid(),
+})
+
+/**
+ * Opens the picker, and keeps its code from expiring.
+ */
+export const zOpenLtiPickerPayload = z.object({
+  code: z.string(),
+})
+
 export const zOrgExam = z.object({
   created_at: z.iso.datetime(),
   deleted_at: z.iso.datetime().nullish(),
@@ -5991,6 +6885,17 @@ export const zOrganizationUpdatePayload = z.object({
   hidden: z.boolean(),
   name: z.string(),
   slug: z.string(),
+})
+
+/**
+ * One of the signed-in user's own links.
+ */
+export const zOwnLtiLink = z.object({
+  created_at: z.iso.datetime(),
+  id: z.uuid(),
+  is_locked: z.boolean(),
+  last_used_at: z.iso.datetime(),
+  platform_name: z.string(),
 })
 
 /**
@@ -6230,6 +7135,107 @@ export const zPageCreditRegistrationAdminActionRow = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
 })
 
+export const zPageLtiLaunchEntry = z.object({
+  data: z.array(
+    z.object({
+      claims: z.unknown().optional(),
+      created_at: z.iso.datetime(),
+      deployment_id: z.uuid().nullish(),
+      error_code: z.string().nullish(),
+      error_detail: z.string().nullish(),
+      id: z.uuid(),
+      message_type: z.string().nullish(),
+      outcome: zLtiLaunchOutcome,
+      registration_id: z.uuid().nullish(),
+      registration_name: z.string().nullish(),
+      role: zLtiRole,
+      target: z.string().nullish(),
+      user_id: z.uuid().nullish(),
+    }),
+  ),
+  total_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  total_pages: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+})
+
+export const zPageLtiScoreLogEntry = z.object({
+  data: z.array(
+    z.object({
+      first_received_at: z.iso.datetime(),
+      id: z.uuid(),
+      last_received_at: z.iso.datetime(),
+      learner: zLtiScoreLogLearner.nullish(),
+      outcome: z.string(),
+      score_given: z.number().nullish(),
+      score_maximum: z.number().nullish(),
+      times_received: z
+        .int()
+        .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+        .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+    }),
+  ),
+  total_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  total_pages: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+})
+
+export const zPageLtiServiceCallEntry = z.object({
+  data: z.array(
+    z.object({
+      duration_ms: z
+        .int()
+        .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+        .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+      error_message: z.string().nullish(),
+      http_method: z.string(),
+      http_status: z
+        .int()
+        .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+        .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+        .nullish(),
+      id: z.uuid(),
+      lti_platform_registration_id: z.uuid(),
+      lti_score_id: z.uuid().nullish(),
+      registration_name: z.string(),
+      service: zLtiPlatformService,
+      started_at: z.iso.datetime(),
+      succeeded: z.boolean(),
+      url: z.string(),
+      user_id: z.uuid().nullish(),
+    }),
+  ),
+  total_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  total_pages: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+})
+
 export const zPaperSize = z.enum(["horizontal-a4", "vertical-a4"])
 
 export const zCertificateConfiguration = z.object({
@@ -6447,6 +7453,7 @@ export const zCmsPageExercise = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   teacher_reviews_answer_after_locking: z.boolean(),
   use_course_default_peer_or_self_review_config: z.boolean(),
+  uses_lti_tool: z.boolean().optional(),
 })
 
 /**
@@ -6519,6 +7526,130 @@ export const zPendingReasonCounts = z.object({
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
 })
+
+/**
+ * One picked item.
+ */
+export const zPickedLtiItem = z.object({
+  course_id: z.uuid().nullish(),
+  may_publish: z.boolean(),
+  target: z.string(),
+})
+
+/**
+ * A language version whose content the account can pick.
+ */
+export const zPickerCourseVersion = z.object({
+  course_id: z.uuid(),
+  language_code: z.string(),
+  title: z.string(),
+})
+
+/**
+ * A course that is published to the platform.
+ */
+export const zPickerCourse = z.object({
+  target: z.string(),
+  title: z.string(),
+  versions: z.array(zPickerCourseVersion),
+})
+
+/**
+ * An exercise in the picker.
+ */
+export const zPickerExercise = z.object({
+  target: z.string(),
+  title: z.string(),
+})
+
+/**
+ * What the items of a group are.
+ */
+export const zPickerGroupKind = z.enum(["exam"])
+
+/**
+ * Something outside courses that can be picked.
+ */
+export const zPickerItem = z.object({
+  is_published: z.boolean(),
+  starts_at: z.iso.datetime().nullish(),
+  target: z.string(),
+  title: z.string(),
+})
+
+/**
+ * Items outside courses, under one heading.
+ */
+export const zPickerGroup = z.object({
+  items: z.array(zPickerItem),
+  kind: zPickerGroupKind,
+})
+
+/**
+ * The picker's first view, or why it does not open.
+ */
+export const zLtiPickerOpening = z.union([
+  z.object({
+    accepts_multiple: z.boolean(),
+    courses: z.array(zPickerCourse),
+    from_frame: z.boolean(),
+    groups: z.array(zPickerGroup),
+    max_items: z.int().gte(0),
+    platform_name: z.string(),
+    status: z.enum(["opened"]),
+  }),
+  zLtiRefusal.and(
+    z.object({
+      status: z.enum(["refused"]),
+    }),
+  ),
+])
+
+/**
+ * A page in the picker, with its exercises.
+ */
+export const zPickerPage = z.object({
+  exercises: z.array(zPickerExercise),
+  target: z.string(),
+  title: z.string(),
+})
+
+/**
+ * A chapter in the picker, with what is in it.
+ */
+export const zPickerChapter = z.object({
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  exercises: z.array(zPickerExercise),
+  pages: z.array(zPickerPage),
+  target: z.string().nullish(),
+  title: z.string(),
+})
+
+/**
+ * What can be picked in one language version of a course.
+ */
+export const zPickerCourseContent = z.object({
+  chapters: z.array(zPickerChapter),
+  pages: z.array(zPickerPage),
+})
+
+/**
+ * A course's content for the picker, or why it is not given.
+ */
+export const zLtiPickerCourseOpening = z.union([
+  z.object({
+    content: zPickerCourseContent,
+    status: z.enum(["opened"]),
+  }),
+  zLtiRefusal.and(
+    z.object({
+      status: z.enum(["refused"]),
+    }),
+  ),
+])
 
 export const zPlanMemberWithDetails = z.object({
   created_at: z.iso.datetime(),
@@ -6657,6 +7788,13 @@ export const zPagePreview = z.object({
   language_code: z.string(),
   page: zPreviewPage,
   references: z.array(zPreviewReference),
+})
+
+/**
+ * Asks what a mailed link would link.
+ */
+export const zPreviewStudentNumberVerificationTokenRequest = z.object({
+  token: z.string(),
 })
 
 /**
@@ -6820,6 +7958,20 @@ export const zPublishConflict = zEntityRef.and(
     last_changed_via_client: z.string().nullish(),
   }),
 )
+
+/**
+ * How to publish a course to a platform.
+ */
+export const zPublishCourseToLtiPlatformPayload = z.object({
+  grade_sync: z.boolean(),
+})
+
+/**
+ * How to publish an exam to a platform.
+ */
+export const zPublishExamToLtiPlatformPayload = z.object({
+  grade_sync: z.boolean(),
+})
 
 export const zReasoningEffortLevel = z.enum(["none", "minimal", "low", "medium", "high", "xhigh"])
 
@@ -7062,6 +8214,13 @@ export const zResearchFormQuestionAnswer = z.object({
 export const zResendLinkingEmailPayload = z.object({
   reason: z.string().nullish(),
   student_number: z.string().nullish(),
+  user_id: z.uuid().nullish(),
+})
+
+/**
+ * Whose scores to send again.
+ */
+export const zResendLtiScoresPayload = z.object({
   user_id: z.uuid().nullish(),
 })
 
@@ -7790,6 +8949,13 @@ export const zSetCourseDesignerTaskAssigneeRequest = z.object({
   assignee_user_id: z.uuid().nullish(),
 })
 
+/**
+ * What links to the whole course should report.
+ */
+export const zSetCourseLtiReportModePayload = z.object({
+  report_mode: zLtiReportMode,
+})
+
 export const zSetCreditJustificationPayload = z.object({
   justification: z.string(),
 })
@@ -7807,6 +8973,13 @@ export const zSetEnrolmentRoutePayload = z.object({
 
 export const zSetGreatMoocVisionRequest = z.object({
   great_mooc_vision: z.string().nullish(),
+})
+
+/**
+ * Whether to stop the scores of a link or send them again.
+ */
+export const zSetLtiScoresStoppedPayload = z.object({
+  is_stopped: z.boolean(),
 })
 
 export const zSetWeeklyDigestSubscriptionRequest = z.object({
@@ -8666,6 +9839,7 @@ export const zJoinLanguageVersionPreview = z.object({
     .max(BigInt("9223372036854775807"), {
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
+  is_published_to_platforms: z.boolean(),
   language_versions: z.array(zLanguageVersionCourse),
   left_language_versions: z.array(zLanguageVersionCourse),
   moved_data: z.array(zStudentDataCount),
@@ -8722,6 +9896,7 @@ export const zSplitLanguageVersionPreview = z.object({
     .max(BigInt("9223372036854775807"), {
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
+  is_published_to_platforms: z.boolean(),
   moved_data: z.array(zStudentDataCount),
   remaining_courses: z.array(zLanguageVersionCourse),
   unlinked_exercise_count: z.coerce
@@ -9130,6 +10305,14 @@ export const zSubjectWithdrawal = z.object({
   is_cancellable: z.boolean(),
   reason: zSubjectWithdrawalReason.nullish(),
   registered_equivalent_credit_registration_id: z.uuid().nullish(),
+})
+
+/**
+ * The teacher's choice.
+ */
+export const zSubmitLtiPickerPayload = z.object({
+  code: z.string(),
+  items: z.array(zPickedLtiItem),
 })
 
 /**
@@ -14551,26 +15734,21 @@ export const zRequestCreditRegistrationEnrolmentRecheckResponse =
  */
 export const zGetCreditRegistrationSettingsResponse = zCreditRegistrationSettings
 
-export const zPreviewStudentNumberVerificationTokenPath = z.object({
-  token: z.string(),
-})
-
-/**
- * What the token would link
- */
-export const zPreviewStudentNumberVerificationTokenResponse = zStudentNumberVerificationTokenPreview
-
 export const zClaimStudentNumberVerificationTokenBody = zClaimStudentNumberVerificationTokenRequest
-
-export const zClaimStudentNumberVerificationTokenPath = z.object({
-  token: z.string(),
-})
 
 /**
  * What the claim did
  */
 export const zClaimStudentNumberVerificationTokenResponse =
   zClaimStudentNumberVerificationTokenResult
+
+export const zPreviewStudentNumberVerificationTokenBody =
+  zPreviewStudentNumberVerificationTokenRequest
+
+/**
+ * What the token would link
+ */
+export const zPreviewStudentNumberVerificationTokenResponse = zStudentNumberVerificationTokenPreview
 
 /**
  * Email templates
@@ -15164,6 +16342,461 @@ export const zGetLanguageVersionAiSuggestionsQuery = z.object({
  * Suggested links
  */
 export const zGetLanguageVersionAiSuggestionsResponse = zLinkSuggestions
+
+export const zGetCourseLtiPublicationsPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Platforms and publications
+ */
+export const zGetCourseLtiPublicationsResponse = zCourseLtiPublications
+
+export const zUnpublishCourseFromLtiPlatformPath = z.object({
+  course_id: z.uuid(),
+  registration_id: z.uuid(),
+})
+
+export const zPublishCourseToLtiPlatformBody = zPublishCourseToLtiPlatformPayload
+
+export const zPublishCourseToLtiPlatformPath = z.object({
+  course_id: z.uuid(),
+  registration_id: z.uuid(),
+})
+
+export const zSetCourseLtiReportModeBody = zSetCourseLtiReportModePayload
+
+export const zSetCourseLtiReportModePath = z.object({
+  course_id: z.uuid(),
+  registration_id: z.uuid(),
+})
+
+export const zGetExamLtiPublicationsPath = z.object({
+  exam_id: z.uuid(),
+})
+
+/**
+ * Platforms and publications
+ */
+export const zGetExamLtiPublicationsResponse = zExamLtiPublications
+
+export const zUnpublishExamFromLtiPlatformPath = z.object({
+  exam_id: z.uuid(),
+  registration_id: z.uuid(),
+})
+
+export const zPublishExamToLtiPlatformBody = zPublishExamToLtiPlatformPayload
+
+export const zPublishExamToLtiPlatformPath = z.object({
+  exam_id: z.uuid(),
+  registration_id: z.uuid(),
+})
+
+export const zListLtiLaunchesQuery = z.object({
+  page: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .optional(),
+  limit: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .optional(),
+  reference_id: z.uuid().optional(),
+  registration_id: z.uuid().optional(),
+  outcome: zLtiLaunchOutcome.optional(),
+  user_id: z.uuid().optional(),
+  created_before: z.iso.datetime().optional(),
+})
+
+/**
+ * A page of the launch log
+ */
+export const zListLtiLaunchesResponse = zPageLtiLaunchEntry
+
+export const zListLtiCourseLineItemsPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * The course's line items
+ */
+export const zListLtiCourseLineItemsResponse = z.array(zLtiCourseLineItem)
+
+export const zListLtiLineItemScoreLogPath = z.object({
+  course_id: z.uuid(),
+  line_item_id: z.uuid(),
+})
+
+export const zListLtiLineItemScoreLogQuery = z.object({
+  page: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .optional(),
+  limit: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .optional(),
+})
+
+/**
+ * A page of the log
+ */
+export const zListLtiLineItemScoreLogResponse = zPageLtiScoreLogEntry
+
+export const zOpenLtiPickerCourseBody = zOpenLtiPickerCoursePayload
+
+/**
+ * What can be picked
+ */
+export const zOpenLtiPickerCourseResponse = zLtiPickerCourseOpening
+
+export const zOpenLtiPickerBody = zOpenLtiPickerPayload
+
+/**
+ * What can be picked
+ */
+export const zOpenLtiPickerResponse = zLtiPickerOpening
+
+export const zSubmitLtiPickerBody = zSubmitLtiPickerPayload
+
+/**
+ * How to hand the choice over
+ */
+export const zSubmitLtiPickerResponse = zLtiPickerSubmission
+
+/**
+ * Platform registrations
+ */
+export const zListLtiPlatformRegistrationsResponse = z.array(zLtiPlatformListEntry)
+
+export const zCreateLtiPlatformRegistrationBody = zNewLtiPlatformRegistration
+
+/**
+ * Created platform registration
+ */
+export const zCreateLtiPlatformRegistrationResponse = zLtiPlatformRegistration
+
+export const zCreateLtiPlatformDraftBody = zLtiPlatformDraftPayload
+
+/**
+ * Created draft registration
+ */
+export const zCreateLtiPlatformDraftResponse = zLtiPlatformRegistration
+
+/**
+ * What to copy into a platform
+ */
+export const zGetLtiPlatformSetupValuesResponse = zLtiPlatformSetupValues
+
+export const zDeleteLtiPlatformRegistrationPath = z.object({
+  id: z.uuid(),
+})
+
+export const zGetLtiPlatformRegistrationPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Platform registration and its deployments
+ */
+export const zGetLtiPlatformRegistrationResponse = zLtiPlatformDetails
+
+export const zUpdateLtiPlatformRegistrationBody = zLtiPlatformRegistrationUpdate
+
+export const zUpdateLtiPlatformRegistrationPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Updated platform registration
+ */
+export const zUpdateLtiPlatformRegistrationResponse = zLtiPlatformRegistration
+
+export const zAddLtiPlatformDeploymentBody = zNewLtiPlatformDeploymentPayload
+
+export const zAddLtiPlatformDeploymentPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Added deployment
+ */
+export const zAddLtiPlatformDeploymentResponse = zLtiPlatformDeployment
+
+export const zDeleteLtiPlatformDeploymentPath = z.object({
+  id: z.uuid(),
+  deployment_row_id: z.uuid(),
+})
+
+export const zUpdateLtiPlatformDraftBody = zLtiPlatformDraftUpdate
+
+export const zUpdateLtiPlatformDraftPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Updated draft registration
+ */
+export const zUpdateLtiPlatformDraftResponse = zLtiPlatformRegistration
+
+export const zCreateLtiPlatformRegistrationLinkPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * A new registration link
+ */
+export const zCreateLtiPlatformRegistrationLinkResponse = zLtiPlatformRegistrationLink
+
+export const zSetLtiPlatformRegistrationStateBody = zLtiRegistrationStateChange
+
+export const zSetLtiPlatformRegistrationStatePath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Activated or deactivated platform registration
+ */
+export const zSetLtiPlatformRegistrationStateResponse = zLtiPlatformRegistration
+
+/**
+ * Which parts of LTI are on
+ */
+export const zGetLtiAdminSettingsResponse = zLtiAdminSettings
+
+/**
+ * Tool registrations
+ */
+export const zListLtiToolRegistrationsResponse = z.array(zLtiToolListEntry)
+
+export const zCreateLtiToolRegistrationBody = zNewLtiToolRegistration
+
+/**
+ * Created tool registration
+ */
+export const zCreateLtiToolRegistrationResponse = zLtiToolRegistration
+
+/**
+ * The service scopes a tool can be allowed
+ */
+export const zListLtiToolGrantableScopesResponse = z.array(z.string())
+
+export const zDeleteLtiToolRegistrationPath = z.object({
+  id: z.uuid(),
+})
+
+export const zGetLtiToolRegistrationPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Tool registration
+ */
+export const zGetLtiToolRegistrationResponse = zLtiToolDetails
+
+export const zUpdateLtiToolRegistrationBody = zLtiToolRegistrationUpdate
+
+export const zUpdateLtiToolRegistrationPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Updated tool registration
+ */
+export const zUpdateLtiToolRegistrationResponse = zLtiToolRegistration
+
+export const zCheckLtiToolPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * What the check found
+ */
+export const zCheckLtiToolResponse = zLtiToolCheck
+
+export const zAddLtiToolDeploymentBody = zNewLtiToolDeploymentPayload
+
+export const zAddLtiToolDeploymentPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Added deployment id
+ */
+export const zAddLtiToolDeploymentResponse = z.uuid()
+
+export const zDeleteLtiToolDeploymentPath = z.object({
+  id: z.uuid(),
+  deployment_id: z.uuid(),
+})
+
+export const zGetLtiToolSetupValuesPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * What to copy into the tool
+ */
+export const zGetLtiToolSetupValuesResponse = zLtiToolSetupValues
+
+export const zSetLtiToolRegistrationStateBody = zLtiRegistrationStateChange
+
+export const zSetLtiToolRegistrationStatePath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Activated or deactivated tool registration
+ */
+export const zSetLtiToolRegistrationStateResponse = zLtiToolRegistration
+
+export const zGetCourseLtiLinkScoresPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Links and learner counts
+ */
+export const zGetCourseLtiLinkScoresResponse = z.array(zCourseLinkScores)
+
+export const zGetExamLtiScoresPath = z.object({
+  exam_id: z.uuid(),
+})
+
+/**
+ * Links and learners' scores
+ */
+export const zGetExamLtiScoresResponse = zExamLtiScores
+
+export const zResendLtiScoresBody = zResendLtiScoresPayload
+
+export const zResendLtiScoresPath = z.object({
+  id: z.uuid(),
+})
+
+export const zSetLtiScoresStoppedBody = zSetLtiScoresStoppedPayload
+
+export const zSetLtiScoresStoppedPath = z.object({
+  id: z.uuid(),
+})
+
+export const zListLtiServiceCallsQuery = z.object({
+  page: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .optional(),
+  limit: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .optional(),
+  registration_id: z.uuid().optional(),
+  only_failed: z.boolean().optional(),
+})
+
+/**
+ * A page of the call log
+ */
+export const zListLtiServiceCallsResponse = zPageLtiServiceCallEntry
+
+export const zCheckLtiPlatformConnectionPath = z.object({
+  registration_id: z.uuid(),
+})
+
+/**
+ * How each service answered
+ */
+export const zCheckLtiPlatformConnectionResponse = zLtiConnectionCheck
+
+/**
+ * Whether LTI is on
+ */
+export const zGetLtiStatusResponse = zLtiStatus
+
+export const zGetLtiToolOfExercisePath = z.object({
+  exercise_id: z.uuid(),
+})
+
+/**
+ * The tool of the exercise
+ */
+export const zGetLtiToolOfExerciseResponse = zLtiToolOnPage
+
+export const zGetLtiToolOnPagePath = z.object({
+  page_id: z.uuid(),
+  link_id: z.uuid(),
+})
+
+/**
+ * The tool on the page
+ */
+export const zGetLtiToolOnPageResponse = zLtiToolOnPage
+
+/**
+ * Links
+ */
+export const zGetOwnLtiLinksResponse = z.array(zOwnLtiLink)
+
+export const zOpenLtiLaunchBody = zLtiLaunchCodePayload
+
+/**
+ * What to do next
+ */
+export const zOpenLtiLaunchResponse = zLtiContinueStep
+
+export const zConfirmLtiLinkBody = zConfirmLtiLinkPayload
+
+/**
+ * What to do next
+ */
+export const zConfirmLtiLinkResponse = zLtiContinueStep
+
+export const zGetLtiSignUpPrefillBody = zLtiLaunchCodePayload
+
+/**
+ * Suggestions
+ */
+export const zGetLtiSignUpPrefillResponse = zLtiSignUpPrefill
+
+export const zLookAtLtiLaunchBody = zLtiLaunchCodePayload
+
+/**
+ * What to do next
+ */
+export const zLookAtLtiLaunchResponse = zLtiContinueStep
+
+export const zFindLtiLinksQuery = z.object({
+  registration_id: z.uuid(),
+  sub: z.string(),
+})
+
+/**
+ * At most one link
+ */
+export const zFindLtiLinksResponse = z.array(zLtiUserLinkWithPlatform)
+
+export const zGetLtiLinksOfUserPath = z.object({
+  user_id: z.uuid(),
+})
+
+/**
+ * Links
+ */
+export const zGetLtiLinksOfUserResponse = z.array(zLtiUserLinkWithPlatform)
+
+export const zRemoveLtiLinkOfUserPath = z.object({
+  user_id: z.uuid(),
+  link_id: z.uuid(),
+})
+
+export const zRemoveOwnLtiLinkPath = z.object({
+  link_id: z.uuid(),
+})
 
 export const zGetMyMoocfiCreditRegistrationsPath = z.object({
   moocfi_course_id: z.uuid(),

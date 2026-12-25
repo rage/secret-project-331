@@ -16,9 +16,11 @@ pub mod exercise_services;
 pub mod files;
 pub mod health;
 pub mod helpers;
+pub mod lti;
 pub mod main_frontend;
 pub mod mock_azure;
 pub mod mock_document_storage;
+pub mod mock_lti_platform;
 pub mod mock_moocfi;
 pub mod mock_sisu;
 pub mod mock_suotar;
@@ -53,7 +55,10 @@ pub fn configure_controllers(
     cfg.service(web::scope("/course-material").configure(course_material::_add_routes))
         .service(web::scope("/cms").configure(cms::_add_routes))
         .service(web::scope("/files").configure(files::_add_routes))
-        .service(web::scope("/main-frontend").configure(main_frontend::_add_routes))
+        .service(
+            web::scope("/main-frontend")
+                .configure(|cfg| main_frontend::_add_routes(cfg, &app_conf)),
+        )
         .service(
             web::scope("/auth")
                 // A mooc.fi sign-in left waiting must not outlive the session it was shown beside.
@@ -100,6 +105,16 @@ pub fn configure_controllers(
                 .configure(headless_lms_mcp::http::configure)
         })
         .default_service(web::to(not_found));
+    if app_conf.lti_configuration.tools_enabled {
+        // Before `/lti`, which would claim the path.
+        cfg.service(web::scope("/lti/platform").configure(lti::platform::_add_routes));
+    }
+    if app_conf.lti_configuration.enabled {
+        cfg.service(web::scope("/lti").configure(lti::_add_routes));
+        if app_conf.test_mode {
+            cfg.service(web::scope("/mock-lti-platform").configure(mock_lti_platform::_add_routes));
+        }
+    }
     if app_conf.test_chatbot && app_conf.test_mode {
         cfg.service(web::scope("/mock-azure").configure(mock_azure::_add_routes))
             .service(

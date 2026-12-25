@@ -994,6 +994,10 @@ export type ExamEnrollmentData =
             teacher_reviews_answer_after_locking: boolean
             updated_at: string
             use_course_default_peer_or_self_review_config: boolean
+            /**
+             * Whether an external LTI tool provides and scores the exercise. Never changes after creation.
+             */
+            uses_lti_tool: boolean
           },
         ]
       >
@@ -1021,6 +1025,10 @@ export type Exercise = {
   teacher_reviews_answer_after_locking: boolean
   updated_at: string
   use_course_default_peer_or_self_review_config: boolean
+  /**
+   * Whether an external LTI tool provides and scores the exercise. Never changes after creation.
+   */
+  uses_lti_tool: boolean
 }
 
 /**

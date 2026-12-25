@@ -323,9 +323,20 @@ pub struct StudentNumberVerificationTokenPreview {
     pub claimable: bool,
 }
 
-/// The answer to the confirmation page's name question.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, ToSchema)]
+/// Asks what a mailed link would link.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct PreviewStudentNumberVerificationTokenRequest {
+    /// The mailed verification token. In the body, because request logs contain the path.
+    #[schema(value_type = String)]
+    pub token: DbSecret,
+}
+
+/// The token and the answer to the confirmation page's name question.
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ClaimStudentNumberVerificationTokenRequest {
+    /// The mailed verification token. In the body, because request logs contain the path.
+    #[schema(value_type = String)]
+    pub token: DbSecret,
     /// One of the preview's `name_change.first_name_options`; required when it has a `name_change`.
     pub first_name: Option<String>,
 }
@@ -747,18 +758,18 @@ pub async fn unlink_my_student_number(
 }
 
 /**
-GET `/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}` - What the
+POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/preview` - What the
 mailed link would link, without linking it.
 
-Writes nothing: the link has to survive a mail scanner fetching it.
+Writes nothing: the link has to survive a mail scanner opening it.
 */
 #[instrument(skip_all)]
 #[utoipa::path(
-    get,
-    path = "/student-number-verifications/{token}",
+    post,
+    path = "/student-number-verifications/preview",
     operation_id = "previewStudentNumberVerificationToken",
     tag = "credit-registrations",
-    params(("token" = String, Path, description = "The mailed verification token")),
+    request_body = PreviewStudentNumberVerificationTokenRequest,
     responses(
         (status = 200, description = "What the token would link", body = StudentNumberVerificationTokenPreview),
         (status = 404, description = "No such token")
@@ -767,12 +778,12 @@ Writes nothing: the link has to survive a mail scanner fetching it.
 pub async fn preview_student_number_verification_token(
     user: AuthUser,
     pool: web::Data<PgPool>,
-    path: web::Path<String>,
+    payload: web::Json<PreviewStudentNumberVerificationTokenRequest>,
 ) -> ControllerResult<web::Json<StudentNumberVerificationTokenPreview>> {
     let mut conn = pool.acquire().await?;
     let auth_token = skip_authorize();
 
-    let verification_token = get_token_or_404(&mut conn, &path).await?;
+    let verification_token = get_token_or_404(&mut conn, &payload.token).await?;
     let current_link = verified_student_numbers::get_by_user_id(&mut conn, user.id).await?;
     let conflict = find_conflicting_account(&mut conn, &verification_token, user.id).await?;
     let course_name = course_name_of_token(&mut conn, &verification_token).await?;
@@ -807,7 +818,7 @@ pub async fn preview_student_number_verification_token(
 }
 
 /**
-POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}/claim` - Spends
+POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/claim` - Spends
 a mailed link and links the student number to the signed-in account.
 
 Any signed-in account may claim any valid token: holding it proves control of the Sisu-held mailbox,
@@ -817,10 +828,9 @@ Sisu's in the same transaction, with the first name the student picked, and push
 #[instrument(skip_all)]
 #[utoipa::path(
     post,
-    path = "/student-number-verifications/{token}/claim",
+    path = "/student-number-verifications/claim",
     operation_id = "claimStudentNumberVerificationToken",
     tag = "credit-registrations",
-    params(("token" = String, Path, description = "The mailed verification token")),
     request_body = ClaimStudentNumberVerificationTokenRequest,
     responses(
         (status = 200, description = "What the claim did", body = ClaimStudentNumberVerificationTokenResult),
@@ -831,7 +841,6 @@ Sisu's in the same transaction, with the first name the student picked, and push
 pub async fn claim_student_number_verification_token(
     user: AuthUser,
     pool: web::Data<PgPool>,
-    path: web::Path<String>,
     payload: web::Json<ClaimStudentNumberVerificationTokenRequest>,
     tmc_client: web::Data<TmcClient>,
     app_conf: web::Data<ApplicationConfiguration>,
@@ -839,7 +848,7 @@ pub async fn claim_student_number_verification_token(
     let mut conn = pool.acquire().await?;
     let auth_token = skip_authorize();
 
-    let verification_token = get_token_or_404(&mut conn, &path).await?;
+    let verification_token = get_token_or_404(&mut conn, &payload.token).await?;
     let refused = |outcome| ClaimStudentNumberVerificationTokenResult {
         outcome,
         student_number: None,
@@ -1237,9 +1246,9 @@ fn to_my_verified_student_number(link: VerifiedStudentNumber) -> MyVerifiedStude
 
 async fn get_token_or_404(
     conn: &mut PgConnection,
-    token: &str,
+    token: &DbSecret,
 ) -> Result<StudentNumberVerificationToken, ControllerError> {
-    student_number_verification_tokens::get_by_token_any_state(conn, &DbSecret::new(token))
+    student_number_verification_tokens::get_by_token_any_state(conn, token)
         .await?
         .ok_or_else(|| controller_err!(NotFound, "Not found.".to_string()))
 }
@@ -2749,14 +2758,12 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
             web::resource("/my/{id}/dismiss-enrolment-banner")
                 .route(web::post().to(dismiss_credit_registration_enrolment_banner)),
         )
-        // `redacted_request_line` in `start_server.rs` masks the token by this segment's name: rename
-        // both, or tokens reach the access log.
         .route(
-            "/student-number-verifications/{token}",
-            web::get().to(preview_student_number_verification_token),
+            "/student-number-verifications/preview",
+            web::post().to(preview_student_number_verification_token),
         )
         .service(
-            web::resource("/student-number-verifications/{token}/claim")
+            web::resource("/student-number-verifications/claim")
                 .wrap(RateLimit::new(RateLimitConfig {
                     per_minute: Some(10),
                     per_hour: Some(60),

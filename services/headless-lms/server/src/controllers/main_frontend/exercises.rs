@@ -124,6 +124,12 @@ async fn fetch_exercise_service_and_info(
     conn: &mut PgConnection,
     exercise_type: &str,
 ) -> models::ModelResult<(ExerciseService, ExerciseServiceInfoApi)> {
+    let exercise_type = Some(exercise_type)
+        .filter(|exercise_type| *exercise_type != models::exercises::LTI_TOOL_EXERCISE_TYPE)
+        .ok_or_else(models::error::missing_model_error(
+            models::ModelErrorType::InvalidRequest,
+            "Exercises of external tools do not support this export.",
+        ))?;
     let exercise_service =
         models::exercise_services::get_exercise_service_by_exercise_type(conn, exercise_type)
             .await?;
@@ -1600,5 +1606,81 @@ mod answer_file_download_tests {
         .await;
 
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[actix_web::test]
+    async fn exercises_of_external_tools_have_no_csv_export() {
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: teacher, :org, course: course, instance: _instance, :course_module, :chapter, :page, exercise: exercise, slide: slide, task: _task);
+        models::roles::insert(
+            tx.as_mut(),
+            teacher,
+            UserRole::Teacher,
+            RoleDomain::Course(course),
+        )
+        .await
+        .expect("teacher role");
+        let lti_task = models::exercise_tasks::insert(
+            tx.as_mut(),
+            PKeyPolicy::Generate,
+            models::exercise_tasks::NewExerciseTask {
+                exercise_slide_id: slide,
+                exercise_type: models::exercises::LTI_TOOL_EXERCISE_TYPE.to_string(),
+                assignment: vec![],
+                public_spec: None,
+                private_spec: None,
+                model_solution_spec: None,
+                order_number: 1,
+            },
+        )
+        .await
+        .expect("task");
+        tx.commit().await;
+
+        let app = exercises_app!(Arc::new(temp_file_store()));
+        let cookie = login!(app, teacher);
+        for export in ["export-definitions-csv", "export-answers-csv"] {
+            let response = test::call_service(
+                &app,
+                test::TestRequest::get()
+                    .uri(&format!(
+                        "/api/v0/main-frontend/exercises/{exercise}/{export}?exercise_task_id={lti_task}"
+                    ))
+                    .cookie(cookie.clone())
+                    .to_request(),
+            )
+            .await;
+            assert_eq!(
+                response.status(),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "{export}"
+            );
+            let body = test::read_body(response).await;
+            assert!(
+                String::from_utf8_lossy(&body).contains("do not support this export"),
+                "{export}"
+            );
+        }
+
+        let options: serde_json::Value = test::call_and_read_body_json(
+            &app,
+            test::TestRequest::get()
+                .uri(&format!(
+                    "/api/v0/main-frontend/exercises/{exercise}/csv-export-task-options"
+                ))
+                .cookie(cookie)
+                .to_request(),
+        )
+        .await;
+        let option = options
+            .as_array()
+            .expect("a list")
+            .iter()
+            .find(|option| option["exercise_task_id"] == lti_task.to_string())
+            .expect("the LTI task");
+        assert_eq!(option["supports_csv_export_definitions"], false);
+        assert_eq!(option["supports_csv_export_answers"], false);
+        assert_eq!(option["produces_file_answers"], false);
     }
 }

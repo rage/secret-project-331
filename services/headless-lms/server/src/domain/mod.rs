@@ -25,6 +25,7 @@ pub mod rate_limit_middleware_builder;
 pub mod redis_windows;
 pub mod removed_routes;
 pub mod request_id;
+pub mod request_origin;
 pub mod request_span_middleware;
 pub mod session_verification;
 pub mod system_health;

@@ -287,6 +287,7 @@ export const zEmailTemplateType = z.enum([
   "teacher_newsletter",
   "verify_network",
   "course_designer_weekly_digest",
+  "lti_failure_digest",
   "credit_registration_not_enrolled",
   "credit_registration_wrong_course",
   "credit_registration_old_account_sisu_address",
@@ -530,6 +531,63 @@ export const zLinkPageCounterpartRequest = z.object({
   counterpart_page_id: z.uuid(),
 })
 
+/**
+ * A tool a teacher can place in the course.
+ */
+export const zLtiAvailableTool = z.object({
+  allow_media_capture: z.boolean(),
+  content_picker_url: z.string().nullish(),
+  lti_tool_registration_id: z.uuid(),
+  name: z.string(),
+  tool_origins: z.array(z.string()),
+})
+
+/**
+ * Pages show nothing about LTI unless it is on.
+ */
+export const zLtiStatus = z.object({
+  enabled: z.boolean(),
+})
+
+/**
+ * The settings of a placement that a teacher edits.
+ */
+export const zLtiToolLinkSettings = z.object({
+  custom_parameters: z.record(z.string(), z.string()),
+  description: z.string().nullish(),
+  opens_in_new_window: z.boolean(),
+  target_link_uri: z.string().nullish(),
+  title: z.string(),
+})
+
+/**
+ * The kind of place where a tool is in a course.
+ */
+export const zLtiToolPlacement = z.enum(["block", "exercise", "course_link"])
+
+/**
+ * A placement of a tool, as the editor shows it.
+ */
+export const zLtiToolLink = z.object({
+  course_id: z.uuid(),
+  exercise_id: z.uuid().nullish(),
+  id: z.uuid(),
+  is_available: z.boolean(),
+  lti_tool_registration_id: z.uuid(),
+  placement: zLtiToolPlacement,
+  settings: zLtiToolLinkSettings,
+  tool_name: z.string().nullish(),
+})
+
+/**
+ * A placement to add to a course.
+ */
+export const zNewLtiToolLinkPayload = z.object({
+  lti_tool_registration_id: z.uuid(),
+  placement: zLtiToolPlacement,
+  settings: zLtiToolLinkSettings,
+})
+
 export const zNewResearchForm = z.object({
   content: z.unknown(),
   course_id: z.uuid(),
@@ -756,6 +814,7 @@ export const zCmsPageExercise = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   teacher_reviews_answer_after_locking: z.boolean(),
   use_course_default_peer_or_self_review_config: z.boolean(),
+  uses_lti_tool: z.boolean().optional(),
 })
 
 export const zCmsPageUpdate = z.object({
@@ -1253,6 +1312,51 @@ export const zUploadCmsExamMediaResponse = zUploadResult
  * Exercise services
  */
 export const zGetCmsExerciseServicesResponse = z.array(zExerciseServiceIframeRenderingInfo)
+
+export const zCreateCmsLtiToolLinkBody = zNewLtiToolLinkPayload
+
+export const zCreateCmsLtiToolLinkPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Created link
+ */
+export const zCreateCmsLtiToolLinkResponse = zLtiToolLink
+
+export const zGetCmsLtiAvailableToolsPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Tools available in the course
+ */
+export const zGetCmsLtiAvailableToolsResponse = z.array(zLtiAvailableTool)
+
+export const zGetCmsLtiToolLinkPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Link
+ */
+export const zGetCmsLtiToolLinkResponse = zLtiToolLink
+
+export const zUpdateCmsLtiToolLinkBody = zLtiToolLinkSettings
+
+export const zUpdateCmsLtiToolLinkPath = z.object({
+  id: z.uuid(),
+})
+
+/**
+ * Updated link
+ */
+export const zUpdateCmsLtiToolLinkResponse = zLtiToolLink
+
+/**
+ * Whether LTI is on
+ */
+export const zGetLtiStatusResponse = zLtiStatus
 
 export const zGetCmsPagePath = z.object({
   page_id: z.uuid(),

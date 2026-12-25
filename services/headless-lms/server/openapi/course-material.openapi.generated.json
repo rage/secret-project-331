@@ -5912,7 +5912,8 @@
                         "needs_peer_review",
                         "needs_self_review",
                         "use_course_default_peer_or_self_review_config",
-                        "teacher_reviews_answer_after_locking"
+                        "teacher_reviews_answer_after_locking",
+                        "uses_lti_tool"
                       ],
                       "properties": {
                         "chapter_id": {
@@ -5988,6 +5989,10 @@
                         },
                         "use_course_default_peer_or_self_review_config": {
                           "type": "boolean"
+                        },
+                        "uses_lti_tool": {
+                          "type": "boolean",
+                          "description": "Whether an external LTI tool provides and scores the exercise. Never changes after creation."
                         }
                       }
                     }
@@ -6016,7 +6021,8 @@
           "needs_peer_review",
           "needs_self_review",
           "use_course_default_peer_or_self_review_config",
-          "teacher_reviews_answer_after_locking"
+          "teacher_reviews_answer_after_locking",
+          "uses_lti_tool"
         ],
         "properties": {
           "chapter_id": {
@@ -6092,6 +6098,10 @@
           },
           "use_course_default_peer_or_self_review_config": {
             "type": "boolean"
+          },
+          "uses_lti_tool": {
+            "type": "boolean",
+            "description": "Whether an external LTI tool provides and scores the exercise. Never changes after creation."
           }
         }
       },

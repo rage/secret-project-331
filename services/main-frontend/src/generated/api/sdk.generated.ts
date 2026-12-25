@@ -18,6 +18,10 @@ import type {
   AddCodeGiveawayCodesResponses,
   AddCoursePlanMemberData,
   AddCoursePlanMemberResponses,
+  AddLtiPlatformDeploymentData,
+  AddLtiPlatformDeploymentResponses,
+  AddLtiToolDeploymentData,
+  AddLtiToolDeploymentResponses,
   AddRoleData,
   AddRoleResponses,
   AddTeacherGradingForExamSubmissionData,
@@ -126,6 +130,11 @@ import type {
   ChangeRoleResponses,
   ChangeUserPasswordData,
   ChangeUserPasswordResponses,
+  CheckLtiPlatformConnectionData,
+  CheckLtiPlatformConnectionErrors,
+  CheckLtiPlatformConnectionResponses,
+  CheckLtiToolData,
+  CheckLtiToolResponses,
   ChooseMyCertificateData,
   ChooseMyCertificateResponses,
   ChooseMyMoocfiCompletionCertificateData,
@@ -139,6 +148,9 @@ import type {
   ConfigureChatbotResponses,
   ConfirmCourseSuspectedCheaterData,
   ConfirmCourseSuspectedCheaterResponses,
+  ConfirmLtiLinkData,
+  ConfirmLtiLinkErrors,
+  ConfirmLtiLinkResponses,
   ConfirmMyEnrolmentData,
   ConfirmMyEnrolmentResponses,
   ConfirmMyMoocfiCompletionEnrolmentData,
@@ -188,6 +200,14 @@ import type {
   CreateExerciseServiceResponses,
   CreateExternalCourseData,
   CreateExternalCourseResponses,
+  CreateLtiPlatformDraftData,
+  CreateLtiPlatformDraftResponses,
+  CreateLtiPlatformRegistrationData,
+  CreateLtiPlatformRegistrationLinkData,
+  CreateLtiPlatformRegistrationLinkResponses,
+  CreateLtiPlatformRegistrationResponses,
+  CreateLtiToolRegistrationData,
+  CreateLtiToolRegistrationResponses,
   CreateMyMoocfiHandoffData,
   CreateMyMoocfiHandoffErrors,
   CreateMyMoocfiHandoffResponses,
@@ -242,6 +262,14 @@ import type {
   DeleteGlossaryTermResponses,
   DeleteLanguageVersionProblemDismissalData,
   DeleteLanguageVersionProblemDismissalResponses,
+  DeleteLtiPlatformDeploymentData,
+  DeleteLtiPlatformDeploymentResponses,
+  DeleteLtiPlatformRegistrationData,
+  DeleteLtiPlatformRegistrationResponses,
+  DeleteLtiToolDeploymentData,
+  DeleteLtiToolDeploymentResponses,
+  DeleteLtiToolRegistrationData,
+  DeleteLtiToolRegistrationResponses,
   DeleteOrganizationImageData,
   DeleteOrganizationImageResponses,
   DeletePageAudioFileData,
@@ -310,6 +338,8 @@ import type {
   ExtendCourseDesignerStageResponses,
   FinalizeCourseDesignerScheduleData,
   FinalizeCourseDesignerScheduleResponses,
+  FindLtiLinksData,
+  FindLtiLinksResponses,
   GenerateCertificateData,
   GenerateCertificateResponses,
   GetAccountLinkingCourseEnroleesData,
@@ -454,6 +484,10 @@ import type {
   GetCourseLinkableExamsResponses,
   GetCourseLinkedExamsData,
   GetCourseLinkedExamsResponses,
+  GetCourseLtiLinkScoresData,
+  GetCourseLtiLinkScoresResponses,
+  GetCourseLtiPublicationsData,
+  GetCourseLtiPublicationsResponses,
   GetCourseModelSolutionSettingsData,
   GetCourseModelSolutionSettingsResponses,
   GetCourseModuleCompletionData,
@@ -570,6 +604,10 @@ import type {
   GetExamData,
   GetExamExercisesData,
   GetExamExercisesResponses,
+  GetExamLtiPublicationsData,
+  GetExamLtiPublicationsResponses,
+  GetExamLtiScoresData,
+  GetExamLtiScoresResponses,
   GetExamResponses,
   GetExamSubmissionsWithExamIdData,
   GetExamSubmissionsWithExamIdResponses,
@@ -625,6 +663,26 @@ import type {
   GetLanguageVersionStructureResponses,
   GetLanguageVersionSuggestionsData,
   GetLanguageVersionSuggestionsResponses,
+  GetLtiAdminSettingsData,
+  GetLtiAdminSettingsResponses,
+  GetLtiLinksOfUserData,
+  GetLtiLinksOfUserResponses,
+  GetLtiPlatformRegistrationData,
+  GetLtiPlatformRegistrationResponses,
+  GetLtiPlatformSetupValuesData,
+  GetLtiPlatformSetupValuesResponses,
+  GetLtiSignUpPrefillData,
+  GetLtiSignUpPrefillResponses,
+  GetLtiStatusData,
+  GetLtiStatusResponses,
+  GetLtiToolOfExerciseData,
+  GetLtiToolOfExerciseResponses,
+  GetLtiToolOnPageData,
+  GetLtiToolOnPageResponses,
+  GetLtiToolRegistrationData,
+  GetLtiToolRegistrationResponses,
+  GetLtiToolSetupValuesData,
+  GetLtiToolSetupValuesResponses,
   GetMoocfiCourseLinkData,
   GetMoocfiCourseLinkResponses,
   GetMyCertificatesData,
@@ -700,6 +758,8 @@ import type {
   GetOrganizationResponses,
   GetOrganizationsData,
   GetOrganizationsResponses,
+  GetOwnLtiLinksData,
+  GetOwnLtiLinksResponses,
   GetPageAudioFilesData,
   GetPageAudioFilesResponses,
   GetPageHistoryCountData,
@@ -858,16 +918,42 @@ import type {
   ListCreditRegistrationPhasesResponses,
   ListCreditRegistrationsForAdminData,
   ListCreditRegistrationsForAdminResponses,
+  ListLtiCourseLineItemsData,
+  ListLtiCourseLineItemsResponses,
+  ListLtiLaunchesData,
+  ListLtiLaunchesResponses,
+  ListLtiLineItemScoreLogData,
+  ListLtiLineItemScoreLogErrors,
+  ListLtiLineItemScoreLogResponses,
+  ListLtiPlatformRegistrationsData,
+  ListLtiPlatformRegistrationsResponses,
+  ListLtiServiceCallsData,
+  ListLtiServiceCallsResponses,
+  ListLtiToolGrantableScopesData,
+  ListLtiToolGrantableScopesResponses,
+  ListLtiToolRegistrationsData,
+  ListLtiToolRegistrationsResponses,
   ListOwnSubmissionSharesData,
   ListOwnSubmissionSharesResponses,
   ListSuotarApiCallsData,
   ListSuotarApiCallsResponses,
   ListVerifiedStudentNumbersForAdminData,
   ListVerifiedStudentNumbersForAdminResponses,
+  LookAtLtiLaunchData,
+  LookAtLtiLaunchResponses,
   MarkFeedbackAsReadData,
   MarkFeedbackAsReadResponses,
   NewCourseDesignerAssistantConversationData,
   NewCourseDesignerAssistantConversationResponses,
+  OpenLtiLaunchData,
+  OpenLtiLaunchErrors,
+  OpenLtiLaunchResponses,
+  OpenLtiPickerCourseData,
+  OpenLtiPickerCourseErrors,
+  OpenLtiPickerCourseResponses,
+  OpenLtiPickerData,
+  OpenLtiPickerErrors,
+  OpenLtiPickerResponses,
   PostLanguageVersionCounterpartData,
   PostLanguageVersionCounterpartResponses,
   PostLanguageVersionExerciseLinksData,
@@ -894,6 +980,10 @@ import type {
   ProcessEditProposalResponses,
   PublishAgentChangesetData,
   PublishAgentChangesetResponses,
+  PublishCourseToLtiPlatformData,
+  PublishCourseToLtiPlatformResponses,
+  PublishExamToLtiPlatformData,
+  PublishExamToLtiPlatformResponses,
   ReceivePlaygroundGradingData,
   ReceivePlaygroundGradingResponses,
   RecheckCreditRegistrationEnrolmentData,
@@ -909,6 +999,12 @@ import type {
   ReleaseExamGradesResponses,
   RemoveCoursePlanMemberData,
   RemoveCoursePlanMemberResponses,
+  RemoveLtiLinkOfUserData,
+  RemoveLtiLinkOfUserErrors,
+  RemoveLtiLinkOfUserResponses,
+  RemoveOwnLtiLinkData,
+  RemoveOwnLtiLinkErrors,
+  RemoveOwnLtiLinkResponses,
   RemoveRoleData,
   RemoveRoleResponses,
   ReprocessCourseCompletionsData,
@@ -922,6 +1018,8 @@ import type {
   ResendCourseCreditRegistrationLinkingEmailData,
   ResendCourseCreditRegistrationLinkingEmailErrors,
   ResendCourseCreditRegistrationLinkingEmailResponses,
+  ResendLtiScoresData,
+  ResendLtiScoresResponses,
   ResetCourseProgressForEveryoneData,
   ResetCourseProgressForEveryoneResponses,
   ResetCourseProgressForTeacherThemselvesData,
@@ -971,10 +1069,18 @@ import type {
   SetCourseDesignerWeeklyDigestSubscriptionResponses,
   SetCourseJoinCodeData,
   SetCourseJoinCodeResponses,
+  SetCourseLtiReportModeData,
+  SetCourseLtiReportModeResponses,
   SetCourseModuleCertificateGenerationData,
   SetCourseModuleCertificateGenerationResponses,
   SetExamCourseData,
   SetExamCourseResponses,
+  SetLtiPlatformRegistrationStateData,
+  SetLtiPlatformRegistrationStateResponses,
+  SetLtiScoresStoppedData,
+  SetLtiScoresStoppedResponses,
+  SetLtiToolRegistrationStateData,
+  SetLtiToolRegistrationStateResponses,
   SetMyCreditJustificationData,
   SetMyCreditJustificationResponses,
   SetMyEnrolmentRouteData,
@@ -987,6 +1093,9 @@ import type {
   SetMyMoocfiCompletionEnrolmentRouteResponses,
   SoftDeleteOrganizationData,
   SoftDeleteOrganizationResponses,
+  SubmitLtiPickerData,
+  SubmitLtiPickerErrors,
+  SubmitLtiPickerResponses,
   SyncExerciseRepositoryData,
   SyncExerciseRepositoryResponses,
   TeacherLockStudentChapterData,
@@ -1001,6 +1110,10 @@ import type {
   UnhideCourseFromMyCoursesResponses,
   UnlinkMyStudentNumberData,
   UnlinkMyStudentNumberResponses,
+  UnpublishCourseFromLtiPlatformData,
+  UnpublishCourseFromLtiPlatformResponses,
+  UnpublishExamFromLtiPlatformData,
+  UnpublishExamFromLtiPlatformResponses,
   UnsetExamCourseData,
   UnsetExamCourseResponses,
   UpdateCertificateConfigurationData,
@@ -1041,6 +1154,12 @@ import type {
   UpdateGlossaryTermData,
   UpdateGlossaryTermErrors,
   UpdateGlossaryTermResponses,
+  UpdateLtiPlatformDraftData,
+  UpdateLtiPlatformDraftResponses,
+  UpdateLtiPlatformRegistrationData,
+  UpdateLtiPlatformRegistrationResponses,
+  UpdateLtiToolRegistrationData,
+  UpdateLtiToolRegistrationResponses,
   UpdateMetadataData,
   UpdateMetadataResponses,
   UpdateOrganizationData,
@@ -1079,6 +1198,8 @@ import type {
 import {
   zAddCodeGiveawayCodesResponse,
   zAddCoursePlanMemberResponse,
+  zAddLtiPlatformDeploymentResponse,
+  zAddLtiToolDeploymentResponse,
   zAddTeacherGradingForExamSubmissionResponse,
   zAdjustCourseDesignerScheduleResponse,
   zAdminBulkTransitionCreditRegistrationsResponse,
@@ -1106,9 +1227,12 @@ import {
   zApproveOauthDeviceVerificationResponse,
   zArchiveCourseDesignerPlanResponse,
   zChangeUserPasswordResponse,
+  zCheckLtiPlatformConnectionResponse,
+  zCheckLtiToolResponse,
   zChooseMyCertificateResponse,
   zClaimStudentNumberVerificationTokenResponse,
   zConfigureChatbotResponse,
+  zConfirmLtiLinkResponse,
   zConfirmMyEnrolmentResponse,
   zContinueMoocfiHandoffResponse,
   zCreateAgentChangesetPreviewLinkResponse,
@@ -1128,6 +1252,10 @@ import {
   zCreateExerciseRepositoryResponse,
   zCreateExerciseServiceResponse,
   zCreateExternalCourseResponse,
+  zCreateLtiPlatformDraftResponse,
+  zCreateLtiPlatformRegistrationLinkResponse,
+  zCreateLtiPlatformRegistrationResponse,
+  zCreateLtiToolRegistrationResponse,
   zCreateMyMoocfiHandoffResponse,
   zCreatePageAudioFileResponse,
   zCreatePageResponse,
@@ -1167,6 +1295,7 @@ import {
   zExportExerciseDefinitionsCsvResponse,
   zExtendCourseDesignerStageResponse,
   zFinalizeCourseDesignerScheduleResponse,
+  zFindLtiLinksResponse,
   zGenerateCertificateResponse,
   zGetAccountLinkingCourseEnroleesResponse,
   zGetAccountLinkingCoursesResponse,
@@ -1232,6 +1361,8 @@ import {
   zGetCourseLanguageVersionsResponse,
   zGetCourseLinkableExamsResponse,
   zGetCourseLinkedExamsResponse,
+  zGetCourseLtiLinkScoresResponse,
+  zGetCourseLtiPublicationsResponse,
   zGetCourseModelSolutionSettingsResponse,
   zGetCourseModuleCompletionRegistrationLinkResponse,
   zGetCourseModuleCompletionResponse,
@@ -1286,6 +1417,8 @@ import {
   zGetEmailTemplatesResponse,
   zGetEmailVerificationCodeForTestModeResponse,
   zGetExamExercisesResponse,
+  zGetExamLtiPublicationsResponse,
+  zGetExamLtiScoresResponse,
   zGetExamResponse,
   zGetExamSubmissionsWithExamIdResponse,
   zGetExamSubmissionsWithExerciseIdResponse,
@@ -1314,6 +1447,16 @@ import {
   zGetLanguageVersionSplitPreviewResponse,
   zGetLanguageVersionStructureResponse,
   zGetLanguageVersionSuggestionsResponse,
+  zGetLtiAdminSettingsResponse,
+  zGetLtiLinksOfUserResponse,
+  zGetLtiPlatformRegistrationResponse,
+  zGetLtiPlatformSetupValuesResponse,
+  zGetLtiSignUpPrefillResponse,
+  zGetLtiStatusResponse,
+  zGetLtiToolOfExerciseResponse,
+  zGetLtiToolOnPageResponse,
+  zGetLtiToolRegistrationResponse,
+  zGetLtiToolSetupValuesResponse,
   zGetMoocfiCourseLinkResponse,
   zGetMyCertificatesResponse,
   zGetMyCoursesResponse,
@@ -1347,6 +1490,7 @@ import {
   zGetOrganizationExamsResponse,
   zGetOrganizationResponse,
   zGetOrganizationsResponse,
+  zGetOwnLtiLinksResponse,
   zGetPageAudioFilesResponse,
   zGetPageHistoryCountResponse,
   zGetPageHistoryResponse,
@@ -1420,10 +1564,21 @@ import {
   zListCreditRegistrationIdsForAdminResponse,
   zListCreditRegistrationPhasesResponse,
   zListCreditRegistrationsForAdminResponse,
+  zListLtiCourseLineItemsResponse,
+  zListLtiLaunchesResponse,
+  zListLtiLineItemScoreLogResponse,
+  zListLtiPlatformRegistrationsResponse,
+  zListLtiServiceCallsResponse,
+  zListLtiToolGrantableScopesResponse,
+  zListLtiToolRegistrationsResponse,
   zListOwnSubmissionSharesResponse,
   zListSuotarApiCallsResponse,
   zListVerifiedStudentNumbersForAdminResponse,
+  zLookAtLtiLaunchResponse,
   zNewCourseDesignerAssistantConversationResponse,
+  zOpenLtiLaunchResponse,
+  zOpenLtiPickerCourseResponse,
+  zOpenLtiPickerResponse,
   zPostLanguageVersionCounterpartResponse,
   zPostLanguageVersionExerciseLinksResponse,
   zPostLanguageVersionJoinResponse,
@@ -1463,9 +1618,12 @@ import {
   zSetCourseDesignerTaskAssigneeResponse,
   zSetCourseDesignerWeeklyDigestSubscriptionResponse,
   zSetCourseModuleCertificateGenerationResponse,
+  zSetLtiPlatformRegistrationStateResponse,
+  zSetLtiToolRegistrationStateResponse,
   zSetMyCreditJustificationResponse,
   zSetMyEnrolmentRouteResponse,
   zSetMyMoocfiCompletionCreditJustificationResponse,
+  zSubmitLtiPickerResponse,
   zSyncExerciseRepositoryResponse,
   zTeacherLockStudentChapterResponse,
   zTeacherSetStudentChapterStatusResponse,
@@ -1485,6 +1643,9 @@ import {
   zUpdateExerciseServiceResponse,
   zUpdateExternalCourseResponse,
   zUpdateGeneratedCertificateResponse,
+  zUpdateLtiPlatformDraftResponse,
+  zUpdateLtiPlatformRegistrationResponse,
+  zUpdateLtiToolRegistrationResponse,
   zUpdateMetadataResponse,
   zUpdatePageDetailsResponse,
   zUpdatePlaygroundExampleResponse,
@@ -8191,34 +8352,7 @@ export const getCreditRegistrationSettings = <ThrowOnError extends boolean = tru
   })
 
 /**
- * GET `/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}` - What the
- * mailed link would link, without linking it.
- *
- * Writes nothing: the link has to survive a mail scanner fetching it.
- */
-export const previewStudentNumberVerificationToken = <ThrowOnError extends boolean = true>(
-  options: Options<PreviewStudentNumberVerificationTokenData, ThrowOnError>,
-): RequestResult<
-  PreviewStudentNumberVerificationTokenResponses,
-  PreviewStudentNumberVerificationTokenErrors,
-  ThrowOnError,
-  "data"
-> =>
-  (options.client ?? client).get<
-    PreviewStudentNumberVerificationTokenResponses,
-    PreviewStudentNumberVerificationTokenErrors,
-    ThrowOnError,
-    "data"
-  >({
-    responseValidator: async (data) =>
-      await zPreviewStudentNumberVerificationTokenResponse.parseAsync(data),
-    responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}",
-    ...options,
-  })
-
-/**
- * POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}/claim` - Spends
+ * POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/claim` - Spends
  * a mailed link and links the student number to the signed-in account.
  *
  * Any signed-in account may claim any valid token: holding it proves control of the Sisu-held mailbox,
@@ -8242,7 +8376,38 @@ export const claimStudentNumberVerificationToken = <ThrowOnError extends boolean
     responseValidator: async (data) =>
       await zClaimStudentNumberVerificationTokenResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}/claim",
+    url: "/api/v0/main-frontend/credit-registrations/student-number-verifications/claim",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/preview` - What the
+ * mailed link would link, without linking it.
+ *
+ * Writes nothing: the link has to survive a mail scanner opening it.
+ */
+export const previewStudentNumberVerificationToken = <ThrowOnError extends boolean = true>(
+  options: Options<PreviewStudentNumberVerificationTokenData, ThrowOnError>,
+): RequestResult<
+  PreviewStudentNumberVerificationTokenResponses,
+  PreviewStudentNumberVerificationTokenErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    PreviewStudentNumberVerificationTokenResponses,
+    PreviewStudentNumberVerificationTokenErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zPreviewStudentNumberVerificationTokenResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registrations/student-number-verifications/preview",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -9298,6 +9463,999 @@ export const getLanguageVersionAiSuggestions = <ThrowOnError extends boolean = t
       await zGetLanguageVersionAiSuggestionsResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/language-version-ai-suggestions/{course_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/course-publications/{course_id}` - The platforms the course is or can
+ * be published to.
+ */
+export const getCourseLtiPublications = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseLtiPublicationsData, ThrowOnError>,
+): RequestResult<GetCourseLtiPublicationsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetCourseLtiPublicationsResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetCourseLtiPublicationsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/course-publications/{course_id}",
+    ...options,
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}` -
+ * Stops new launches from the platform. Learners who already opened the course from it keep their
+ * access. Requires the right to edit every language version of the course.
+ */
+export const unpublishCourseFromLtiPlatform = <ThrowOnError extends boolean = true>(
+  options: Options<UnpublishCourseFromLtiPlatformData, ThrowOnError>,
+): RequestResult<UnpublishCourseFromLtiPlatformResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).delete<
+    UnpublishCourseFromLtiPlatformResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}` - Lets
+ * the platform open the course and everything in it, or changes the settings if it already can.
+ *
+ * Only for an active platform, unless the course is already published to it.
+ * Requires the right to edit every language version of the course.
+ */
+export const publishCourseToLtiPlatform = <ThrowOnError extends boolean = true>(
+  options: Options<PublishCourseToLtiPlatformData, ThrowOnError>,
+): RequestResult<PublishCourseToLtiPlatformResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<
+    PublishCourseToLtiPlatformResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}/report-mode` -
+ * Changes what a link to the whole course reports to the platform. If scores are sent there, those of
+ * everyone who has opened such a link are sent again.
+ *
+ * Requires the right to edit every language version of the course.
+ */
+export const setCourseLtiReportMode = <ThrowOnError extends boolean = true>(
+  options: Options<SetCourseLtiReportModeData, ThrowOnError>,
+): RequestResult<SetCourseLtiReportModeResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<SetCourseLtiReportModeResponses, unknown, ThrowOnError, "data">({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}/report-mode",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/exam-publications/{exam_id}` - The platforms the exam is or can be
+ * published to.
+ */
+export const getExamLtiPublications = <ThrowOnError extends boolean = true>(
+  options: Options<GetExamLtiPublicationsData, ThrowOnError>,
+): RequestResult<GetExamLtiPublicationsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetExamLtiPublicationsResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetExamLtiPublicationsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/exam-publications/{exam_id}",
+    ...options,
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}` - Stops
+ * new launches from the platform. Students who already opened the exam from it stay eligible.
+ */
+export const unpublishExamFromLtiPlatform = <ThrowOnError extends boolean = true>(
+  options: Options<UnpublishExamFromLtiPlatformData, ThrowOnError>,
+): RequestResult<UnpublishExamFromLtiPlatformResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).delete<
+    UnpublishExamFromLtiPlatformResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}` - Lets the
+ * platform open the exam, or changes the settings if it already can.
+ *
+ * Only for an active platform, unless the exam is already published to it.
+ */
+export const publishExamToLtiPlatform = <ThrowOnError extends boolean = true>(
+  options: Options<PublishExamToLtiPlatformData, ThrowOnError>,
+): RequestResult<PublishExamToLtiPlatformResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<PublishExamToLtiPlatformResponses, unknown, ThrowOnError, "data">({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/launches` - A page of the launch log, newest first.
+ */
+export const listLtiLaunches = <ThrowOnError extends boolean = true>(
+  options?: Options<ListLtiLaunchesData, ThrowOnError>,
+): RequestResult<ListLtiLaunchesResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<ListLtiLaunchesResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zListLtiLaunchesResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/launches",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/line-items/courses/{course_id}` - The course's line items.
+ */
+export const listLtiCourseLineItems = <ThrowOnError extends boolean = true>(
+  options: Options<ListLtiCourseLineItemsData, ThrowOnError>,
+): RequestResult<ListLtiCourseLineItemsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<ListLtiCourseLineItemsResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zListLtiCourseLineItemsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/line-items/courses/{course_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/line-items/courses/{course_id}/{line_item_id}/score-log` - A page of
+ * the line item's scores that gave no points or took them away, the latest first.
+ */
+export const listLtiLineItemScoreLog = <ThrowOnError extends boolean = true>(
+  options: Options<ListLtiLineItemScoreLogData, ThrowOnError>,
+): RequestResult<
+  ListLtiLineItemScoreLogResponses,
+  ListLtiLineItemScoreLogErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).get<
+    ListLtiLineItemScoreLogResponses,
+    ListLtiLineItemScoreLogErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zListLtiLineItemScoreLogResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/line-items/courses/{course_id}/{line_item_id}/score-log",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/picker/course` - What the teacher can pick in one language version of a
+ * course.
+ *
+ * 401 when nobody is signed in.
+ */
+export const openLtiPickerCourse = <ThrowOnError extends boolean = true>(
+  options: Options<OpenLtiPickerCourseData, ThrowOnError>,
+): RequestResult<OpenLtiPickerCourseResponses, OpenLtiPickerCourseErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    OpenLtiPickerCourseResponses,
+    OpenLtiPickerCourseErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zOpenLtiPickerCourseResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/picker/course",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/picker/open` - What the signed-in teacher can pick for the platform.
+ *
+ * 401 when nobody is signed in.
+ */
+export const openLtiPicker = <ThrowOnError extends boolean = true>(
+  options: Options<OpenLtiPickerData, ThrowOnError>,
+): RequestResult<OpenLtiPickerResponses, OpenLtiPickerErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    OpenLtiPickerResponses,
+    OpenLtiPickerErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zOpenLtiPickerResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/picker/open",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/picker/submit` - Takes the teacher's choice, publishing what is not
+ * published yet. The platform gets it once the returned code is submitted.
+ *
+ * Spends the code once the choice is accepted, so a refused one can be corrected. 401 when nobody is
+ * signed in.
+ */
+export const submitLtiPicker = <ThrowOnError extends boolean = true>(
+  options: Options<SubmitLtiPickerData, ThrowOnError>,
+): RequestResult<SubmitLtiPickerResponses, SubmitLtiPickerErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    SubmitLtiPickerResponses,
+    SubmitLtiPickerErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zSubmitLtiPickerResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/picker/submit",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/platforms`
+ */
+export const listLtiPlatformRegistrations = <ThrowOnError extends boolean = true>(
+  options?: Options<ListLtiPlatformRegistrationsData, ThrowOnError>,
+): RequestResult<ListLtiPlatformRegistrationsResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<
+    ListLtiPlatformRegistrationsResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zListLtiPlatformRegistrationsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/platforms`
+ */
+export const createLtiPlatformRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<CreateLtiPlatformRegistrationData, ThrowOnError>,
+): RequestResult<CreateLtiPlatformRegistrationResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    CreateLtiPlatformRegistrationResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zCreateLtiPlatformRegistrationResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/platforms/drafts`
+ */
+export const createLtiPlatformDraft = <ThrowOnError extends boolean = true>(
+  options: Options<CreateLtiPlatformDraftData, ThrowOnError>,
+): RequestResult<CreateLtiPlatformDraftResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<CreateLtiPlatformDraftResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zCreateLtiPlatformDraftResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms/drafts",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/platforms/setup-values`
+ */
+export const getLtiPlatformSetupValues = <ThrowOnError extends boolean = true>(
+  options?: Options<GetLtiPlatformSetupValuesData, ThrowOnError>,
+): RequestResult<GetLtiPlatformSetupValuesResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<
+    GetLtiPlatformSetupValuesResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zGetLtiPlatformSetupValuesResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms/setup-values",
+    ...options,
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/registrations/platforms/{id}`
+ */
+export const deleteLtiPlatformRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteLtiPlatformRegistrationData, ThrowOnError>,
+): RequestResult<DeleteLtiPlatformRegistrationResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).delete<
+    DeleteLtiPlatformRegistrationResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms/{id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/platforms/{id}`
+ */
+export const getLtiPlatformRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<GetLtiPlatformRegistrationData, ThrowOnError>,
+): RequestResult<GetLtiPlatformRegistrationResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetLtiPlatformRegistrationResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zGetLtiPlatformRegistrationResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms/{id}",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/platforms/{id}`
+ */
+export const updateLtiPlatformRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<UpdateLtiPlatformRegistrationData, ThrowOnError>,
+): RequestResult<UpdateLtiPlatformRegistrationResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<
+    UpdateLtiPlatformRegistrationResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zUpdateLtiPlatformRegistrationResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms/{id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments`
+ */
+export const addLtiPlatformDeployment = <ThrowOnError extends boolean = true>(
+  options: Options<AddLtiPlatformDeploymentData, ThrowOnError>,
+): RequestResult<AddLtiPlatformDeploymentResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<AddLtiPlatformDeploymentResponses, unknown, ThrowOnError, "data">(
+    {
+      responseValidator: async (data) => await zAddLtiPlatformDeploymentResponse.parseAsync(data),
+      responseStyle: "data",
+      url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    },
+  )
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments/{deployment_row_id}`
+ */
+export const deleteLtiPlatformDeployment = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteLtiPlatformDeploymentData, ThrowOnError>,
+): RequestResult<DeleteLtiPlatformDeploymentResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).delete<
+    DeleteLtiPlatformDeploymentResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments/{deployment_row_id}",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/platforms/{id}/draft`
+ */
+export const updateLtiPlatformDraft = <ThrowOnError extends boolean = true>(
+  options: Options<UpdateLtiPlatformDraftData, ThrowOnError>,
+): RequestResult<UpdateLtiPlatformDraftResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<UpdateLtiPlatformDraftResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zUpdateLtiPlatformDraftResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/draft",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/platforms/{id}/registration-link`
+ *
+ * Cancels the draft's earlier link.
+ */
+export const createLtiPlatformRegistrationLink = <ThrowOnError extends boolean = true>(
+  options: Options<CreateLtiPlatformRegistrationLinkData, ThrowOnError>,
+): RequestResult<CreateLtiPlatformRegistrationLinkResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    CreateLtiPlatformRegistrationLinkResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zCreateLtiPlatformRegistrationLinkResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/registration-link",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/platforms/{id}/state`
+ */
+export const setLtiPlatformRegistrationState = <ThrowOnError extends boolean = true>(
+  options: Options<SetLtiPlatformRegistrationStateData, ThrowOnError>,
+): RequestResult<SetLtiPlatformRegistrationStateResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<
+    SetLtiPlatformRegistrationStateResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zSetLtiPlatformRegistrationStateResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/state",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/settings`
+ */
+export const getLtiAdminSettings = <ThrowOnError extends boolean = true>(
+  options?: Options<GetLtiAdminSettingsData, ThrowOnError>,
+): RequestResult<GetLtiAdminSettingsResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<GetLtiAdminSettingsResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLtiAdminSettingsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/settings",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/tools`
+ */
+export const listLtiToolRegistrations = <ThrowOnError extends boolean = true>(
+  options?: Options<ListLtiToolRegistrationsData, ThrowOnError>,
+): RequestResult<ListLtiToolRegistrationsResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<ListLtiToolRegistrationsResponses, unknown, ThrowOnError, "data">(
+    {
+      responseValidator: async (data) => await zListLtiToolRegistrationsResponse.parseAsync(data),
+      responseStyle: "data",
+      url: "/api/v0/main-frontend/lti/registrations/tools",
+      ...options,
+    },
+  )
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/tools`
+ */
+export const createLtiToolRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<CreateLtiToolRegistrationData, ThrowOnError>,
+): RequestResult<CreateLtiToolRegistrationResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    CreateLtiToolRegistrationResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zCreateLtiToolRegistrationResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/tools",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/tools/grantable-scopes`
+ */
+export const listLtiToolGrantableScopes = <ThrowOnError extends boolean = true>(
+  options?: Options<ListLtiToolGrantableScopesData, ThrowOnError>,
+): RequestResult<ListLtiToolGrantableScopesResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<
+    ListLtiToolGrantableScopesResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zListLtiToolGrantableScopesResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/tools/grantable-scopes",
+    ...options,
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/registrations/tools/{id}`
+ */
+export const deleteLtiToolRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteLtiToolRegistrationData, ThrowOnError>,
+): RequestResult<DeleteLtiToolRegistrationResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).delete<
+    DeleteLtiToolRegistrationResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/tools/{id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/tools/{id}`
+ */
+export const getLtiToolRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<GetLtiToolRegistrationData, ThrowOnError>,
+): RequestResult<GetLtiToolRegistrationResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetLtiToolRegistrationResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLtiToolRegistrationResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/tools/{id}",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/tools/{id}`
+ */
+export const updateLtiToolRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<UpdateLtiToolRegistrationData, ThrowOnError>,
+): RequestResult<UpdateLtiToolRegistrationResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<UpdateLtiToolRegistrationResponses, unknown, ThrowOnError, "data">(
+    {
+      responseValidator: async (data) => await zUpdateLtiToolRegistrationResponse.parseAsync(data),
+      responseStyle: "data",
+      url: "/api/v0/main-frontend/lti/registrations/tools/{id}",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    },
+  )
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/tools/{id}/check` - Checks now whether the tool's
+ * addresses answer.
+ */
+export const checkLtiTool = <ThrowOnError extends boolean = true>(
+  options: Options<CheckLtiToolData, ThrowOnError>,
+): RequestResult<CheckLtiToolResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<CheckLtiToolResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zCheckLtiToolResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/tools/{id}/check",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/registrations/tools/{id}/deployments`
+ */
+export const addLtiToolDeployment = <ThrowOnError extends boolean = true>(
+  options: Options<AddLtiToolDeploymentData, ThrowOnError>,
+): RequestResult<AddLtiToolDeploymentResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<AddLtiToolDeploymentResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zAddLtiToolDeploymentResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/tools/{id}/deployments",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/registrations/tools/{id}/deployments/{deployment_id}`
+ */
+export const deleteLtiToolDeployment = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteLtiToolDeploymentData, ThrowOnError>,
+): RequestResult<DeleteLtiToolDeploymentResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).delete<
+    DeleteLtiToolDeploymentResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/tools/{id}/deployments/{deployment_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/registrations/tools/{id}/setup-values`
+ */
+export const getLtiToolSetupValues = <ThrowOnError extends boolean = true>(
+  options: Options<GetLtiToolSetupValuesData, ThrowOnError>,
+): RequestResult<GetLtiToolSetupValuesResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetLtiToolSetupValuesResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLtiToolSetupValuesResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/tools/{id}/setup-values",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/registrations/tools/{id}/state`
+ */
+export const setLtiToolRegistrationState = <ThrowOnError extends boolean = true>(
+  options: Options<SetLtiToolRegistrationStateData, ThrowOnError>,
+): RequestResult<SetLtiToolRegistrationStateResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<
+    SetLtiToolRegistrationStateResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zSetLtiToolRegistrationStateResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/registrations/tools/{id}/state",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/score-deliveries/courses/:course_id` - The platform links that scores of the course are sent through, with how many learners' scores wait or were given up.
+ *
+ * Covers every language version, so it requires the right to teach all of them.
+ */
+export const getCourseLtiLinkScores = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseLtiLinkScoresData, ThrowOnError>,
+): RequestResult<GetCourseLtiLinkScoresResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetCourseLtiLinkScoresResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetCourseLtiLinkScoresResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/score-deliveries/courses/{course_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/score-deliveries/exams/:exam_id` - The links that open the exam, and the name and score of each learner who has opened one.
+ */
+export const getExamLtiScores = <ThrowOnError extends boolean = true>(
+  options: Options<GetExamLtiScoresData, ThrowOnError>,
+): RequestResult<GetExamLtiScoresResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetExamLtiScoresResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetExamLtiScoresResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/score-deliveries/exams/{exam_id}",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/score-deliveries/resource-links/:id/resend` - Queues the scores of everyone who has opened the link, or of one of them, to be sent again.
+ */
+export const resendLtiScores = <ThrowOnError extends boolean = true>(
+  options: Options<ResendLtiScoresData, ThrowOnError>,
+): RequestResult<ResendLtiScoresResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<ResendLtiScoresResponses, unknown, ThrowOnError, "data">({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/score-deliveries/resource-links/{id}/resend",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/lti/score-deliveries/resource-links/:id/stopped` - Stops the scores of the link, or starts them again. Starting looks at the scores of everyone who has opened it.
+ *
+ * Requires the right to edit what the link opens, in every language version.
+ */
+export const setLtiScoresStopped = <ThrowOnError extends boolean = true>(
+  options: Options<SetLtiScoresStoppedData, ThrowOnError>,
+): RequestResult<SetLtiScoresStoppedResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<SetLtiScoresStoppedResponses, unknown, ThrowOnError, "data">({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/score-deliveries/resource-links/{id}/stopped",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/service-calls` - A page of the requests made to platforms, newest
+ * first.
+ */
+export const listLtiServiceCalls = <ThrowOnError extends boolean = true>(
+  options?: Options<ListLtiServiceCallsData, ThrowOnError>,
+): RequestResult<ListLtiServiceCallsResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<ListLtiServiceCallsResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zListLtiServiceCallsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/service-calls",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/service-calls/registrations/{registration_id}/check-connection` - Asks
+ * the platform for a token and reads its line items. Changes nothing on the platform.
+ */
+export const checkLtiPlatformConnection = <ThrowOnError extends boolean = true>(
+  options: Options<CheckLtiPlatformConnectionData, ThrowOnError>,
+): RequestResult<
+  CheckLtiPlatformConnectionResponses,
+  CheckLtiPlatformConnectionErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    CheckLtiPlatformConnectionResponses,
+    CheckLtiPlatformConnectionErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zCheckLtiPlatformConnectionResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/service-calls/registrations/{registration_id}/check-connection",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/status` and `/api/v0/cms/lti/status` - For everyone, guests included.
+ */
+export const getLtiStatus = <ThrowOnError extends boolean = true>(
+  options?: Options<GetLtiStatusData, ThrowOnError>,
+): RequestResult<GetLtiStatusResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<GetLtiStatusResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLtiStatusResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/status",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/tool-links/exercises/{exercise_id}` - The tool of an exercise.
+ *
+ * For everyone who can see the exercise, guests included. Opening the tool needs an account.
+ */
+export const getLtiToolOfExercise = <ThrowOnError extends boolean = true>(
+  options: Options<GetLtiToolOfExerciseData, ThrowOnError>,
+): RequestResult<GetLtiToolOfExerciseResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetLtiToolOfExerciseResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLtiToolOfExerciseResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/tool-links/exercises/{exercise_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/tool-links/pages/{page_id}/{link_id}` - A tool placed on a page.
+ *
+ * For everyone who can see the page, guests included. Opening the tool needs an account.
+ */
+export const getLtiToolOnPage = <ThrowOnError extends boolean = true>(
+  options: Options<GetLtiToolOnPageData, ThrowOnError>,
+): RequestResult<GetLtiToolOnPageResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetLtiToolOnPageResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLtiToolOnPageResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/tool-links/pages/{page_id}/{link_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/user-links` - The platforms the signed-in account is linked to.
+ */
+export const getOwnLtiLinks = <ThrowOnError extends boolean = true>(
+  options?: Options<GetOwnLtiLinksData, ThrowOnError>,
+): RequestResult<GetOwnLtiLinksResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<GetOwnLtiLinksResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetOwnLtiLinksResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/user-links",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/user-links/continue` - Takes a launch as far as it goes without asking:
+ * opens the target if the signed-in account is linked, and otherwise says what to show.
+ *
+ * Spends the code once the content opens or is refused.
+ */
+export const openLtiLaunch = <ThrowOnError extends boolean = true>(
+  options: Options<OpenLtiLaunchData, ThrowOnError>,
+): RequestResult<OpenLtiLaunchResponses, OpenLtiLaunchErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    OpenLtiLaunchResponses,
+    OpenLtiLaunchErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zOpenLtiLaunchResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/user-links/continue",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/user-links/continue/confirm` - Links the signed-in account to the
+ * platform's user, as the learner confirmed, and opens the target.
+ */
+export const confirmLtiLink = <ThrowOnError extends boolean = true>(
+  options: Options<ConfirmLtiLinkData, ThrowOnError>,
+): RequestResult<ConfirmLtiLinkResponses, ConfirmLtiLinkErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    ConfirmLtiLinkResponses,
+    ConfirmLtiLinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zConfirmLtiLinkResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/user-links/continue/confirm",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/user-links/continue/sign-up-prefill` - The name and email the platform
+ * sent, for the browser that made the launch. The learner may change them, and they prove nothing: no
+ * account is looked up by them.
+ *
+ * Does not spend the code, which has to work after the sign-up. A POST, so that the code is not in this request's address too.
+ */
+export const getLtiSignUpPrefill = <ThrowOnError extends boolean = true>(
+  options: Options<GetLtiSignUpPrefillData, ThrowOnError>,
+): RequestResult<GetLtiSignUpPrefillResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<GetLtiSignUpPrefillResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLtiSignUpPrefillResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/user-links/continue/sign-up-prefill",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/lti/user-links/continue/signed-out` - What a launch offers someone who is not
+ * signed in: to sign in, and to read without that if anyone may read the content.
+ *
+ * Spends the code only if it refuses the launch.
+ */
+export const lookAtLtiLaunch = <ThrowOnError extends boolean = true>(
+  options: Options<LookAtLtiLaunchData, ThrowOnError>,
+): RequestResult<LookAtLtiLaunchResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<LookAtLtiLaunchResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zLookAtLtiLaunchResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/user-links/continue/signed-out",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/user-links/search` - The link of a platform's user, if there is one, also to
+ * an account that has been deleted. Global admins only.
+ */
+export const findLtiLinks = <ThrowOnError extends boolean = true>(
+  options: Options<FindLtiLinksData, ThrowOnError>,
+): RequestResult<FindLtiLinksResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<FindLtiLinksResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zFindLtiLinksResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/user-links/search",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/lti/user-links/users/{user_id}` - A user's links. Global admins only.
+ */
+export const getLtiLinksOfUser = <ThrowOnError extends boolean = true>(
+  options: Options<GetLtiLinksOfUserData, ThrowOnError>,
+): RequestResult<GetLtiLinksOfUserResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetLtiLinksOfUserResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLtiLinksOfUserResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/user-links/users/{user_id}",
+    ...options,
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/user-links/users/{user_id}/{link_id}` - Removes a user's link.
+ * Global admins only. 404 when the link is not that user's.
+ */
+export const removeLtiLinkOfUser = <ThrowOnError extends boolean = true>(
+  options: Options<RemoveLtiLinkOfUserData, ThrowOnError>,
+): RequestResult<RemoveLtiLinkOfUserResponses, RemoveLtiLinkOfUserErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).delete<
+    RemoveLtiLinkOfUserResponses,
+    RemoveLtiLinkOfUserErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/user-links/users/{user_id}/{link_id}",
+    ...options,
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/lti/user-links/{link_id}` - Removes one of the signed-in account's own
+ * links. 404 for anyone else's, 422 for one that only an admin can remove.
+ */
+export const removeOwnLtiLink = <ThrowOnError extends boolean = true>(
+  options: Options<RemoveOwnLtiLinkData, ThrowOnError>,
+): RequestResult<RemoveOwnLtiLinkResponses, RemoveOwnLtiLinkErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).delete<
+    RemoveOwnLtiLinkResponses,
+    RemoveOwnLtiLinkErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/lti/user-links/{link_id}",
     ...options,
   })
 

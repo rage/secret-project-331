@@ -20,6 +20,7 @@ use headless_lms_credit_registration::error::{
     CreditRegistrationError, CreditRegistrationErrorType,
 };
 use headless_lms_email::email_result::{EmailError, EmailErrorType};
+use headless_lms_lti::{LtiError, LtiErrorType};
 use headless_lms_models::{ModelError, ModelErrorType, errors::MessageKey, prelude::UtilErrorType};
 use headless_lms_utils::error::util_error::{SisuErrorVariant, UtilError};
 use headless_lms_utils::http::escape_auth_param;
@@ -177,6 +178,7 @@ headless_lms_base::impl_clean_debug!(
         AuthorizationError,
         ChatbotError,
         CreditRegistrationError,
+        LtiError,
         ModelError,
         UtilError
     ]
@@ -1102,6 +1104,32 @@ impl From<CreditRegistrationError> for ControllerError {
     }
 }
 
+impl From<LtiError> for ControllerError {
+    fn from(err: LtiError) -> Self {
+        // As for CreditRegistrationError: a missing row still answers 404.
+        let err = match err.into_model_error() {
+            Ok(model_error) => return model_error.into(),
+            Err(err) => err,
+        };
+
+        let backtrace: Backtrace = match BackendError::backtrace(&err) {
+            Some(backtrace) => backtrace.clone(),
+            _ => Backtrace::new(),
+        };
+        let span_trace = err.span_trace().clone();
+        let error_type = match err.error_type() {
+            LtiErrorType::Rejected(_) => ControllerErrorType::BadRequest,
+            LtiErrorType::Model
+            | LtiErrorType::Database
+            | LtiErrorType::Util
+            | LtiErrorType::Configuration => ControllerErrorType::InternalServerError,
+        };
+        let message = err.message().to_string();
+
+        Self::new_with_traces(error_type, message, Some(err.into()), backtrace, span_trace)
+    }
+}
+
 // Generate error creation macros for ControllerError
 headless_lms_utils::define_err_macro!(
     controller_err,
@@ -1163,6 +1191,7 @@ mod tests {
     use super::*;
     use actix_web::ResponseError;
     use futures_util::FutureExt;
+    use headless_lms_lti::LtiErrorCode;
     use uuid::Uuid;
 
     #[test]
@@ -1188,6 +1217,22 @@ mod tests {
             err.error_type(),
             ControllerErrorType::Unauthorized
         ));
+    }
+
+    #[actix_web::test]
+    async fn the_detail_of_an_lti_refusal_is_not_in_the_answer() {
+        let refusal = LtiErrorCode::InvalidClaims.because("for operators");
+        let err = ControllerError::from(refusal);
+        assert!(!format!("{err} {err:?}").contains("for operators"));
+        let response = err.error_response();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let headers = format!("{:?}", response.headers());
+        let body = actix_web::body::to_bytes(response.into_body())
+            .await
+            .unwrap();
+        let body = String::from_utf8_lossy(&body);
+        assert!(body.contains("invalid_claims"), "{body}");
+        assert!(!body.contains("for operators") && !headers.contains("for operators"));
     }
 
     #[test]

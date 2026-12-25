@@ -159,12 +159,26 @@ async fn add_teacher_grading(
     )
     .await?;
 
+    // The points of a hidden decision wait for the exam's grades to be released.
+    if exercise.exam_id.is_none() {
+        return Err(controller_err!(
+            BadRequest,
+            "Only answers to exam exercises can be graded here".to_string()
+        ));
+    }
+
     let points_given;
     if *action == TeacherDecisionType::CustomPoints {
         let max_points = exercise.score_maximum as f32;
 
         points_given = manual_points.unwrap_or(0.0);
 
+        if points_given < 0.0 {
+            return Err(controller_err!(
+                BadRequest,
+                "Cannot give negative points".to_string()
+            ));
+        }
         if max_points < points_given {
             return Err(ControllerError::new(
                 ControllerErrorType::BadRequest,

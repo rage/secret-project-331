@@ -2,14 +2,24 @@ use crate::{
     config::{ServerConfig, ServerConfigBuilder},
     setup_tracing,
 };
+use actix_http::Request;
+use actix_session::Session;
+use actix_web::cookie::Cookie;
+use actix_web::dev::{Service, ServiceResponse};
+use actix_web::{HttpResponse, test, web};
 use headless_lms_base::config::ApplicationConfiguration;
 pub use headless_lms_models::test_helper::init_file_store;
 
-use headless_lms_utils::{file_store::local_file_store::LocalFileStore, services::tmc::TmcClient};
+use headless_lms_utils::{
+    cache::Cache, file_store::local_file_store::LocalFileStore, services::tmc::TmcClient,
+};
 use secrecy::SecretString;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use std::{env, sync::Arc};
 use tokio::sync::{Mutex, OnceCell};
+use uuid::Uuid;
+
+pub mod lti;
 
 pub fn init_app_conf() -> anyhow::Result<ApplicationConfiguration> {
     let app_config = ApplicationConfiguration::mock_conf()?;
@@ -47,6 +57,49 @@ pub async fn test_config() -> ServerConfig {
 /// permits direct env reads in the central config modules and in this test helper.
 pub fn test_redis_url() -> Option<String> {
     env::var("REDIS_URL").ok()
+}
+
+/// A cache of the Redis at `REDIS_URL`, once it has connected. Panics without one.
+pub async fn connected_test_cache() -> Cache {
+    let redis_url = test_redis_url().expect("these tests need REDIS_URL");
+    let cache = Cache::new(&redis_url).expect("REDIS_URL is not a Redis URL");
+    for _ in 0..50 {
+        if cache.initial_connection_successful() {
+            return cache;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("REDIS_URL is set but Redis cannot be reached");
+}
+
+/// Puts a user into the session without going through a login flow.
+pub async fn test_login(user_id: web::Path<Uuid>, session: Session) -> HttpResponse {
+    let now = chrono::Utc::now();
+    let user = headless_lms_models::users::User {
+        id: *user_id,
+        created_at: now,
+        updated_at: now,
+        deleted_at: None,
+        upstream_id: None,
+        email_domain: None,
+    };
+    crate::domain::authentication::remember(&session, user).expect("remember the user");
+    HttpResponse::Ok().finish()
+}
+
+/// The session cookie of the user, from an app that serves [`test_login`] at
+/// `/test-login/{user_id}`.
+pub async fn sign_in(
+    app: &impl Service<Request, Response = ServiceResponse, Error = actix_web::Error>,
+    user_id: Uuid,
+) -> Cookie<'static> {
+    let request = test::TestRequest::post()
+        .uri(&format!("/test-login/{user_id}"))
+        .to_request();
+    let response = test::call_service(app, request).await;
+    assert!(response.status().is_success(), "{}", response.status());
+    let cookie = response.response().cookies().next();
+    cookie.expect("session cookie").into_owned()
 }
 
 static ISOLATED_DATABASE_URL: OnceCell<String> = OnceCell::const_new();
@@ -319,6 +372,51 @@ pub async fn insert_aged_pastes_with_links(
             .await
             .expect("aging the link");
     }
+}
+
+/// Adds a page to the course whose only content is the block of the tool link. Returns its id.
+pub async fn insert_page_with_lti_tool_block(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    link_id: Uuid,
+) -> Uuid {
+    use headless_lms_lti::platform::links::{LINK_ID_ATTRIBUTE, LTI_TOOL_BLOCK};
+    use headless_lms_models::PKeyPolicy;
+    use headless_lms_models::pages::{PageRow, PageVisibility};
+    let course = headless_lms_models::courses::get_course(&mut *conn, course_id)
+        .await
+        .expect("the course exists");
+    let pages = headless_lms_models::pages::get_all_by_course_id_and_visibility(
+        &mut *conn,
+        course_id,
+        PageVisibility::Any,
+    )
+    .await
+    .expect("the pages can be read");
+    let content = serde_json::json!([{
+        "clientId": Uuid::new_v4(),
+        "name": LTI_TOOL_BLOCK,
+        "isValid": true,
+        "attributes": { LINK_ID_ATTRIBUTE: link_id },
+        "innerBlocks": [],
+    }]);
+    let url_path = format!("/{link_id}");
+    let row = PageRow {
+        id: PKeyPolicy::Generate,
+        course: Some(&course),
+        exam_id: None,
+        chapter_id: None,
+        url_path: &url_path,
+        title: "Tool",
+        order_number: pages.len() as i32,
+        hidden: false,
+        content_search_language: None,
+        page_language_group_id: None,
+    };
+    headless_lms_models::pages::insert_page_row(conn, row, &content)
+        .await
+        .expect("the page is inserted")
+        .id
 }
 
 /// A `TempFileStore` whose directory is removed when it is dropped.

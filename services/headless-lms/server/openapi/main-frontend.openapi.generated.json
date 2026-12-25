@@ -12588,55 +12588,11 @@
         }
       }
     },
-    "/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}": {
-      "get": {
-        "tags": ["credit-registrations"],
-        "summary": "GET `/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}` - What the\nmailed link would link, without linking it.\n\nWrites nothing: the link has to survive a mail scanner fetching it.",
-        "operationId": "previewStudentNumberVerificationToken",
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "description": "The mailed verification token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "What the token would link",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StudentNumberVerificationTokenPreview"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such token"
-          }
-        }
-      }
-    },
-    "/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}/claim": {
+    "/api/v0/main-frontend/credit-registrations/student-number-verifications/claim": {
       "post": {
         "tags": ["credit-registrations"],
-        "summary": "POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}/claim` - Spends\na mailed link and links the student number to the signed-in account.\n\nAny signed-in account may claim any valid token: holding it proves control of the Sisu-held mailbox,\nand the session says which of our accounts the person wants to use. The account's name is set to\nSisu's in the same transaction, with the first name the student picked, and pushed to TMC.",
+        "summary": "POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/claim` - Spends\na mailed link and links the student number to the signed-in account.\n\nAny signed-in account may claim any valid token: holding it proves control of the Sisu-held mailbox,\nand the session says which of our accounts the person wants to use. The account's name is set to\nSisu's in the same transaction, with the first name the student picked, and pushed to TMC.",
         "operationId": "claimStudentNumberVerificationToken",
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "description": "The mailed verification token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -12660,6 +12616,38 @@
           },
           "400": {
             "description": "The first name is not one the preview offered"
+          },
+          "404": {
+            "description": "No such token"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registrations/student-number-verifications/preview": {
+      "post": {
+        "tags": ["credit-registrations"],
+        "summary": "POST `/api/v0/main-frontend/credit-registrations/student-number-verifications/preview` - What the\nmailed link would link, without linking it.\n\nWrites nothing: the link has to survive a mail scanner opening it.",
+        "operationId": "previewStudentNumberVerificationToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewStudentNumberVerificationTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the token would link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentNumberVerificationTokenPreview"
+                }
+              }
+            }
           },
           "404": {
             "description": "No such token"
@@ -14725,6 +14713,1930 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/course-publications/{course_id}": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/course-publications/{course_id}` - The platforms the course is or can\nbe published to.",
+        "operationId": "getCourseLtiPublications",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Platforms and publications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseLtiPublications"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}": {
+      "put": {
+        "tags": ["lti"],
+        "summary": "PUT `/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}` - Lets\nthe platform open the course and everything in it, or changes the settings if it already can.\n\nOnly for an active platform, unless the course is already published to it.\nRequires the right to edit every language version of the course.",
+        "operationId": "publishCourseToLtiPlatform",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "registration_id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishCourseToLtiPlatformPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Course published"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["lti"],
+        "summary": "DELETE `/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}` -\nStops new launches from the platform. Learners who already opened the course from it keep their\naccess. Requires the right to edit every language version of the course.",
+        "operationId": "unpublishCourseFromLtiPlatform",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "registration_id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Course unpublished"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}/report-mode": {
+      "put": {
+        "tags": ["lti"],
+        "summary": "PUT `/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}/report-mode` -\nChanges what a link to the whole course reports to the platform. If scores are sent there, those of\neveryone who has opened such a link are sent again.\n\nRequires the right to edit every language version of the course.",
+        "operationId": "setCourseLtiReportMode",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "registration_id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCourseLtiReportModePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Report mode changed"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/exam-publications/{exam_id}": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/exam-publications/{exam_id}` - The platforms the exam is or can be\npublished to.",
+        "operationId": "getExamLtiPublications",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "description": "Exam id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Platforms and publications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamLtiPublications"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}": {
+      "put": {
+        "tags": ["lti"],
+        "summary": "PUT `/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}` - Lets the\nplatform open the exam, or changes the settings if it already can.\n\nOnly for an active platform, unless the exam is already published to it.",
+        "operationId": "publishExamToLtiPlatform",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "description": "Exam id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "registration_id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishExamToLtiPlatformPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Exam published"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["lti"],
+        "summary": "DELETE `/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}` - Stops\nnew launches from the platform. Students who already opened the exam from it stay eligible.",
+        "operationId": "unpublishExamFromLtiPlatform",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "description": "Exam id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "registration_id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exam unpublished"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/launches": {
+      "get": {
+        "tags": ["lti-diagnostics"],
+        "summary": "GET `/api/v0/main-frontend/lti/launches` - A page of the launch log, newest first.",
+        "operationId": "listLtiLaunches",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, from 1",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Rows per page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "reference_id",
+            "in": "query",
+            "description": "The id on the learner's error page",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "registration_id",
+            "in": "query",
+            "description": "A platform or tool registration",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "description": "Succeeded or rejected",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/LtiLaunchOutcome"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "description": "The account here",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "created_before",
+            "in": "query",
+            "description": "Attempted at or before",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the launch log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LtiLaunchEntry"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/line-items/courses/{course_id}": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/line-items/courses/{course_id}` - The course's line items.",
+        "operationId": "listLtiCourseLineItems",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The course's line items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LtiCourseLineItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/line-items/courses/{course_id}/{line_item_id}/score-log": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/line-items/courses/{course_id}/{line_item_id}/score-log` - A page of\nthe line item's scores that gave no points or took them away, the latest first.",
+        "operationId": "listLtiLineItemScoreLog",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "line_item_id",
+            "in": "path",
+            "description": "Line item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, from 1",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Rows per page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LtiScoreLogEntry"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The course has no such line item"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/picker/course": {
+      "post": {
+        "tags": ["lti-picker"],
+        "summary": "POST `/api/v0/main-frontend/lti/picker/course` - What the teacher can pick in one language version of a\ncourse.\n\n401 when nobody is signed in.",
+        "operationId": "openLtiPickerCourse",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenLtiPickerCoursePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What can be picked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPickerCourseOpening"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "description": "The version was not offered to the account"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/picker/open": {
+      "post": {
+        "tags": ["lti-picker"],
+        "summary": "POST `/api/v0/main-frontend/lti/picker/open` - What the signed-in teacher can pick for the platform.\n\n401 when nobody is signed in.",
+        "operationId": "openLtiPicker",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenLtiPickerPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What can be picked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPickerOpening"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/picker/submit": {
+      "post": {
+        "tags": ["lti-picker"],
+        "summary": "POST `/api/v0/main-frontend/lti/picker/submit` - Takes the teacher's choice, publishing what is not\npublished yet. The platform gets it once the returned code is submitted.\n\nSpends the code once the choice is accepted, so a refused one can be corrected. 401 when nobody is\nsigned in.",
+        "operationId": "submitLtiPicker",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitLtiPickerPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "How to hand the choice over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPickerSubmission"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "description": "The account may not edit one of the items"
+          },
+          "409": {
+            "description": "An item is not published and `may_publish` is not set"
+          },
+          "422": {
+            "description": "The platform takes one item only, or an item is listed twice"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/platforms": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/registrations/platforms`",
+        "operationId": "listLtiPlatformRegistrations",
+        "responses": {
+          "200": {
+            "description": "Platform registrations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LtiPlatformListEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["lti"],
+        "summary": "POST `/api/v0/main-frontend/lti/registrations/platforms`",
+        "operationId": "createLtiPlatformRegistration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLtiPlatformRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Created platform registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPlatformRegistration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/platforms/drafts": {
+      "post": {
+        "tags": ["lti"],
+        "summary": "POST `/api/v0/main-frontend/lti/registrations/platforms/drafts`",
+        "operationId": "createLtiPlatformDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiPlatformDraftPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Created draft registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPlatformRegistration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/platforms/setup-values": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/registrations/platforms/setup-values`",
+        "operationId": "getLtiPlatformSetupValues",
+        "responses": {
+          "200": {
+            "description": "What to copy into a platform",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPlatformSetupValues"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/platforms/{id}": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/registrations/platforms/{id}`",
+        "operationId": "getLtiPlatformRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Platform registration and its deployments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPlatformDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["lti"],
+        "summary": "PUT `/api/v0/main-frontend/lti/registrations/platforms/{id}`",
+        "operationId": "updateLtiPlatformRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiPlatformRegistrationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated platform registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPlatformRegistration"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["lti"],
+        "summary": "DELETE `/api/v0/main-frontend/lti/registrations/platforms/{id}`",
+        "operationId": "deleteLtiPlatformRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments": {
+      "post": {
+        "tags": ["lti"],
+        "summary": "POST `/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments`",
+        "operationId": "addLtiPlatformDeployment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLtiPlatformDeploymentPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Added deployment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPlatformDeployment"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments/{deployment_row_id}": {
+      "delete": {
+        "tags": ["lti"],
+        "summary": "DELETE `/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments/{deployment_row_id}`",
+        "operationId": "deleteLtiPlatformDeployment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "deployment_row_id",
+            "in": "path",
+            "description": "Deployment row id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/platforms/{id}/draft": {
+      "put": {
+        "tags": ["lti"],
+        "summary": "PUT `/api/v0/main-frontend/lti/registrations/platforms/{id}/draft`",
+        "operationId": "updateLtiPlatformDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiPlatformDraftUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated draft registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPlatformRegistration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/platforms/{id}/registration-link": {
+      "post": {
+        "tags": ["lti"],
+        "summary": "POST `/api/v0/main-frontend/lti/registrations/platforms/{id}/registration-link`",
+        "description": "Cancels the draft's earlier link.",
+        "operationId": "createLtiPlatformRegistrationLink",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A new registration link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPlatformRegistrationLink"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/platforms/{id}/state": {
+      "put": {
+        "tags": ["lti"],
+        "summary": "PUT `/api/v0/main-frontend/lti/registrations/platforms/{id}/state`",
+        "operationId": "setLtiPlatformRegistrationState",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiRegistrationStateChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Activated or deactivated platform registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiPlatformRegistration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/settings": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/registrations/settings`",
+        "operationId": "getLtiAdminSettings",
+        "responses": {
+          "200": {
+            "description": "Which parts of LTI are on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiAdminSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/tools": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/registrations/tools`",
+        "operationId": "listLtiToolRegistrations",
+        "responses": {
+          "200": {
+            "description": "Tool registrations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LtiToolListEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["lti"],
+        "summary": "POST `/api/v0/main-frontend/lti/registrations/tools`",
+        "operationId": "createLtiToolRegistration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLtiToolRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Created tool registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolRegistration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/tools/grantable-scopes": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/registrations/tools/grantable-scopes`",
+        "operationId": "listLtiToolGrantableScopes",
+        "responses": {
+          "200": {
+            "description": "The service scopes a tool can be allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/tools/{id}": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/registrations/tools/{id}`",
+        "operationId": "getLtiToolRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tool registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tool registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["lti"],
+        "summary": "PUT `/api/v0/main-frontend/lti/registrations/tools/{id}`",
+        "operationId": "updateLtiToolRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tool registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiToolRegistrationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated tool registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolRegistration"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["lti"],
+        "summary": "DELETE `/api/v0/main-frontend/lti/registrations/tools/{id}`",
+        "operationId": "deleteLtiToolRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tool registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/tools/{id}/check": {
+      "post": {
+        "tags": ["lti"],
+        "summary": "POST `/api/v0/main-frontend/lti/registrations/tools/{id}/check` - Checks now whether the tool's\naddresses answer.",
+        "operationId": "checkLtiTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tool registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the check found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolCheck"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/tools/{id}/deployments": {
+      "post": {
+        "tags": ["lti"],
+        "summary": "POST `/api/v0/main-frontend/lti/registrations/tools/{id}/deployments`",
+        "operationId": "addLtiToolDeployment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tool registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLtiToolDeploymentPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Added deployment id",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/tools/{id}/deployments/{deployment_id}": {
+      "delete": {
+        "tags": ["lti"],
+        "summary": "DELETE `/api/v0/main-frontend/lti/registrations/tools/{id}/deployments/{deployment_id}`",
+        "operationId": "deleteLtiToolDeployment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tool registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "deployment_id",
+            "in": "path",
+            "description": "Deployment id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/tools/{id}/setup-values": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/registrations/tools/{id}/setup-values`",
+        "operationId": "getLtiToolSetupValues",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tool registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What to copy into the tool",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolSetupValues"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/registrations/tools/{id}/state": {
+      "put": {
+        "tags": ["lti"],
+        "summary": "PUT `/api/v0/main-frontend/lti/registrations/tools/{id}/state`",
+        "operationId": "setLtiToolRegistrationState",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tool registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiRegistrationStateChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Activated or deactivated tool registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolRegistration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/score-deliveries/courses/{course_id}": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/score-deliveries/courses/:course_id` - The platform links that scores of the course are sent through, with how many learners' scores wait or were given up.\n\nCovers every language version, so it requires the right to teach all of them.",
+        "operationId": "getCourseLtiLinkScores",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Links and learner counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CourseLinkScores"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/score-deliveries/exams/{exam_id}": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/score-deliveries/exams/:exam_id` - The links that open the exam, and the name and score of each learner who has opened one.",
+        "operationId": "getExamLtiScores",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "description": "Exam id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Links and learners' scores",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamLtiScores"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/score-deliveries/resource-links/{id}/resend": {
+      "post": {
+        "tags": ["lti"],
+        "summary": "POST `/api/v0/main-frontend/lti/score-deliveries/resource-links/:id/resend` - Queues the scores of everyone who has opened the link, or of one of them, to be sent again.",
+        "operationId": "resendLtiScores",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the platform resource link",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendLtiScoresPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Scores queued"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/score-deliveries/resource-links/{id}/stopped": {
+      "put": {
+        "tags": ["lti"],
+        "summary": "PUT `/api/v0/main-frontend/lti/score-deliveries/resource-links/:id/stopped` - Stops the scores of the link, or starts them again. Starting looks at the scores of everyone who has opened it.\n\nRequires the right to edit what the link opens, in every language version.",
+        "operationId": "setLtiScoresStopped",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the platform resource link",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLtiScoresStoppedPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Scores stopped or started"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/service-calls": {
+      "get": {
+        "tags": ["lti-diagnostics"],
+        "summary": "GET `/api/v0/main-frontend/lti/service-calls` - A page of the requests made to platforms, newest\nfirst.",
+        "operationId": "listLtiServiceCalls",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, from 1",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Rows per page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "registration_id",
+            "in": "query",
+            "description": "The platform that was called",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "only_failed",
+            "in": "query",
+            "description": "Leaves out requests that succeeded",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the call log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_LtiServiceCallEntry"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/service-calls/registrations/{registration_id}/check-connection": {
+      "post": {
+        "tags": ["lti-diagnostics"],
+        "summary": "POST `/api/v0/main-frontend/lti/service-calls/registrations/{registration_id}/check-connection` - Asks\nthe platform for a token and reads its line items. Changes nothing on the platform.",
+        "operationId": "checkLtiPlatformConnection",
+        "parameters": [
+          {
+            "name": "registration_id",
+            "in": "path",
+            "description": "Platform registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How each service answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiConnectionCheck"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such platform"
+          },
+          "422": {
+            "description": "LTI is not set up on this server"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/status": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/status` and `/api/v0/cms/lti/status` - For everyone, guests included.",
+        "operationId": "getLtiStatus",
+        "responses": {
+          "200": {
+            "description": "Whether LTI is on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/tool-links/exercises/{exercise_id}": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/tool-links/exercises/{exercise_id}` - The tool of an exercise.\n\nFor everyone who can see the exercise, guests included. Opening the tool needs an account.",
+        "operationId": "getLtiToolOfExercise",
+        "parameters": [
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "description": "Exercise id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tool of the exercise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolOnPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/tool-links/pages/{page_id}/{link_id}": {
+      "get": {
+        "tags": ["lti"],
+        "summary": "GET `/api/v0/main-frontend/lti/tool-links/pages/{page_id}/{link_id}` - A tool placed on a page.\n\nFor everyone who can see the page, guests included. Opening the tool needs an account.",
+        "operationId": "getLtiToolOnPage",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "description": "Page id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "link_id",
+            "in": "path",
+            "description": "Resource link id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tool on the page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiToolOnPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/user-links": {
+      "get": {
+        "tags": ["lti-user-links"],
+        "summary": "GET `/api/v0/main-frontend/lti/user-links` - The platforms the signed-in account is linked to.",
+        "operationId": "getOwnLtiLinks",
+        "responses": {
+          "200": {
+            "description": "Links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnLtiLink"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/user-links/continue": {
+      "post": {
+        "tags": ["lti-user-links"],
+        "summary": "POST `/api/v0/main-frontend/lti/user-links/continue` - Takes a launch as far as it goes without asking:\nopens the target if the signed-in account is linked, and otherwise says what to show.\n\nSpends the code once the content opens or is refused.",
+        "operationId": "openLtiLaunch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiLaunchCodePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What to do next",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiContinueStep"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/user-links/continue/confirm": {
+      "post": {
+        "tags": ["lti-user-links"],
+        "summary": "POST `/api/v0/main-frontend/lti/user-links/continue/confirm` - Links the signed-in account to the\nplatform's user, as the learner confirmed, and opens the target.",
+        "operationId": "confirmLtiLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmLtiLinkPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What to do next",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiContinueStep"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/user-links/continue/sign-up-prefill": {
+      "post": {
+        "tags": ["lti-user-links"],
+        "summary": "POST `/api/v0/main-frontend/lti/user-links/continue/sign-up-prefill` - The name and email the platform\nsent, for the browser that made the launch. The learner may change them, and they prove nothing: no\naccount is looked up by them.\n\nDoes not spend the code, which has to work after the sign-up. A POST, so that the code is not in this request's address too.",
+        "operationId": "getLtiSignUpPrefill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiLaunchCodePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Suggestions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiSignUpPrefill"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/user-links/continue/signed-out": {
+      "post": {
+        "tags": ["lti-user-links"],
+        "summary": "POST `/api/v0/main-frontend/lti/user-links/continue/signed-out` - What a launch offers someone who is not\nsigned in: to sign in, and to read without that if anyone may read the content.\n\nSpends the code only if it refuses the launch.",
+        "operationId": "lookAtLtiLaunch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LtiLaunchCodePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What to do next",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiContinueStep"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/user-links/search": {
+      "get": {
+        "tags": ["lti-user-links"],
+        "summary": "GET `/api/v0/main-frontend/lti/user-links/search` - The link of a platform's user, if there is one, also to\nan account that has been deleted. Global admins only.",
+        "operationId": "findLtiLinks",
+        "parameters": [
+          {
+            "name": "registration_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sub",
+            "in": "query",
+            "description": "The platform's id for its user.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most one link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LtiUserLinkWithPlatform"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/user-links/users/{user_id}": {
+      "get": {
+        "tags": ["lti-user-links"],
+        "summary": "GET `/api/v0/main-frontend/lti/user-links/users/{user_id}` - A user's links. Global admins only.",
+        "operationId": "getLtiLinksOfUser",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LtiUserLinkWithPlatform"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/user-links/users/{user_id}/{link_id}": {
+      "delete": {
+        "tags": ["lti-user-links"],
+        "summary": "DELETE `/api/v0/main-frontend/lti/user-links/users/{user_id}/{link_id}` - Removes a user's link.\nGlobal admins only. 404 when the link is not that user's.",
+        "operationId": "removeLtiLinkOfUser",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "link_id",
+            "in": "path",
+            "description": "Link id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "default": null
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no such link"
+          },
+          "422": {
+            "description": "Own link, and an exam was opened or taken"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/lti/user-links/{link_id}": {
+      "delete": {
+        "tags": ["lti-user-links"],
+        "summary": "DELETE `/api/v0/main-frontend/lti/user-links/{link_id}` - Removes one of the signed-in account's own\nlinks. 404 for anyone else's, 422 for one that only an admin can remove.",
+        "operationId": "removeOwnLtiLink",
+        "parameters": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "description": "Link id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "default": null
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no such link"
+          },
+          "422": {
+            "description": "An exam was opened or taken, so only an admin can remove it"
           }
         }
       }
@@ -24504,11 +26416,16 @@
       },
       "ClaimStudentNumberVerificationTokenRequest": {
         "type": "object",
-        "description": "The answer to the confirmation page's name question.",
+        "description": "The token and the answer to the confirmation page's name question.",
+        "required": ["token"],
         "properties": {
           "first_name": {
             "type": ["string", "null"],
             "description": "One of the preview's `name_change.first_name_options`; required when it has a `name_change`."
+          },
+          "token": {
+            "type": "string",
+            "description": "The mailed verification token. In the body, because request logs contain the path."
           }
         }
       },
@@ -24643,6 +26560,10 @@
           },
           "use_course_default_peer_or_self_review_config": {
             "type": "boolean"
+          },
+          "uses_lti_tool": {
+            "type": "boolean",
+            "description": "Whether an external LTI tool provides the exercise. Absent from old page history."
           }
         }
       },
@@ -25048,6 +26969,22 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "ConfirmLtiLinkPayload": {
+        "type": "object",
+        "description": "The learner's answer that the account and the platform's user belong together.",
+        "required": ["code", "user_id"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The one-time code from the page's URL."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The account the learner saw. If another one is signed in by now, nothing is linked and that\naccount is asked instead."
           }
         }
       },
@@ -27126,6 +29063,112 @@
           }
         }
       },
+      "CourseLinkScores": {
+        "type": "object",
+        "description": "A link that opens a course or something in it, on a platform that its scores are sent to.",
+        "required": [
+          "resource_link_id",
+          "kind",
+          "title",
+          "platform_name",
+          "line_item",
+          "waiting_learners",
+          "failed_learners"
+        ],
+        "properties": {
+          "chapter_number": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Only for a chapter."
+          },
+          "context_title": {
+            "type": ["string", "null"],
+            "description": "The platform's name for its course that the link is in."
+          },
+          "failed_learners": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Learners whose score was given up."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LtiCourseContentKind"
+          },
+          "language_code": {
+            "type": ["string", "null"],
+            "description": "Only for a chapter or page of another language version than the one asked about."
+          },
+          "last_error": {
+            "type": ["string", "null"],
+            "description": "The latest reason why a learner's score has not arrived, among those that wait or were given up."
+          },
+          "last_http_status": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "What the platform answered then. `None` if it did not answer."
+          },
+          "line_item": {
+            "$ref": "#/components/schemas/LtiLineItemStatus"
+          },
+          "line_item_problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LtiLineItemProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link_title": {
+            "type": ["string", "null"],
+            "description": "The platform's name for the link. Anything can be in it."
+          },
+          "platform_name": {
+            "type": "string"
+          },
+          "resource_link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scores_stopped_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When staff stopped the link's scores."
+          },
+          "title": {
+            "type": "string",
+            "description": "What the link opens is called here."
+          },
+          "waiting_learners": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Learners whose score is still to be sent, or is tried again."
+          }
+        }
+      },
+      "CourseLtiPublications": {
+        "type": "object",
+        "description": "What a course's teacher sees about the platforms it is or can be published to.",
+        "required": ["target", "platforms", "scores_per_minute"],
+        "properties": {
+          "platforms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoursePublicationPlatform"
+            }
+          },
+          "scores_per_minute": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The most scores that are sent to one platform in a minute.",
+            "minimum": 0
+          },
+          "target": {
+            "type": "string",
+            "description": "The value of the `target` custom parameter that opens the course."
+          }
+        }
+      },
       "CourseMaterialExerciseTask": {
         "type": "object",
         "description": "Information necessary for the frontend to render an exercise task",
@@ -27767,6 +29810,43 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CoursePublicationPlatform": {
+        "type": "object",
+        "description": "A platform that the course is or can be published to.",
+        "required": ["registration_id", "name", "state", "learner_count"],
+        "properties": {
+          "grade_sync": {
+            "type": ["boolean", "null"],
+            "description": "Whether scores are sent to the platform. `None` when the course is not published to it."
+          },
+          "learner_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many learners have opened the whole course from the platform."
+          },
+          "name": {
+            "type": "string"
+          },
+          "registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "report_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LtiReportMode",
+                "description": "What a link to the whole course reports. `None` when the course is not published to it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/LtiRegistrationState"
           }
         }
       },
@@ -31178,6 +33258,7 @@
           "teacher_newsletter",
           "verify_network",
           "course_designer_weekly_digest",
+          "lti_failure_digest",
           "credit_registration_not_enrolled",
           "credit_registration_wrong_course",
           "credit_registration_old_account_sisu_address",
@@ -31756,6 +33837,153 @@
           }
         }
       },
+      "ExamHoldReason": {
+        "type": "string",
+        "description": "Why a score may not leave yet. The first that applies is the one to tell.",
+        "enum": [
+          "no_end_time",
+          "not_ended",
+          "just_ended",
+          "grade_hidden",
+          "grade_missing",
+          "grading_unfinished"
+        ]
+      },
+      "ExamLink": {
+        "type": "object",
+        "description": "A platform's link that opens an exam.",
+        "required": [
+          "resource_link_id",
+          "registration_id",
+          "platform_name",
+          "line_item",
+          "is_sending"
+        ],
+        "properties": {
+          "context_title": {
+            "type": ["string", "null"],
+            "description": "The platform's name for its course that the link is in."
+          },
+          "is_sending": {
+            "type": "boolean",
+            "description": "Whether the exam is published to the platform with its scores."
+          },
+          "line_item": {
+            "$ref": "#/components/schemas/LtiLineItemStatus"
+          },
+          "line_item_problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LtiLineItemProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link_title": {
+            "type": ["string", "null"],
+            "description": "The platform's name for the link. Anything can be in it."
+          },
+          "platform_name": {
+            "type": "string"
+          },
+          "registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resource_link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scores_stopped_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When staff stopped the link's scores."
+          }
+        }
+      },
+      "ExamLtiPublications": {
+        "type": "object",
+        "description": "What an exam's teacher sees about the platforms it is or can be published to.",
+        "required": ["target", "platforms"],
+        "properties": {
+          "platforms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamPublicationPlatform"
+            }
+          },
+          "target": {
+            "type": "string",
+            "description": "The value of the `target` custom parameter that opens the exam."
+          }
+        }
+      },
+      "ExamLtiScore": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LtiScoreOverview"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "hold_reason": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ExamHoldReason",
+                    "description": "Why a waiting score may not be sent yet."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One learner's score through one of the exam's links."
+      },
+      "ExamLtiScores": {
+        "type": "object",
+        "description": "The exam's links and the scores through them. A score names its link by `resource_link_id`.",
+        "required": ["links", "scores"],
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamLink"
+            }
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamLtiScore"
+            }
+          }
+        }
+      },
+      "ExamPublicationPlatform": {
+        "type": "object",
+        "description": "A platform that the exam is or can be published to.",
+        "required": ["registration_id", "name", "state"],
+        "properties": {
+          "grade_sync": {
+            "type": ["boolean", "null"],
+            "description": "Whether scores are sent to the platform. `None` when the exam is not published to it."
+          },
+          "name": {
+            "type": "string"
+          },
+          "registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LtiRegistrationState"
+          }
+        }
+      },
       "ExamRequirement": {
         "type": "string",
         "description": "Whether passing a module requires an exam, and where it is held.",
@@ -31775,7 +34003,8 @@
           "needs_peer_review",
           "needs_self_review",
           "use_course_default_peer_or_self_review_config",
-          "teacher_reviews_answer_after_locking"
+          "teacher_reviews_answer_after_locking",
+          "uses_lti_tool"
         ],
         "properties": {
           "chapter_id": {
@@ -31851,6 +34080,10 @@
           },
           "use_course_default_peer_or_self_review_config": {
             "type": "boolean"
+          },
+          "uses_lti_tool": {
+            "type": "boolean",
+            "description": "Whether an external LTI tool provides and scores the exercise. Never changes after creation."
           }
         }
       },
@@ -33899,7 +36132,8 @@
           "unlinked_exercise_count",
           "expected_student_count",
           "moved_data",
-          "students_in_both_count"
+          "students_in_both_count",
+          "is_published_to_platforms"
         ],
         "properties": {
           "blocked_reason": {
@@ -33919,6 +36153,10 @@
             "type": "integer",
             "format": "int64",
             "description": "Students whose data moves; send back in [JoinLanguageVersionRequest]."
+          },
+          "is_published_to_platforms": {
+            "type": "boolean",
+            "description": "Whether the course is published to an LTI platform now. A join does not carry that over."
           },
           "language_versions": {
             "type": "array",
@@ -34999,6 +37237,1587 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "LtiAdminSettings": {
+        "type": "object",
+        "description": "What the server's configuration turns on.",
+        "required": ["tools_enabled"],
+        "properties": {
+          "tools_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LtiConnectionCheck": {
+        "type": "object",
+        "description": "The results for everything that sending scores to a platform needs.",
+        "required": ["is_complete", "token", "line_items"],
+        "properties": {
+          "is_complete": {
+            "type": "boolean",
+            "description": "`false` if the registration lacks the values a check needs. Nothing was tried then."
+          },
+          "line_items": {
+            "$ref": "#/components/schemas/LtiServiceCheck"
+          },
+          "token": {
+            "$ref": "#/components/schemas/LtiServiceCheck",
+            "description": "A new access token for sending scores. No score is sent."
+          }
+        }
+      },
+      "LtiConnectionCheckOutcome": {
+        "type": "string",
+        "description": "What trying one service showed.",
+        "enum": [
+          "works",
+          "not_captured",
+          "not_offered",
+          "refused",
+          "unavailable",
+          "postponed",
+          "internal_error"
+        ]
+      },
+      "LtiContinueStep": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Go to `path`. The launch is recorded on the account.",
+            "required": ["path", "status"],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "return_link": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/LtiReturnLink",
+                    "description": "`None` when the platform sent no return URL or one that is not on its own site."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["opened"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Nobody is signed in. `reading` is `None` if the content needs an account.",
+            "required": ["status"],
+            "properties": {
+              "reading": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/LtiReading"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["sign_in"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The platform did not say who the learner is, but anyone may read the content.",
+            "required": ["reading", "is_preview_user", "status"],
+            "properties": {
+              "is_preview_user": {
+                "type": "boolean",
+                "description": "The platform made this user up, such as for a student preview."
+              },
+              "reading": {
+                "$ref": "#/components/schemas/LtiReading"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["read_only"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Ask the learner. Nothing is stored yet.",
+            "required": ["user_id", "parties", "status"],
+            "properties": {
+              "parties": {
+                "$ref": "#/components/schemas/LtiLinkParties"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["confirm_link"]
+              },
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Refused for the signed-in account. Another account can continue with the same code.",
+            "required": ["conflict", "parties", "reference_id", "status"],
+            "properties": {
+              "conflict": {
+                "$ref": "#/components/schemas/LtiLinkConflict"
+              },
+              "parties": {
+                "$ref": "#/components/schemas/LtiLinkParties"
+              },
+              "reference_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["account_conflict"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The platform did not say who the learner is, and the content needs an account.",
+            "required": ["platform_name", "reference_id", "is_preview_user", "status"],
+            "properties": {
+              "is_preview_user": {
+                "type": "boolean"
+              },
+              "platform_name": {
+                "type": "string"
+              },
+              "reference_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["anonymous"]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LtiRefusal"
+              },
+              {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["refused"]
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "What the continue page does next."
+      },
+      "LtiCourseContentKind": {
+        "type": "string",
+        "description": "What a link to a course's content opens, for the teacher's list.",
+        "enum": ["course", "chapter", "page", "exercise"]
+      },
+      "LtiCourseLineItem": {
+        "type": "object",
+        "description": "The line item of an exercise, as staff see it.",
+        "required": [
+          "id",
+          "link_title",
+          "score_maximum",
+          "tool_name",
+          "exercise_name",
+          "log_entry_count"
+        ],
+        "properties": {
+          "exercise_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "`None` if the exercise has been removed."
+          },
+          "exercise_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The id of the exercise's link."
+          },
+          "link_title": {
+            "type": "string"
+          },
+          "log_entry_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many rows its log has. A score that came many times counts once."
+          },
+          "score_maximum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tool_name": {
+            "type": "string"
+          }
+        }
+      },
+      "LtiEndpointCheck": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["result"],
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": ["working"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The host does not resolve, or this server may not contact it.",
+            "required": ["result"],
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": ["unusable_address"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["result"],
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": ["no_answer"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["status", "result"],
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": ["http_status"]
+              },
+              "status": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["result"],
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": ["too_large"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["result"],
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": ["not_a_key_set"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["result"],
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": ["no_keys"]
+              }
+            }
+          }
+        ],
+        "description": "How one address of a tool answered."
+      },
+      "LtiErrorCode": {
+        "type": "string",
+        "description": "Why an LTI message was refused. Codes are stored and shown to users: never rename one.",
+        "enum": [
+          "unknown_registration",
+          "registration_inactive",
+          "unknown_deployment",
+          "key_set_unreachable",
+          "unknown_key",
+          "malformed_token",
+          "bad_signature",
+          "wrong_issuer",
+          "wrong_audience",
+          "token_expired",
+          "clock_skew",
+          "nonce_mismatch",
+          "nonce_replayed",
+          "jti_replayed",
+          "state_missing",
+          "state_mismatch",
+          "launch_expired",
+          "platform_refused",
+          "unsupported_version",
+          "unsupported_message_type",
+          "invalid_claims",
+          "invalid_target",
+          "target_not_found",
+          "target_not_published",
+          "account_conflict",
+          "login_hint_mismatch",
+          "redirect_uri_mismatch",
+          "unknown_launch",
+          "invalid_deep_linking_data",
+          "too_many_items",
+          "not_signed_in",
+          "tool_not_available",
+          "too_many_requests",
+          "internal_error"
+        ]
+      },
+      "LtiLaunchCodePayload": {
+        "type": "object",
+        "description": "Names a waiting launch. It is found only in the browser that made it.",
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The one-time code from the page's URL."
+          }
+        }
+      },
+      "LtiLaunchEntry": {
+        "type": "object",
+        "description": "One launch attempt.",
+        "required": ["id", "created_at", "role", "outcome"],
+        "properties": {
+          "claims": {
+            "description": "The launch message's claims without personal fields. Absent when the message was refused."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deployment_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "error_code": {
+            "type": ["string", "null"],
+            "description": "An `LtiErrorCode`, as text because the log outlives the enum's versions."
+          },
+          "error_detail": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The reference id on the learner's error page."
+          },
+          "message_type": {
+            "type": ["string", "null"]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LtiLaunchOutcome"
+          },
+          "registration_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "registration_name": {
+            "type": ["string", "null"]
+          },
+          "role": {
+            "$ref": "#/components/schemas/LtiRole"
+          },
+          "target": {
+            "type": ["string", "null"]
+          },
+          "user_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          }
+        }
+      },
+      "LtiLaunchOutcome": {
+        "type": "string",
+        "description": "Whether a launch was accepted.",
+        "enum": ["succeeded", "rejected"]
+      },
+      "LtiLineItemProblem": {
+        "type": "string",
+        "description": "Why no score goes to a line item that a launch named.",
+        "enum": ["another_link", "no_owner", "no_scope", "another_site", "gone"]
+      },
+      "LtiLineItemStatus": {
+        "type": "string",
+        "description": "Whether a link has a line item for its scores.",
+        "enum": ["confirmed", "named", "missing"]
+      },
+      "LtiLinkConflict": {
+        "type": "string",
+        "description": "Which side of the link already belongs to someone else.",
+        "enum": ["platform_user_linked", "account_linked"]
+      },
+      "LtiLinkParties": {
+        "type": "object",
+        "description": "Which two sides a link joins, for the learner to recognize.",
+        "required": ["platform_name", "account_email"],
+        "properties": {
+          "account_email": {
+            "type": "string",
+            "description": "The signed-in account."
+          },
+          "platform_name": {
+            "type": "string"
+          },
+          "platform_user_email": {
+            "type": ["string", "null"],
+            "description": "Only when there is no name. For the learner to recognize, never to find an account by."
+          },
+          "platform_user_name": {
+            "type": ["string", "null"],
+            "description": "`None` when the platform did not send a name."
+          }
+        }
+      },
+      "LtiPickerCourseOpening": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["content", "status"],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/PickerCourseContent"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["opened"]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LtiRefusal"
+              },
+              {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["refused"]
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "A course's content for the picker, or why it is not given."
+      },
+      "LtiPickerOpening": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "platform_name",
+              "accepts_multiple",
+              "max_items",
+              "from_frame",
+              "groups",
+              "courses",
+              "status"
+            ],
+            "properties": {
+              "accepts_multiple": {
+                "type": "boolean"
+              },
+              "courses": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PickerCourse"
+                }
+              },
+              "from_frame": {
+                "type": "boolean",
+                "description": "Only the page in the platform's frame can hand the choice over. If it does not answer, nothing\nmay be submitted. Otherwise the picker's own window posts the choice."
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PickerGroup"
+                }
+              },
+              "max_items": {
+                "type": "integer",
+                "description": "More items than this are refused, also when the platform accepts several.",
+                "minimum": 0
+              },
+              "platform_name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["opened"]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LtiRefusal"
+              },
+              {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["refused"]
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "The picker's first view, or why it does not open."
+      },
+      "LtiPickerSubmission": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["code", "submit_path", "status"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "To be posted as the form field `code`, from the window that the platform opened."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["submitted"]
+              },
+              "submit_path": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LtiRefusal"
+              },
+              {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["refused"]
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "Where the choice goes next, or why it was refused."
+      },
+      "LtiPlatformDeployment": {
+        "type": "object",
+        "description": "One place in the platform where this app has been installed. Launches from others are refused.",
+        "required": [
+          "id",
+          "created_at",
+          "updated_at",
+          "lti_platform_registration_id",
+          "deployment_id"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deleted_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "deployment_id": {
+            "type": "string",
+            "description": "The platform's own id, not this row's."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lti_platform_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LtiPlatformDetails": {
+        "type": "object",
+        "description": "A platform with what its page shows.",
+        "required": ["registration", "deployments"],
+        "properties": {
+          "deployments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LtiPlatformDeployment"
+            }
+          },
+          "registration": {
+            "$ref": "#/components/schemas/LtiPlatformRegistration"
+          },
+          "sending_pause": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LtiSendingPause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LtiPlatformDraftPayload": {
+        "type": "object",
+        "description": "A platform registration that the platform itself will fill in.",
+        "required": ["name"],
+        "properties": {
+          "extra_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The platform's other sites, which its configuration may name."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "LtiPlatformDraftUpdate": {
+        "type": "object",
+        "description": "An edit of a draft, refused if it has changed since `updated_at` or is no longer a draft.",
+        "required": ["updated_at", "draft"],
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/LtiPlatformDraftPayload"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LtiPlatformListEntry": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LtiPlatformRegistration"
+          },
+          {
+            "type": "object",
+            "required": ["launches"],
+            "properties": {
+              "launches": {
+                "$ref": "#/components/schemas/LtiRecentLaunches"
+              },
+              "sending_pause": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/LtiSendingPause"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A platform with how it has worked lately."
+      },
+      "LtiPlatformRegistration": {
+        "type": "object",
+        "description": "A platform and what it takes to trust its launches and call its services.",
+        "required": ["id", "created_at", "updated_at", "name", "state", "extra_origins"],
+        "properties": {
+          "auth_login_url": {
+            "type": ["string", "null"]
+          },
+          "auth_token_url": {
+            "type": ["string", "null"]
+          },
+          "client_id": {
+            "type": ["string", "null"]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deleted_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "extra_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Origins that count as the platform besides those of its addresses."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issuer": {
+            "type": ["string", "null"],
+            "description": "This and the next three are all `None` until a dynamic registration has finished."
+          },
+          "jwks_url": {
+            "type": ["string", "null"]
+          },
+          "name": {
+            "type": "string"
+          },
+          "public_key_pem": {
+            "type": ["string", "null"],
+            "description": "Wins over `jwks_url`."
+          },
+          "state": {
+            "$ref": "#/components/schemas/LtiRegistrationState"
+          },
+          "token_audience": {
+            "type": ["string", "null"],
+            "description": "The `aud` of client assertions, when it is not `auth_token_url`."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LtiPlatformRegistrationLink": {
+        "type": "object",
+        "description": "What the platform's admin opens.",
+        "required": ["url", "expires_at"],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "LtiPlatformRegistrationUpdate": {
+        "type": "object",
+        "description": "An edit, refused if the registration has changed since `updated_at`.",
+        "required": ["updated_at", "registration"],
+        "properties": {
+          "registration": {
+            "$ref": "#/components/schemas/NewLtiPlatformRegistration"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LtiPlatformService": {
+        "type": "string",
+        "description": "The service of a platform that a request was for.",
+        "enum": ["token", "line_items", "scores"]
+      },
+      "LtiPlatformSetupValues": {
+        "type": "object",
+        "description": "What the admin of a platform copies into it.",
+        "required": ["login_url", "launch_url", "deep_linking_url", "jwks_url", "custom_parameter"],
+        "properties": {
+          "custom_parameter": {
+            "type": "string",
+            "description": "The custom parameter that picks what a link opens."
+          },
+          "deep_linking_url": {
+            "type": "string"
+          },
+          "jwks_url": {
+            "type": "string"
+          },
+          "launch_url": {
+            "type": "string"
+          },
+          "login_url": {
+            "type": "string"
+          }
+        }
+      },
+      "LtiProblem": {
+        "type": "string",
+        "description": "What a learner can do about a refusal. Many codes share one; the code itself is for support.",
+        "enum": [
+          "expired",
+          "platform_refused",
+          "not_connected",
+          "content",
+          "account",
+          "invalid_request",
+          "too_many_requests",
+          "internal"
+        ]
+      },
+      "LtiReading": {
+        "type": "object",
+        "description": "Course material that anyone may read. Nothing that is done there reaches the platform.",
+        "required": ["platform_name", "path"],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "platform_name": {
+            "type": "string"
+          },
+          "return_link": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LtiReturnLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LtiRecentLaunches": {
+        "type": "object",
+        "description": "How the launches of a registration have gone.",
+        "required": ["refused_last_day"],
+        "properties": {
+          "last_succeeded_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "refused_last_day": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LtiRefusal": {
+        "type": "object",
+        "description": "A refusal as our own pages show it.",
+        "required": ["error_code", "problem", "reference_id"],
+        "properties": {
+          "error_code": {
+            "$ref": "#/components/schemas/LtiErrorCode"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/LtiProblem"
+          },
+          "reference_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The `lti_launches` row."
+          }
+        }
+      },
+      "LtiRegistrationState": {
+        "type": "string",
+        "description": "Whether a platform or tool registration works.",
+        "enum": ["pending", "active", "inactive"]
+      },
+      "LtiRegistrationStateChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Refused if the registration has changed since `updated_at`: an admin approves what they saw.",
+            "required": ["updated_at", "state"],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": ["active"]
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Always possible, because it is the emergency stop.",
+            "required": ["state"],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": ["inactive"]
+              }
+            }
+          }
+        ],
+        "description": "Activates or deactivates a registration."
+      },
+      "LtiReportMode": {
+        "type": "string",
+        "description": "What a link to the whole course reports to the platform.",
+        "enum": ["points", "completion", "grade"]
+      },
+      "LtiReturnLink": {
+        "type": "object",
+        "description": "The way back to the platform the learner came from.",
+        "required": ["platform_name", "url"],
+        "properties": {
+          "platform_name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "LtiRole": {
+        "type": "string",
+        "description": "Which side of LTI this app is on.",
+        "enum": ["tool", "platform"]
+      },
+      "LtiScoreLogEntry": {
+        "type": "object",
+        "description": "Scores of one learner that ended the same way.",
+        "required": ["id", "outcome", "times_received", "first_received_at", "last_received_at"],
+        "properties": {
+          "first_received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "learner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LtiScoreLogLearner",
+                "description": "`None` for a user who is unknown, or neither takes the course nor has opened the tool from it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "description": "What became of the scores, such as `deadline_passed`. New ones can appear."
+          },
+          "score_given": {
+            "type": ["number", "null"],
+            "format": "double",
+            "description": "The latest of the scores, as the tool sent it."
+          },
+          "score_maximum": {
+            "type": ["number", "null"],
+            "format": "double"
+          },
+          "times_received": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LtiScoreLogLearner": {
+        "type": "object",
+        "description": "The learner a tool sent a score for, as staff may see them.",
+        "required": ["user_id"],
+        "properties": {
+          "email": {
+            "type": ["string", "null"]
+          },
+          "first_name": {
+            "type": ["string", "null"]
+          },
+          "last_name": {
+            "type": ["string", "null"]
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "LtiScoreOverview": {
+        "type": "object",
+        "description": "A learner's score as staff see it.",
+        "required": ["id", "resource_link_id", "user_id", "status", "is_learner"],
+        "properties": {
+          "email": {
+            "type": ["string", "null"]
+          },
+          "first_name": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_learner": {
+            "type": "boolean",
+            "description": "`false` if the platform last said that this is not a learner. Platforms refuse such scores."
+          },
+          "last_error": {
+            "type": ["string", "null"]
+          },
+          "last_http_status": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "What the platform answered to the request that failed last. `None` if it did not answer."
+          },
+          "last_name": {
+            "type": ["string", "null"]
+          },
+          "resource_link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sent_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "`None` if the platform has accepted none."
+          },
+          "status": {
+            "$ref": "#/components/schemas/LtiScoreStatus"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "LtiScoreStatus": {
+        "type": "string",
+        "description": "How a learner's score under a link stands with the platform.",
+        "enum": ["waiting", "sent", "nothing", "failing", "given_up"]
+      },
+      "LtiSendingPause": {
+        "type": "object",
+        "description": "Scores are not sent to a platform that keeps failing, except one now and then.",
+        "required": ["paused_until", "consecutive_failures"],
+        "properties": {
+          "consecutive_failures": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failing_since": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "paused_until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When requests are tried again."
+          }
+        }
+      },
+      "LtiServiceCallEntry": {
+        "type": "object",
+        "description": "One request to a platform.",
+        "required": [
+          "id",
+          "started_at",
+          "lti_platform_registration_id",
+          "registration_name",
+          "service",
+          "http_method",
+          "url",
+          "duration_ms",
+          "succeeded"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error_message": {
+            "type": ["string", "null"]
+          },
+          "http_method": {
+            "type": "string"
+          },
+          "http_status": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "`None` when no answer arrived."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lti_platform_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lti_score_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "registration_name": {
+            "type": "string"
+          },
+          "service": {
+            "$ref": "#/components/schemas/LtiPlatformService"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Whose score the request was about."
+          }
+        }
+      },
+      "LtiServiceCheck": {
+        "type": "object",
+        "description": "The result for one service, for the admin.",
+        "required": ["outcome"],
+        "properties": {
+          "error_message": {
+            "type": ["string", "null"],
+            "description": "As in the service call log."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LtiConnectionCheckOutcome"
+          },
+          "retry_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When a postponed check can be made."
+          }
+        }
+      },
+      "LtiSignUpPrefill": {
+        "type": "object",
+        "description": "Suggestions for the sign-up form. Everything is `None` when the code finds no launch, whatever the\nreason.",
+        "properties": {
+          "email": {
+            "type": ["string", "null"]
+          },
+          "first_name": {
+            "type": ["string", "null"]
+          },
+          "last_name": {
+            "type": ["string", "null"]
+          },
+          "platform_name": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "LtiStatus": {
+        "type": "object",
+        "description": "Pages show nothing about LTI unless it is on.",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LtiTokenRefusal": {
+        "type": "object",
+        "description": "Why a tool last got no access token, for the admin who set it up.",
+        "required": ["code", "refused_at"],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/LtiErrorCode"
+          },
+          "refused_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LtiToolCheck": {
+        "type": "object",
+        "description": "What a check found. Never says the addresses, which may hold a password.",
+        "required": ["login_url"],
+        "properties": {
+          "key_set": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LtiEndpointCheck",
+                "description": "`None` if launches do not use the key set: a pasted key wins over it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "login_url": {
+            "$ref": "#/components/schemas/LtiEndpointCheck"
+          }
+        }
+      },
+      "LtiToolDeploymentWithPlace": {
+        "type": "object",
+        "description": "A deployment with the name of its place.",
+        "required": ["id", "created_at"],
+        "properties": {
+          "course_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "course_name": {
+            "type": ["string", "null"]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organization_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "organization_name": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "LtiToolDetails": {
+        "type": "object",
+        "description": "A tool with what its page shows.",
+        "required": ["registration", "deployments"],
+        "properties": {
+          "deployments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LtiToolDeploymentWithPlace"
+            }
+          },
+          "registration": {
+            "$ref": "#/components/schemas/LtiToolRegistration"
+          }
+        }
+      },
+      "LtiToolListEntry": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LtiToolRegistration"
+          },
+          {
+            "type": "object",
+            "required": ["launches"],
+            "properties": {
+              "launches": {
+                "$ref": "#/components/schemas/LtiRecentLaunches"
+              }
+            }
+          }
+        ],
+        "description": "A tool with how it has worked lately."
+      },
+      "LtiToolOnPage": {
+        "type": "object",
+        "description": "A tool on a course page, as the user sees it.",
+        "required": ["title", "opens_in_new_window", "tool_origins", "allow_media_capture"],
+        "properties": {
+          "allow_media_capture": {
+            "type": "boolean",
+            "description": "Whether the tool's frame may ask for the microphone, the camera and the screen."
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "launch_url": {
+            "type": ["string", "null"],
+            "description": "Opens the tool, in a frame or a window of its own. `None` if the user cannot open it now."
+          },
+          "notice_url": {
+            "type": ["string", "null"],
+            "description": "Our page that says what the tool receives. `None` if the tool is not available."
+          },
+          "opens_in_new_window": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tool_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The origins the tool's frame may send messages from."
+          },
+          "unavailable_reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LtiToolUnavailableReason",
+                "description": "Set exactly when there is no `launch_url`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LtiToolRegistration": {
+        "type": "object",
+        "description": "A tool, how to launch it and what it may receive.",
+        "required": [
+          "id",
+          "created_at",
+          "updated_at",
+          "name",
+          "state",
+          "client_id",
+          "login_url",
+          "target_link_uri",
+          "redirect_uris",
+          "allowed_scopes",
+          "share_name",
+          "share_email",
+          "allow_media_capture",
+          "custom_parameters"
+        ],
+        "properties": {
+          "allow_media_capture": {
+            "type": "boolean",
+            "description": "Lets the tool's frame ask for the microphone, the camera and the screen."
+          },
+          "allowed_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "custom_parameters": {
+            "description": "An object of strings."
+          },
+          "deep_linking_url": {
+            "type": ["string", "null"],
+            "description": "`None` when the tool has no content picker."
+          },
+          "deleted_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jwks_url": {
+            "type": ["string", "null"]
+          },
+          "login_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "operator_name": {
+            "type": ["string", "null"]
+          },
+          "privacy_policy_url": {
+            "type": ["string", "null"]
+          },
+          "public_key_pem": {
+            "type": ["string", "null"],
+            "description": "Wins over `jwks_url`."
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "share_email": {
+            "type": "boolean"
+          },
+          "share_name": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LtiRegistrationState"
+          },
+          "target_link_uri": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LtiToolRegistrationUpdate": {
+        "type": "object",
+        "description": "An edit, refused if the registration has changed since `updated_at`.",
+        "required": ["updated_at", "registration"],
+        "properties": {
+          "registration": {
+            "$ref": "#/components/schemas/NewLtiToolRegistration"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LtiToolSetupValues": {
+        "type": "object",
+        "description": "What the admin of a tool copies into it.",
+        "required": [
+          "issuer",
+          "client_id",
+          "deployment_id",
+          "auth_url",
+          "token_url",
+          "token_audience",
+          "jwks_url",
+          "test_launch_url"
+        ],
+        "properties": {
+          "auth_url": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "deployment_id": {
+            "type": "string",
+            "description": "The same wherever the tool is available."
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "jwks_url": {
+            "type": "string"
+          },
+          "last_token_refusal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LtiTokenRefusal",
+                "description": "The last token request of the tool that was refused, within a week."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "test_launch_url": {
+            "type": "string",
+            "description": "Opens the tool as a test; works only for an active tool."
+          },
+          "token_audience": {
+            "type": "string",
+            "description": "The `aud` that most tools send in a client assertion. The issuer is accepted, too."
+          },
+          "token_url": {
+            "type": "string"
+          }
+        }
+      },
+      "LtiToolUnavailableReason": {
+        "type": "string",
+        "description": "Why the user cannot open a tool on a page.",
+        "enum": ["tool_not_available", "not_in_course", "chapter_not_unlocked"]
+      },
+      "LtiUserLinkWithPlatform": {
+        "type": "object",
+        "description": "A link with the name of its platform, for listing.",
+        "required": [
+          "id",
+          "created_at",
+          "user_id",
+          "is_account_deleted",
+          "lti_platform_registration_id",
+          "platform_name",
+          "sub",
+          "last_used_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_account_deleted": {
+            "type": "boolean",
+            "description": "The link is then only there because the account has exam history."
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lti_platform_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platform_name": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string",
+            "description": "The platform's id for the user."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -37041,6 +40860,148 @@
           }
         }
       },
+      "NewLtiPlatformDeploymentPayload": {
+        "type": "object",
+        "description": "A deployment to accept launches from.",
+        "required": ["deployment_id"],
+        "properties": {
+          "deployment_id": {
+            "type": "string",
+            "description": "The platform's own id."
+          },
+          "name": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "NewLtiPlatformRegistration": {
+        "type": "object",
+        "description": "What an admin or the platform decides, also as a request body. Never the state: a body must not be able\nto activate anything. An active registration needs the endpoints and a key.",
+        "required": ["name"],
+        "properties": {
+          "auth_login_url": {
+            "type": ["string", "null"]
+          },
+          "auth_token_url": {
+            "type": ["string", "null"]
+          },
+          "client_id": {
+            "type": ["string", "null"]
+          },
+          "extra_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Origins that count as the platform besides those of its addresses."
+          },
+          "issuer": {
+            "type": ["string", "null"]
+          },
+          "jwks_url": {
+            "type": ["string", "null"],
+            "description": "An admin gives exactly one of this and `public_key_pem`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "public_key_pem": {
+            "type": ["string", "null"]
+          },
+          "token_audience": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "NewLtiToolDeploymentPayload": {
+        "type": "object",
+        "description": "At most one of the two; neither makes the tool available everywhere.",
+        "properties": {
+          "course_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "organization_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          }
+        }
+      },
+      "NewLtiToolRegistration": {
+        "type": "object",
+        "description": "What an admin decides. The client id is chosen once, in [`insert`], and the state changes on its own.",
+        "required": [
+          "name",
+          "login_url",
+          "target_link_uri",
+          "redirect_uris",
+          "allowed_scopes",
+          "share_name",
+          "share_email",
+          "allow_media_capture",
+          "custom_parameters"
+        ],
+        "properties": {
+          "allow_media_capture": {
+            "type": "boolean",
+            "description": "Lets the tool's frame ask for the microphone, the camera and the screen."
+          },
+          "allowed_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "custom_parameters": {
+            "type": "object",
+            "description": "Sent in every launch.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "deep_linking_url": {
+            "type": ["string", "null"]
+          },
+          "jwks_url": {
+            "type": ["string", "null"],
+            "description": "Exactly one of this and `public_key_pem`."
+          },
+          "login_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "operator_name": {
+            "type": ["string", "null"],
+            "description": "Who runs the tool, as the notice to learners names them."
+          },
+          "privacy_policy_url": {
+            "type": ["string", "null"]
+          },
+          "public_key_pem": {
+            "type": ["string", "null"]
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "share_email": {
+            "type": "boolean"
+          },
+          "share_name": {
+            "type": "boolean"
+          },
+          "target_link_uri": {
+            "type": "string"
+          }
+        }
+      },
       "NewMaterialReference": {
         "type": "object",
         "required": ["citation_key", "reference"],
@@ -37383,6 +41344,33 @@
           }
         }
       },
+      "OpenLtiPickerCoursePayload": {
+        "type": "object",
+        "description": "Asks for what can be picked in a course.",
+        "required": ["code", "course_id"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The one-time code from the page's URL."
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The language version."
+          }
+        }
+      },
+      "OpenLtiPickerPayload": {
+        "type": "object",
+        "description": "Opens the picker, and keeps its code from expiring.",
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The one-time code from the page's URL."
+          }
+        }
+      },
       "OrgExam": {
         "type": "object",
         "required": [
@@ -37508,6 +41496,32 @@
             "type": "string"
           },
           "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "OwnLtiLink": {
+        "type": "object",
+        "description": "One of the signed-in user's own links.",
+        "required": ["id", "platform_name", "created_at", "last_used_at", "is_locked"],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_locked": {
+            "type": "boolean",
+            "description": "An exam has been opened or taken, so only an admin can remove the link."
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "platform_name": {
             "type": "string"
           }
         }
@@ -38814,6 +42828,231 @@
           }
         }
       },
+      "Page_LtiLaunchEntry": {
+        "type": "object",
+        "required": ["data", "total_count", "total_pages"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One launch attempt.",
+              "required": ["id", "created_at", "role", "outcome"],
+              "properties": {
+                "claims": {
+                  "description": "The launch message's claims without personal fields. Absent when the message was refused."
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "deployment_id": {
+                  "type": ["string", "null"],
+                  "format": "uuid"
+                },
+                "error_code": {
+                  "type": ["string", "null"],
+                  "description": "An `LtiErrorCode`, as text because the log outlives the enum's versions."
+                },
+                "error_detail": {
+                  "type": ["string", "null"]
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The reference id on the learner's error page."
+                },
+                "message_type": {
+                  "type": ["string", "null"]
+                },
+                "outcome": {
+                  "$ref": "#/components/schemas/LtiLaunchOutcome"
+                },
+                "registration_id": {
+                  "type": ["string", "null"],
+                  "format": "uuid"
+                },
+                "registration_name": {
+                  "type": ["string", "null"]
+                },
+                "role": {
+                  "$ref": "#/components/schemas/LtiRole"
+                },
+                "target": {
+                  "type": ["string", "null"]
+                },
+                "user_id": {
+                  "type": ["string", "null"],
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "total_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_pages": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Page_LtiScoreLogEntry": {
+        "type": "object",
+        "required": ["data", "total_count", "total_pages"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Scores of one learner that ended the same way.",
+              "required": [
+                "id",
+                "outcome",
+                "times_received",
+                "first_received_at",
+                "last_received_at"
+              ],
+              "properties": {
+                "first_received_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "last_received_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "learner": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/LtiScoreLogLearner",
+                      "description": "`None` for a user who is unknown, or neither takes the course nor has opened the tool from it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "outcome": {
+                  "type": "string",
+                  "description": "What became of the scores, such as `deadline_passed`. New ones can appear."
+                },
+                "score_given": {
+                  "type": ["number", "null"],
+                  "format": "double",
+                  "description": "The latest of the scores, as the tool sent it."
+                },
+                "score_maximum": {
+                  "type": ["number", "null"],
+                  "format": "double"
+                },
+                "times_received": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "total_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_pages": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Page_LtiServiceCallEntry": {
+        "type": "object",
+        "required": ["data", "total_count", "total_pages"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One request to a platform.",
+              "required": [
+                "id",
+                "started_at",
+                "lti_platform_registration_id",
+                "registration_name",
+                "service",
+                "http_method",
+                "url",
+                "duration_ms",
+                "succeeded"
+              ],
+              "properties": {
+                "duration_ms": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "error_message": {
+                  "type": ["string", "null"]
+                },
+                "http_method": {
+                  "type": "string"
+                },
+                "http_status": {
+                  "type": ["integer", "null"],
+                  "format": "int32",
+                  "description": "`None` when no answer arrived."
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "lti_platform_registration_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "lti_score_id": {
+                  "type": ["string", "null"],
+                  "format": "uuid"
+                },
+                "registration_name": {
+                  "type": "string"
+                },
+                "service": {
+                  "$ref": "#/components/schemas/LtiPlatformService"
+                },
+                "started_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "succeeded": {
+                  "type": "boolean"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": ["string", "null"],
+                  "format": "uuid",
+                  "description": "Whose score the request was about."
+                }
+              }
+            }
+          },
+          "total_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_pages": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Page_SuotarApiCallRow": {
         "type": "object",
         "required": ["data", "total_count", "total_pages"],
@@ -39353,6 +43592,191 @@
           }
         }
       },
+      "PickedLtiItem": {
+        "type": "object",
+        "description": "One picked item.",
+        "required": ["target", "may_publish"],
+        "properties": {
+          "course_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The language version it was picked in, whose title the platform gets. `None` for exams."
+          },
+          "may_publish": {
+            "type": "boolean",
+            "description": "The teacher was told that the item gets published. Without it, an unpublished item is refused.\nOnly for exams: nothing else is published here."
+          },
+          "target": {
+            "type": "string"
+          }
+        }
+      },
+      "PickerChapter": {
+        "type": "object",
+        "description": "A chapter in the picker, with what is in it.",
+        "required": ["chapter_number", "title", "exercises", "pages"],
+        "properties": {
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickerExercise"
+            },
+            "description": "Those on the front page."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickerPage"
+            },
+            "description": "Without the front page, which the chapter itself opens."
+          },
+          "target": {
+            "type": ["string", "null"],
+            "description": "`None` without a front page, because a launch then has nothing to open."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PickerCourse": {
+        "type": "object",
+        "description": "A course that is published to the platform.",
+        "required": ["target", "title", "versions"],
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Names the course when it is picked. The same for every language version."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of the first version."
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickerCourseVersion"
+            }
+          }
+        }
+      },
+      "PickerCourseContent": {
+        "type": "object",
+        "description": "What can be picked in one language version of a course.",
+        "required": ["chapters", "pages"],
+        "properties": {
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickerChapter"
+            }
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickerPage"
+            },
+            "description": "The pages outside chapters."
+          }
+        }
+      },
+      "PickerCourseVersion": {
+        "type": "object",
+        "description": "A language version whose content the account can pick.",
+        "required": ["course_id", "title", "language_code"],
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PickerExercise": {
+        "type": "object",
+        "description": "An exercise in the picker.",
+        "required": ["target", "title"],
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "The same for every language version."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PickerGroup": {
+        "type": "object",
+        "description": "Items outside courses, under one heading.",
+        "required": ["kind", "items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickerItem"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PickerGroupKind"
+          }
+        }
+      },
+      "PickerGroupKind": {
+        "type": "string",
+        "description": "What the items of a group are.",
+        "enum": ["exam"]
+      },
+      "PickerItem": {
+        "type": "object",
+        "description": "Something outside courses that can be picked.",
+        "required": ["target", "title", "is_published"],
+        "properties": {
+          "is_published": {
+            "type": "boolean",
+            "description": "If not, picking it also publishes it to the platform."
+          },
+          "starts_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "target": {
+            "type": "string",
+            "description": "Names the item when it is picked."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PickerPage": {
+        "type": "object",
+        "description": "A page in the picker, with its exercises.",
+        "required": ["target", "title", "exercises"],
+        "properties": {
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickerExercise"
+            }
+          },
+          "target": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "PlanMemberWithDetails": {
         "type": "object",
         "required": ["id", "user_id", "email", "created_at", "receives_weekly_digest"],
@@ -39660,6 +44084,17 @@
           }
         }
       },
+      "PreviewStudentNumberVerificationTokenRequest": {
+        "type": "object",
+        "description": "Asks what a mailed link would link.",
+        "required": ["token"],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The mailed verification token. In the body, because request logs contain the path."
+          }
+        }
+      },
       "ProblemDismissal": {
         "type": "object",
         "description": "A problem the teacher marked as intended.",
@@ -39922,6 +44357,28 @@
           }
         ],
         "description": "A staged entity whose live state changed after it was staged."
+      },
+      "PublishCourseToLtiPlatformPayload": {
+        "type": "object",
+        "description": "How to publish a course to a platform.",
+        "required": ["grade_sync"],
+        "properties": {
+          "grade_sync": {
+            "type": "boolean",
+            "description": "Whether scores are sent to the platform."
+          }
+        }
+      },
+      "PublishExamToLtiPlatformPayload": {
+        "type": "object",
+        "description": "How to publish an exam to a platform.",
+        "required": ["grade_sync"],
+        "properties": {
+          "grade_sync": {
+            "type": "boolean",
+            "description": "Whether scores are sent to the platform once the results may be seen."
+          }
+        }
       },
       "PublishOutcome": {
         "oneOf": [
@@ -40486,6 +44943,17 @@
           },
           "outcome": {
             "$ref": "#/components/schemas/ResendOutcome"
+          }
+        }
+      },
+      "ResendLtiScoresPayload": {
+        "type": "object",
+        "description": "Whose scores to send again.",
+        "properties": {
+          "user_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Everyone who has opened the link when absent."
           }
         }
       },
@@ -41314,6 +45782,16 @@
           }
         }
       },
+      "SetCourseLtiReportModePayload": {
+        "type": "object",
+        "description": "What links to the whole course should report.",
+        "required": ["report_mode"],
+        "properties": {
+          "report_mode": {
+            "$ref": "#/components/schemas/LtiReportMode"
+          }
+        }
+      },
       "SetCreditJustificationPayload": {
         "type": "object",
         "required": ["justification"],
@@ -41372,6 +45850,16 @@
           "great_mooc_vision": {
             "type": ["string", "null"],
             "description": "Blank or `null` clears the vision."
+          }
+        }
+      },
+      "SetLtiScoresStoppedPayload": {
+        "type": "object",
+        "description": "Whether to stop the scores of a link or send them again.",
+        "required": ["is_stopped"],
+        "properties": {
+          "is_stopped": {
+            "type": "boolean"
           }
         }
       },
@@ -42169,7 +46657,8 @@
           "expected_student_count",
           "moved_data",
           "unlinked_page_count",
-          "unlinked_exercise_count"
+          "unlinked_exercise_count",
+          "is_published_to_platforms"
         ],
         "properties": {
           "course": {
@@ -42179,6 +46668,10 @@
             "type": "integer",
             "format": "int64",
             "description": "Students whose data moves with the course; send back in [SplitLanguageVersionRequest]."
+          },
+          "is_published_to_platforms": {
+            "type": "boolean",
+            "description": "Whether the course is published to an LTI platform now. A split does not carry that over."
           },
           "moved_data": {
             "type": "array",
@@ -42740,6 +47233,23 @@
           "code_deleted",
           "tier_below_minimum"
         ]
+      },
+      "SubmitLtiPickerPayload": {
+        "type": "object",
+        "description": "The teacher's choice.",
+        "required": ["code", "items"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickedLtiItem"
+            },
+            "description": "Empty to tell the platform that nothing was picked."
+          }
+        }
       },
       "SuggestedExerciseCounterpart": {
         "type": "object",

@@ -500,15 +500,21 @@ async fn release_grades(
 ) -> ControllerResult<web::Json<()>> {
     let mut conn = pool.acquire().await?;
     let token = authorize(&mut conn, Act::Teach, Some(user.id), Res::Exam(*exam_id)).await?;
+    release_decisions(&mut conn, *exam_id, &payload).await?;
+    token.authorized_ok(web::Json(()))
+}
 
-    let teacher_grading_decision_ids = payload.0;
-
+/// Publishes the exam's decisions, all or none.
+async fn release_decisions(
+    conn: &mut PgConnection,
+    exam_id: Uuid,
+    teacher_grading_decision_ids: &[Uuid],
+) -> Result<(), ControllerError> {
     let teacher_grading_decisions =
-        models::teacher_grading_decisions::get_by_ids(&mut conn, &teacher_grading_decision_ids)
-            .await?;
+        models::teacher_grading_decisions::get_by_ids(conn, teacher_grading_decision_ids).await?;
 
     let user_exercise_state_mapping = models::user_exercise_states::get_by_ids(
-        &mut conn,
+        conn,
         &teacher_grading_decisions
             .iter()
             .map(|x| x.user_exercise_state_id)
@@ -520,6 +526,13 @@ async fn release_grades(
     .collect::<HashMap<Uuid, UserExerciseState>>();
 
     let mut tx = conn.begin().await?;
+    // The states first, as in a reset, which deletes the decisions after them.
+    let users_and_exercises: Vec<_> = user_exercise_state_mapping
+        .values()
+        .map(|state| (state.user_id, state.exercise_id))
+        .collect();
+    models::user_exercise_states::lock_by_users_and_exercises(&mut tx, &users_and_exercises)
+        .await?;
     for teacher_grading_decision in teacher_grading_decisions.iter() {
         let user_exercise_state = user_exercise_state_mapping
             .get(&teacher_grading_decision.user_exercise_state_id)
@@ -531,7 +544,7 @@ async fn release_grades(
                 )
             })?;
 
-        if user_exercise_state.exam_id != Some(*exam_id) {
+        if user_exercise_state.exam_id != Some(exam_id) {
             return Err(ControllerError::new(
                 ControllerErrorType::BadRequest,
                 "Teacher grading decision does not belong to the specified exam.",
@@ -550,8 +563,7 @@ async fn release_grades(
     }
 
     tx.commit().await?;
-
-    token.authorized_ok(web::Json(()))
+    Ok(())
 }
 
 /**
@@ -585,4 +597,84 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
             "/{exam_id}/exam-exercises",
             web::get().to(get_exercises_with_exam_id),
         );
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use models::lti::exam_scores::test_exam::TestExam;
+
+    use super::*;
+    use crate::test_helper::*;
+
+    /// Returns once `count` sessions wait for a lock.
+    async fn wait_for_blocked(conn: &mut PgConnection, count: i64) {
+        for _ in 0..500 {
+            let blocked = models::database_sessions::count_waiting_for_a_lock(conn)
+                .await
+                .unwrap();
+            if blocked >= count {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("fewer than {count} sessions wait for a lock");
+    }
+
+    #[tokio::test]
+    async fn a_grade_release_and_a_reset_of_the_same_learner_both_finish() {
+        let url = models::test_helper::recreate_isolated_database("exam_grade_release").await;
+        let pool = PgPool::connect(&url).await.unwrap();
+        let mut tx = pool.begin().await.unwrap();
+        insert_data!(tx: tx; :user, :org, :course, instance: _instance, course_module: _module, :chapter, :page);
+        let exam = TestExam::insert(&mut tx, org, course, page, chapter).await;
+        let first = exam.decide(&mut tx, user, 0, 1.0, true).await;
+        let second = exam.decide(&mut tx, user, 1, 2.0, true).await;
+        // Only the second release changes the points, so only it writes the state.
+        user_exercise_state_updater::update_user_exercise_state(
+            &mut tx,
+            first.user_exercise_state_id,
+        )
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+
+        // Stops the release after its first decision.
+        let mut watcher = pool.acquire().await.unwrap();
+        let mut blocker = pool.begin().await.unwrap();
+        teacher_grading_decisions::update_teacher_grading_decision_hidden_field(
+            &mut blocker,
+            second.id,
+            true,
+        )
+        .await
+        .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+        let release = tokio::spawn(async move {
+            release_decisions(&mut conn, exam.id, &[first.id, second.id])
+                .await
+                .map_err(|err| err.to_string())
+        });
+        wait_for_blocked(&mut watcher, 1).await;
+        let mut conn = pool.acquire().await.unwrap();
+        let reset = tokio::spawn(async move {
+            exams::reset_progress_by_exam_id_and_user_id(&mut conn, exam.id, user).await
+        });
+        wait_for_blocked(&mut watcher, 2).await;
+        blocker.rollback().await.unwrap();
+
+        release.await.unwrap().unwrap();
+        reset.await.unwrap().unwrap();
+        for exercise in exam.exercises {
+            let states = models::user_exercise_states::get_by_user_ids_and_exercise_id(
+                &mut watcher,
+                &[user],
+                exercise,
+            )
+            .await
+            .unwrap();
+            assert!(states.is_empty());
+        }
+    }
 }

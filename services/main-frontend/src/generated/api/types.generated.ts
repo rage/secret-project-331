@@ -2751,13 +2751,17 @@ export type ClaimStudentNumberVerificationTokenOutcome =
   | "student_number_already_linked_to_another_account"
 
 /**
- * The answer to the confirmation page's name question.
+ * The token and the answer to the confirmation page's name question.
  */
 export type ClaimStudentNumberVerificationTokenRequest = {
   /**
    * One of the preview's `name_change.first_name_options`; required when it has a `name_change`.
    */
   first_name?: string | null
+  /**
+   * The mailed verification token. In the body, because request logs contain the path.
+   */
+  token: string
 }
 
 export type ClaimStudentNumberVerificationTokenResult = {
@@ -2826,6 +2830,10 @@ export type CmsPageExercise = {
   score_maximum: number
   teacher_reviews_answer_after_locking: boolean
   use_course_default_peer_or_self_review_config: boolean
+  /**
+   * Whether an external LTI tool provides the exercise. Absent from old page history.
+   */
+  uses_lti_tool?: boolean
 }
 
 export type CmsPageExerciseSlide = {
@@ -2983,6 +2991,21 @@ export type CompletionRequirements = {
   number_of_exercises_attempted_treshold?: number | null
   number_of_points_treshold?: number | null
   per_chapter?: ChapterRequirements | null
+}
+
+/**
+ * The learner's answer that the account and the platform's user belong together.
+ */
+export type ConfirmLtiLinkPayload = {
+  /**
+   * The one-time code from the page's URL.
+   */
+  code: string
+  /**
+   * The account the learner saw. If another one is signed in by now, nothing is linked and that
+   * account is asked instead.
+   */
+  user_id: string
 }
 
 export type ConsentData = {
@@ -3766,6 +3789,72 @@ export type CourseInstanceForm = {
 }
 
 /**
+ * A link that opens a course or something in it, on a platform that its scores are sent to.
+ */
+export type CourseLinkScores = {
+  /**
+   * Only for a chapter.
+   */
+  chapter_number?: number | null
+  /**
+   * The platform's name for its course that the link is in.
+   */
+  context_title?: string | null
+  /**
+   * Learners whose score was given up.
+   */
+  failed_learners: number
+  kind: LtiCourseContentKind
+  /**
+   * Only for a chapter or page of another language version than the one asked about.
+   */
+  language_code?: string | null
+  /**
+   * The latest reason why a learner's score has not arrived, among those that wait or were given up.
+   */
+  last_error?: string | null
+  /**
+   * What the platform answered then. `None` if it did not answer.
+   */
+  last_http_status?: number | null
+  line_item: LtiLineItemStatus
+  line_item_problem?: LtiLineItemProblem | null
+  /**
+   * The platform's name for the link. Anything can be in it.
+   */
+  link_title?: string | null
+  platform_name: string
+  resource_link_id: string
+  /**
+   * When staff stopped the link's scores.
+   */
+  scores_stopped_at?: string | null
+  /**
+   * What the link opens is called here.
+   */
+  title: string
+  /**
+   * Learners whose score is still to be sent, or is tried again.
+   */
+  waiting_learners: number
+}
+
+/**
+ * What a course's teacher sees about the platforms it is or can be published to.
+ */
+export type CourseLtiPublications = {
+  platforms: Array<CoursePublicationPlatform>
+  /**
+   * The most scores that are sent to one platform in a minute.
+   */
+  scores_per_minute: number
+  /**
+   * The value of the `target` custom parameter that opens the course.
+   */
+  target: string
+}
+
+/**
  * Information necessary for the frontend to render an exercise task
  */
 export type CourseMaterialExerciseTask = {
@@ -4073,6 +4162,24 @@ export type CoursePrerequisite = {
   id: string
   prerequisite: string
   updated_at: string
+}
+
+/**
+ * A platform that the course is or can be published to.
+ */
+export type CoursePublicationPlatform = {
+  /**
+   * Whether scores are sent to the platform. `None` when the course is not published to it.
+   */
+  grade_sync?: boolean | null
+  /**
+   * How many learners have opened the whole course from the platform.
+   */
+  learner_count: number
+  name: string
+  registration_id: string
+  report_mode?: LtiReportMode | null
+  state: LtiRegistrationState
 }
 
 export type CourseStructure = {
@@ -5724,6 +5831,7 @@ export type EmailTemplateType =
   | "teacher_newsletter"
   | "verify_network"
   | "course_designer_weekly_digest"
+  | "lti_failure_digest"
   | "credit_registration_not_enrolled"
   | "credit_registration_wrong_course"
   | "credit_registration_old_account_sisu_address"
@@ -6020,6 +6128,83 @@ export type ExamEnrollment = {
 }
 
 /**
+ * Why a score may not leave yet. The first that applies is the one to tell.
+ */
+export type ExamHoldReason =
+  | "no_end_time"
+  | "not_ended"
+  | "just_ended"
+  | "grade_hidden"
+  | "grade_missing"
+  | "grading_unfinished"
+
+/**
+ * A platform's link that opens an exam.
+ */
+export type ExamLink = {
+  /**
+   * The platform's name for its course that the link is in.
+   */
+  context_title?: string | null
+  /**
+   * Whether the exam is published to the platform with its scores.
+   */
+  is_sending: boolean
+  line_item: LtiLineItemStatus
+  line_item_problem?: LtiLineItemProblem | null
+  /**
+   * The platform's name for the link. Anything can be in it.
+   */
+  link_title?: string | null
+  platform_name: string
+  registration_id: string
+  resource_link_id: string
+  /**
+   * When staff stopped the link's scores.
+   */
+  scores_stopped_at?: string | null
+}
+
+/**
+ * What an exam's teacher sees about the platforms it is or can be published to.
+ */
+export type ExamLtiPublications = {
+  platforms: Array<ExamPublicationPlatform>
+  /**
+   * The value of the `target` custom parameter that opens the exam.
+   */
+  target: string
+}
+
+/**
+ * One learner's score through one of the exam's links.
+ */
+export type ExamLtiScore = LtiScoreOverview & {
+  hold_reason?: ExamHoldReason | null
+}
+
+/**
+ * The exam's links and the scores through them. A score names its link by `resource_link_id`.
+ */
+export type ExamLtiScores = {
+  links: Array<ExamLink>
+  scores: Array<ExamLtiScore>
+}
+
+/**
+ * A platform that the exam is or can be published to.
+ */
+export type ExamPublicationPlatform = {
+  /**
+   * Whether scores are sent to the platform. `None` when the exam is not published to it.
+   */
+  grade_sync?: boolean | null
+  name: string
+  registration_id: string
+  state: LtiRegistrationState
+}
+
+/**
  * Whether passing a module requires an exam, and where it is held.
  */
 export type ExamRequirement = "none" | "platform" | "examinarium" | "elsewhere"
@@ -6045,6 +6230,10 @@ export type Exercise = {
   teacher_reviews_answer_after_locking: boolean
   updated_at: string
   use_course_default_peer_or_self_review_config: boolean
+  /**
+   * Whether an external LTI tool provides and scores the exercise. Never changes after creation.
+   */
+  uses_lti_tool: boolean
 }
 
 /**
@@ -6792,6 +6981,10 @@ export type JoinLanguageVersionPreview = {
    * Students whose data moves; send back in [JoinLanguageVersionRequest].
    */
   expected_student_count: number
+  /**
+   * Whether the course is published to an LTI platform now. A join does not carry that over.
+   */
+  is_published_to_platforms: boolean
   language_versions: Array<LanguageVersionCourse>
   /**
    * The joined course's current other language versions, which it leaves. They stay language
@@ -7285,6 +7478,798 @@ export type LinkingMailLinkState = "usable" | "used" | "lapsed"
 export type LinkingMailSend = {
   claimed_at: string
   send_status?: EmailSendStatusReport | null
+}
+
+/**
+ * What the server's configuration turns on.
+ */
+export type LtiAdminSettings = {
+  tools_enabled: boolean
+}
+
+/**
+ * The results for everything that sending scores to a platform needs.
+ */
+export type LtiConnectionCheck = {
+  /**
+   * `false` if the registration lacks the values a check needs. Nothing was tried then.
+   */
+  is_complete: boolean
+  line_items: LtiServiceCheck
+  /**
+   * A new access token for sending scores. No score is sent.
+   */
+  token: LtiServiceCheck
+}
+
+/**
+ * What trying one service showed.
+ */
+export type LtiConnectionCheckOutcome =
+  | "works"
+  | "not_captured"
+  | "not_offered"
+  | "refused"
+  | "unavailable"
+  | "postponed"
+  | "internal_error"
+
+/**
+ * What the continue page does next.
+ */
+export type LtiContinueStep =
+  | {
+      path: string
+      return_link?: LtiReturnLink | null
+      status: "opened"
+    }
+  | {
+      reading?: LtiReading | null
+      status: "sign_in"
+    }
+  | {
+      /**
+       * The platform made this user up, such as for a student preview.
+       */
+      is_preview_user: boolean
+      reading: LtiReading
+      status: "read_only"
+    }
+  | {
+      parties: LtiLinkParties
+      status: "confirm_link"
+      user_id: string
+    }
+  | {
+      conflict: LtiLinkConflict
+      parties: LtiLinkParties
+      reference_id: string
+      status: "account_conflict"
+    }
+  | {
+      is_preview_user: boolean
+      platform_name: string
+      reference_id: string
+      status: "anonymous"
+    }
+  | (LtiRefusal & {
+      status: "refused"
+    })
+
+/**
+ * What a link to a course's content opens, for the teacher's list.
+ */
+export type LtiCourseContentKind = "course" | "chapter" | "page" | "exercise"
+
+/**
+ * The line item of an exercise, as staff see it.
+ */
+export type LtiCourseLineItem = {
+  /**
+   * `None` if the exercise has been removed.
+   */
+  exercise_id?: string | null
+  exercise_name: string
+  /**
+   * The id of the exercise's link.
+   */
+  id: string
+  link_title: string
+  /**
+   * How many rows its log has. A score that came many times counts once.
+   */
+  log_entry_count: number
+  score_maximum: number
+  tool_name: string
+}
+
+/**
+ * How one address of a tool answered.
+ */
+export type LtiEndpointCheck =
+  | {
+      result: "working"
+    }
+  | {
+      result: "unusable_address"
+    }
+  | {
+      result: "no_answer"
+    }
+  | {
+      result: "http_status"
+      status: number
+    }
+  | {
+      result: "too_large"
+    }
+  | {
+      result: "not_a_key_set"
+    }
+  | {
+      result: "no_keys"
+    }
+
+/**
+ * Why an LTI message was refused. Codes are stored and shown to users: never rename one.
+ */
+export type LtiErrorCode =
+  | "unknown_registration"
+  | "registration_inactive"
+  | "unknown_deployment"
+  | "key_set_unreachable"
+  | "unknown_key"
+  | "malformed_token"
+  | "bad_signature"
+  | "wrong_issuer"
+  | "wrong_audience"
+  | "token_expired"
+  | "clock_skew"
+  | "nonce_mismatch"
+  | "nonce_replayed"
+  | "jti_replayed"
+  | "state_missing"
+  | "state_mismatch"
+  | "launch_expired"
+  | "platform_refused"
+  | "unsupported_version"
+  | "unsupported_message_type"
+  | "invalid_claims"
+  | "invalid_target"
+  | "target_not_found"
+  | "target_not_published"
+  | "account_conflict"
+  | "login_hint_mismatch"
+  | "redirect_uri_mismatch"
+  | "unknown_launch"
+  | "invalid_deep_linking_data"
+  | "too_many_items"
+  | "not_signed_in"
+  | "tool_not_available"
+  | "too_many_requests"
+  | "internal_error"
+
+/**
+ * Names a waiting launch. It is found only in the browser that made it.
+ */
+export type LtiLaunchCodePayload = {
+  /**
+   * The one-time code from the page's URL.
+   */
+  code: string
+}
+
+/**
+ * One launch attempt.
+ */
+export type LtiLaunchEntry = {
+  /**
+   * The launch message's claims without personal fields. Absent when the message was refused.
+   */
+  claims?: unknown
+  created_at: string
+  deployment_id?: string | null
+  /**
+   * An `LtiErrorCode`, as text because the log outlives the enum's versions.
+   */
+  error_code?: string | null
+  error_detail?: string | null
+  /**
+   * The reference id on the learner's error page.
+   */
+  id: string
+  message_type?: string | null
+  outcome: LtiLaunchOutcome
+  registration_id?: string | null
+  registration_name?: string | null
+  role: LtiRole
+  target?: string | null
+  user_id?: string | null
+}
+
+/**
+ * Whether a launch was accepted.
+ */
+export type LtiLaunchOutcome = "succeeded" | "rejected"
+
+/**
+ * Why no score goes to a line item that a launch named.
+ */
+export type LtiLineItemProblem = "another_link" | "no_owner" | "no_scope" | "another_site" | "gone"
+
+/**
+ * Whether a link has a line item for its scores.
+ */
+export type LtiLineItemStatus = "confirmed" | "named" | "missing"
+
+/**
+ * Which side of the link already belongs to someone else.
+ */
+export type LtiLinkConflict = "platform_user_linked" | "account_linked"
+
+/**
+ * Which two sides a link joins, for the learner to recognize.
+ */
+export type LtiLinkParties = {
+  /**
+   * The signed-in account.
+   */
+  account_email: string
+  platform_name: string
+  /**
+   * Only when there is no name. For the learner to recognize, never to find an account by.
+   */
+  platform_user_email?: string | null
+  /**
+   * `None` when the platform did not send a name.
+   */
+  platform_user_name?: string | null
+}
+
+/**
+ * A course's content for the picker, or why it is not given.
+ */
+export type LtiPickerCourseOpening =
+  | {
+      content: PickerCourseContent
+      status: "opened"
+    }
+  | (LtiRefusal & {
+      status: "refused"
+    })
+
+/**
+ * The picker's first view, or why it does not open.
+ */
+export type LtiPickerOpening =
+  | {
+      accepts_multiple: boolean
+      courses: Array<PickerCourse>
+      /**
+       * Only the page in the platform's frame can hand the choice over. If it does not answer, nothing
+       * may be submitted. Otherwise the picker's own window posts the choice.
+       */
+      from_frame: boolean
+      groups: Array<PickerGroup>
+      /**
+       * More items than this are refused, also when the platform accepts several.
+       */
+      max_items: number
+      platform_name: string
+      status: "opened"
+    }
+  | (LtiRefusal & {
+      status: "refused"
+    })
+
+/**
+ * Where the choice goes next, or why it was refused.
+ */
+export type LtiPickerSubmission =
+  | {
+      /**
+       * To be posted as the form field `code`, from the window that the platform opened.
+       */
+      code: string
+      status: "submitted"
+      submit_path: string
+    }
+  | (LtiRefusal & {
+      status: "refused"
+    })
+
+/**
+ * One place in the platform where this app has been installed. Launches from others are refused.
+ */
+export type LtiPlatformDeployment = {
+  created_at: string
+  deleted_at?: string | null
+  /**
+   * The platform's own id, not this row's.
+   */
+  deployment_id: string
+  id: string
+  lti_platform_registration_id: string
+  name?: string | null
+  updated_at: string
+}
+
+/**
+ * A platform with what its page shows.
+ */
+export type LtiPlatformDetails = {
+  deployments: Array<LtiPlatformDeployment>
+  registration: LtiPlatformRegistration
+  sending_pause?: LtiSendingPause | null
+}
+
+/**
+ * A platform registration that the platform itself will fill in.
+ */
+export type LtiPlatformDraftPayload = {
+  /**
+   * The platform's other sites, which its configuration may name.
+   */
+  extra_origins?: Array<string>
+  name: string
+}
+
+/**
+ * An edit of a draft, refused if it has changed since `updated_at` or is no longer a draft.
+ */
+export type LtiPlatformDraftUpdate = {
+  draft: LtiPlatformDraftPayload
+  updated_at: string
+}
+
+/**
+ * A platform with how it has worked lately.
+ */
+export type LtiPlatformListEntry = LtiPlatformRegistration & {
+  launches: LtiRecentLaunches
+  sending_pause?: LtiSendingPause | null
+}
+
+/**
+ * A platform and what it takes to trust its launches and call its services.
+ */
+export type LtiPlatformRegistration = {
+  auth_login_url?: string | null
+  auth_token_url?: string | null
+  client_id?: string | null
+  created_at: string
+  deleted_at?: string | null
+  /**
+   * Origins that count as the platform besides those of its addresses.
+   */
+  extra_origins: Array<string>
+  id: string
+  /**
+   * This and the next three are all `None` until a dynamic registration has finished.
+   */
+  issuer?: string | null
+  jwks_url?: string | null
+  name: string
+  /**
+   * Wins over `jwks_url`.
+   */
+  public_key_pem?: string | null
+  state: LtiRegistrationState
+  /**
+   * The `aud` of client assertions, when it is not `auth_token_url`.
+   */
+  token_audience?: string | null
+  updated_at: string
+}
+
+/**
+ * What the platform's admin opens.
+ */
+export type LtiPlatformRegistrationLink = {
+  expires_at: string
+  url: string
+}
+
+/**
+ * An edit, refused if the registration has changed since `updated_at`.
+ */
+export type LtiPlatformRegistrationUpdate = {
+  registration: NewLtiPlatformRegistration
+  updated_at: string
+}
+
+/**
+ * The service of a platform that a request was for.
+ */
+export type LtiPlatformService = "token" | "line_items" | "scores"
+
+/**
+ * What the admin of a platform copies into it.
+ */
+export type LtiPlatformSetupValues = {
+  /**
+   * The custom parameter that picks what a link opens.
+   */
+  custom_parameter: string
+  deep_linking_url: string
+  jwks_url: string
+  launch_url: string
+  login_url: string
+}
+
+/**
+ * What a learner can do about a refusal. Many codes share one; the code itself is for support.
+ */
+export type LtiProblem =
+  | "expired"
+  | "platform_refused"
+  | "not_connected"
+  | "content"
+  | "account"
+  | "invalid_request"
+  | "too_many_requests"
+  | "internal"
+
+/**
+ * Course material that anyone may read. Nothing that is done there reaches the platform.
+ */
+export type LtiReading = {
+  path: string
+  platform_name: string
+  return_link?: LtiReturnLink | null
+}
+
+/**
+ * How the launches of a registration have gone.
+ */
+export type LtiRecentLaunches = {
+  last_succeeded_at?: string | null
+  refused_last_day: number
+}
+
+/**
+ * A refusal as our own pages show it.
+ */
+export type LtiRefusal = {
+  error_code: LtiErrorCode
+  problem: LtiProblem
+  /**
+   * The `lti_launches` row.
+   */
+  reference_id: string
+}
+
+/**
+ * Whether a platform or tool registration works.
+ */
+export type LtiRegistrationState = "pending" | "active" | "inactive"
+
+/**
+ * Activates or deactivates a registration.
+ */
+export type LtiRegistrationStateChange =
+  | {
+      state: "active"
+      updated_at: string
+    }
+  | {
+      state: "inactive"
+    }
+
+/**
+ * What a link to the whole course reports to the platform.
+ */
+export type LtiReportMode = "points" | "completion" | "grade"
+
+/**
+ * The way back to the platform the learner came from.
+ */
+export type LtiReturnLink = {
+  platform_name: string
+  url: string
+}
+
+/**
+ * Which side of LTI this app is on.
+ */
+export type LtiRole = "tool" | "platform"
+
+/**
+ * Scores of one learner that ended the same way.
+ */
+export type LtiScoreLogEntry = {
+  first_received_at: string
+  id: string
+  last_received_at: string
+  learner?: LtiScoreLogLearner | null
+  /**
+   * What became of the scores, such as `deadline_passed`. New ones can appear.
+   */
+  outcome: string
+  /**
+   * The latest of the scores, as the tool sent it.
+   */
+  score_given?: number | null
+  score_maximum?: number | null
+  times_received: number
+}
+
+/**
+ * The learner a tool sent a score for, as staff may see them.
+ */
+export type LtiScoreLogLearner = {
+  email?: string | null
+  first_name?: string | null
+  last_name?: string | null
+  user_id: string
+}
+
+/**
+ * A learner's score as staff see it.
+ */
+export type LtiScoreOverview = {
+  email?: string | null
+  first_name?: string | null
+  id: string
+  /**
+   * `false` if the platform last said that this is not a learner. Platforms refuse such scores.
+   */
+  is_learner: boolean
+  last_error?: string | null
+  /**
+   * What the platform answered to the request that failed last. `None` if it did not answer.
+   */
+  last_http_status?: number | null
+  last_name?: string | null
+  resource_link_id: string
+  /**
+   * `None` if the platform has accepted none.
+   */
+  sent_at?: string | null
+  status: LtiScoreStatus
+  user_id: string
+}
+
+/**
+ * How a learner's score under a link stands with the platform.
+ */
+export type LtiScoreStatus = "waiting" | "sent" | "nothing" | "failing" | "given_up"
+
+/**
+ * Scores are not sent to a platform that keeps failing, except one now and then.
+ */
+export type LtiSendingPause = {
+  consecutive_failures: number
+  failing_since?: string | null
+  /**
+   * When requests are tried again.
+   */
+  paused_until: string
+}
+
+/**
+ * One request to a platform.
+ */
+export type LtiServiceCallEntry = {
+  duration_ms: number
+  error_message?: string | null
+  http_method: string
+  /**
+   * `None` when no answer arrived.
+   */
+  http_status?: number | null
+  id: string
+  lti_platform_registration_id: string
+  lti_score_id?: string | null
+  registration_name: string
+  service: LtiPlatformService
+  started_at: string
+  succeeded: boolean
+  url: string
+  /**
+   * Whose score the request was about.
+   */
+  user_id?: string | null
+}
+
+/**
+ * The result for one service, for the admin.
+ */
+export type LtiServiceCheck = {
+  /**
+   * As in the service call log.
+   */
+  error_message?: string | null
+  outcome: LtiConnectionCheckOutcome
+  /**
+   * When a postponed check can be made.
+   */
+  retry_at?: string | null
+}
+
+/**
+ * Suggestions for the sign-up form. Everything is `None` when the code finds no launch, whatever the
+ * reason.
+ */
+export type LtiSignUpPrefill = {
+  email?: string | null
+  first_name?: string | null
+  last_name?: string | null
+  platform_name?: string | null
+}
+
+/**
+ * Pages show nothing about LTI unless it is on.
+ */
+export type LtiStatus = {
+  enabled: boolean
+}
+
+/**
+ * Why a tool last got no access token, for the admin who set it up.
+ */
+export type LtiTokenRefusal = {
+  code: LtiErrorCode
+  refused_at: string
+}
+
+/**
+ * What a check found. Never says the addresses, which may hold a password.
+ */
+export type LtiToolCheck = {
+  key_set?: LtiEndpointCheck | null
+  login_url: LtiEndpointCheck
+}
+
+/**
+ * A deployment with the name of its place.
+ */
+export type LtiToolDeploymentWithPlace = {
+  course_id?: string | null
+  course_name?: string | null
+  created_at: string
+  id: string
+  organization_id?: string | null
+  organization_name?: string | null
+}
+
+/**
+ * A tool with what its page shows.
+ */
+export type LtiToolDetails = {
+  deployments: Array<LtiToolDeploymentWithPlace>
+  registration: LtiToolRegistration
+}
+
+/**
+ * A tool with how it has worked lately.
+ */
+export type LtiToolListEntry = LtiToolRegistration & {
+  launches: LtiRecentLaunches
+}
+
+/**
+ * A tool on a course page, as the user sees it.
+ */
+export type LtiToolOnPage = {
+  /**
+   * Whether the tool's frame may ask for the microphone, the camera and the screen.
+   */
+  allow_media_capture: boolean
+  description?: string | null
+  /**
+   * Opens the tool, in a frame or a window of its own. `None` if the user cannot open it now.
+   */
+  launch_url?: string | null
+  /**
+   * Our page that says what the tool receives. `None` if the tool is not available.
+   */
+  notice_url?: string | null
+  opens_in_new_window: boolean
+  title: string
+  /**
+   * The origins the tool's frame may send messages from.
+   */
+  tool_origins: Array<string>
+  unavailable_reason?: LtiToolUnavailableReason | null
+}
+
+/**
+ * A tool, how to launch it and what it may receive.
+ */
+export type LtiToolRegistration = {
+  /**
+   * Lets the tool's frame ask for the microphone, the camera and the screen.
+   */
+  allow_media_capture: boolean
+  allowed_scopes: Array<string>
+  client_id: string
+  created_at: string
+  /**
+   * An object of strings.
+   */
+  custom_parameters: unknown
+  /**
+   * `None` when the tool has no content picker.
+   */
+  deep_linking_url?: string | null
+  deleted_at?: string | null
+  id: string
+  jwks_url?: string | null
+  login_url: string
+  name: string
+  operator_name?: string | null
+  privacy_policy_url?: string | null
+  /**
+   * Wins over `jwks_url`.
+   */
+  public_key_pem?: string | null
+  redirect_uris: Array<string>
+  share_email: boolean
+  share_name: boolean
+  state: LtiRegistrationState
+  target_link_uri: string
+  updated_at: string
+}
+
+/**
+ * An edit, refused if the registration has changed since `updated_at`.
+ */
+export type LtiToolRegistrationUpdate = {
+  registration: NewLtiToolRegistration
+  updated_at: string
+}
+
+/**
+ * What the admin of a tool copies into it.
+ */
+export type LtiToolSetupValues = {
+  auth_url: string
+  client_id: string
+  /**
+   * The same wherever the tool is available.
+   */
+  deployment_id: string
+  issuer: string
+  jwks_url: string
+  last_token_refusal?: LtiTokenRefusal | null
+  /**
+   * Opens the tool as a test; works only for an active tool.
+   */
+  test_launch_url: string
+  /**
+   * The `aud` that most tools send in a client assertion. The issuer is accepted, too.
+   */
+  token_audience: string
+  token_url: string
+}
+
+/**
+ * Why the user cannot open a tool on a page.
+ */
+export type LtiToolUnavailableReason =
+  | "tool_not_available"
+  | "not_in_course"
+  | "chapter_not_unlocked"
+
+/**
+ * A link with the name of its platform, for listing.
+ */
+export type LtiUserLinkWithPlatform = {
+  created_at: string
+  id: string
+  /**
+   * The link is then only there because the account has exam history.
+   */
+  is_account_deleted: boolean
+  last_used_at: string
+  lti_platform_registration_id: string
+  platform_name: string
+  /**
+   * The platform's id for the user.
+   */
+  sub: string
+  user_id: string
 }
 
 export type ManualCompletionPreview = {
@@ -8176,6 +9161,81 @@ export type NewExternalCourse = {
   url: string
 }
 
+/**
+ * A deployment to accept launches from.
+ */
+export type NewLtiPlatformDeploymentPayload = {
+  /**
+   * The platform's own id.
+   */
+  deployment_id: string
+  name?: string | null
+}
+
+/**
+ * What an admin or the platform decides, also as a request body. Never the state: a body must not be able
+ * to activate anything. An active registration needs the endpoints and a key.
+ */
+export type NewLtiPlatformRegistration = {
+  auth_login_url?: string | null
+  auth_token_url?: string | null
+  client_id?: string | null
+  /**
+   * Origins that count as the platform besides those of its addresses.
+   */
+  extra_origins?: Array<string>
+  issuer?: string | null
+  /**
+   * An admin gives exactly one of this and `public_key_pem`.
+   */
+  jwks_url?: string | null
+  name: string
+  public_key_pem?: string | null
+  token_audience?: string | null
+}
+
+/**
+ * At most one of the two; neither makes the tool available everywhere.
+ */
+export type NewLtiToolDeploymentPayload = {
+  course_id?: string | null
+  organization_id?: string | null
+}
+
+/**
+ * What an admin decides. The client id is chosen once, in [`insert`], and the state changes on its own.
+ */
+export type NewLtiToolRegistration = {
+  /**
+   * Lets the tool's frame ask for the microphone, the camera and the screen.
+   */
+  allow_media_capture: boolean
+  allowed_scopes: Array<string>
+  /**
+   * Sent in every launch.
+   */
+  custom_parameters: {
+    [key: string]: string
+  }
+  deep_linking_url?: string | null
+  /**
+   * Exactly one of this and `public_key_pem`.
+   */
+  jwks_url?: string | null
+  login_url: string
+  name: string
+  /**
+   * Who runs the tool, as the notice to learners names them.
+   */
+  operator_name?: string | null
+  privacy_policy_url?: string | null
+  public_key_pem?: string | null
+  redirect_uris: Array<string>
+  share_email: boolean
+  share_name: boolean
+  target_link_uri: string
+}
+
 export type NewMaterialReference = {
   citation_key: string
   reference: string
@@ -8329,6 +9389,30 @@ export type OldVersionProgress = {
   tmc_mooc_fi_status: ExternalPlatformStatus
 }
 
+/**
+ * Asks for what can be picked in a course.
+ */
+export type OpenLtiPickerCoursePayload = {
+  /**
+   * The one-time code from the page's URL.
+   */
+  code: string
+  /**
+   * The language version.
+   */
+  course_id: string
+}
+
+/**
+ * Opens the picker, and keeps its code from expiring.
+ */
+export type OpenLtiPickerPayload = {
+  /**
+   * The one-time code from the page's URL.
+   */
+  code: string
+}
+
 export type OrgExam = {
   created_at: string
   deleted_at?: string | null
@@ -8367,6 +9451,20 @@ export type OrganizationUpdatePayload = {
   hidden: boolean
   name: string
   slug: string
+}
+
+/**
+ * One of the signed-in user's own links.
+ */
+export type OwnLtiLink = {
+  created_at: string
+  id: string
+  /**
+   * An exam has been opened or taken, so only an admin can remove the link.
+   */
+  is_locked: boolean
+  last_used_at: string
+  platform_name: string
 }
 
 /**
@@ -8850,6 +9948,82 @@ export type PageCreditRegistrationAdminActionRow = {
   total_pages: number
 }
 
+export type PageLtiLaunchEntry = {
+  data: Array<{
+    /**
+     * The launch message's claims without personal fields. Absent when the message was refused.
+     */
+    claims?: unknown
+    created_at: string
+    deployment_id?: string | null
+    /**
+     * An `LtiErrorCode`, as text because the log outlives the enum's versions.
+     */
+    error_code?: string | null
+    error_detail?: string | null
+    /**
+     * The reference id on the learner's error page.
+     */
+    id: string
+    message_type?: string | null
+    outcome: LtiLaunchOutcome
+    registration_id?: string | null
+    registration_name?: string | null
+    role: LtiRole
+    target?: string | null
+    user_id?: string | null
+  }>
+  total_count: number
+  total_pages: number
+}
+
+export type PageLtiScoreLogEntry = {
+  data: Array<{
+    first_received_at: string
+    id: string
+    last_received_at: string
+    learner?: LtiScoreLogLearner | null
+    /**
+     * What became of the scores, such as `deadline_passed`. New ones can appear.
+     */
+    outcome: string
+    /**
+     * The latest of the scores, as the tool sent it.
+     */
+    score_given?: number | null
+    score_maximum?: number | null
+    times_received: number
+  }>
+  total_count: number
+  total_pages: number
+}
+
+export type PageLtiServiceCallEntry = {
+  data: Array<{
+    duration_ms: number
+    error_message?: string | null
+    http_method: string
+    /**
+     * `None` when no answer arrived.
+     */
+    http_status?: number | null
+    id: string
+    lti_platform_registration_id: string
+    lti_score_id?: string | null
+    registration_name: string
+    service: LtiPlatformService
+    started_at: string
+    succeeded: boolean
+    url: string
+    /**
+     * Whose score the request was about.
+     */
+    user_id?: string | null
+  }>
+  total_count: number
+  total_pages: number
+}
+
 export type PageSuotarApiCallRow = {
   data: Array<{
     credit_registration_ids: Array<string>
@@ -9025,6 +10199,126 @@ export type PendingRole = {
   user_email: string
 }
 
+/**
+ * One picked item.
+ */
+export type PickedLtiItem = {
+  /**
+   * The language version it was picked in, whose title the platform gets. `None` for exams.
+   */
+  course_id?: string | null
+  /**
+   * The teacher was told that the item gets published. Without it, an unpublished item is refused.
+   * Only for exams: nothing else is published here.
+   */
+  may_publish: boolean
+  target: string
+}
+
+/**
+ * A chapter in the picker, with what is in it.
+ */
+export type PickerChapter = {
+  chapter_number: number
+  /**
+   * Those on the front page.
+   */
+  exercises: Array<PickerExercise>
+  /**
+   * Without the front page, which the chapter itself opens.
+   */
+  pages: Array<PickerPage>
+  /**
+   * `None` without a front page, because a launch then has nothing to open.
+   */
+  target?: string | null
+  title: string
+}
+
+/**
+ * A course that is published to the platform.
+ */
+export type PickerCourse = {
+  /**
+   * Names the course when it is picked. The same for every language version.
+   */
+  target: string
+  /**
+   * The title of the first version.
+   */
+  title: string
+  versions: Array<PickerCourseVersion>
+}
+
+/**
+ * What can be picked in one language version of a course.
+ */
+export type PickerCourseContent = {
+  chapters: Array<PickerChapter>
+  /**
+   * The pages outside chapters.
+   */
+  pages: Array<PickerPage>
+}
+
+/**
+ * A language version whose content the account can pick.
+ */
+export type PickerCourseVersion = {
+  course_id: string
+  language_code: string
+  title: string
+}
+
+/**
+ * An exercise in the picker.
+ */
+export type PickerExercise = {
+  /**
+   * The same for every language version.
+   */
+  target: string
+  title: string
+}
+
+/**
+ * Items outside courses, under one heading.
+ */
+export type PickerGroup = {
+  items: Array<PickerItem>
+  kind: PickerGroupKind
+}
+
+/**
+ * What the items of a group are.
+ */
+export type PickerGroupKind = "exam"
+
+/**
+ * Something outside courses that can be picked.
+ */
+export type PickerItem = {
+  /**
+   * If not, picking it also publishes it to the platform.
+   */
+  is_published: boolean
+  starts_at?: string | null
+  /**
+   * Names the item when it is picked.
+   */
+  target: string
+  title: string
+}
+
+/**
+ * A page in the picker, with its exercises.
+ */
+export type PickerPage = {
+  exercises: Array<PickerExercise>
+  target: string
+  title: string
+}
+
 export type PlanMemberWithDetails = {
   created_at: string
   email: string
@@ -9142,6 +10436,16 @@ export type PreviewReference = {
 }
 
 /**
+ * Asks what a mailed link would link.
+ */
+export type PreviewStudentNumberVerificationTokenRequest = {
+  /**
+   * The mailed verification token. In the body, because request logs contain the path.
+   */
+  token: string
+}
+
+/**
  * A problem the teacher marked as intended.
  */
 export type ProblemDismissal = {
@@ -9228,6 +10532,26 @@ export type PublishConflict = EntityRef & {
    * The agent client of the last change; `None` for the web UI or when unknown.
    */
   last_changed_via_client?: string | null
+}
+
+/**
+ * How to publish a course to a platform.
+ */
+export type PublishCourseToLtiPlatformPayload = {
+  /**
+   * Whether scores are sent to the platform.
+   */
+  grade_sync: boolean
+}
+
+/**
+ * How to publish an exam to a platform.
+ */
+export type PublishExamToLtiPlatformPayload = {
+  /**
+   * Whether scores are sent to the platform once the results may be seen.
+   */
+  grade_sync: boolean
 }
 
 export type PublishOutcome =
@@ -9434,6 +10758,16 @@ export type ResendLinkingEmailResult = {
   mails_sent_for_this_course: number
   max_mails_per_person_and_course: number
   outcome: ResendOutcome
+}
+
+/**
+ * Whose scores to send again.
+ */
+export type ResendLtiScoresPayload = {
+  /**
+   * Everyone who has opened the link when absent.
+   */
+  user_id?: string | null
 }
 
 /**
@@ -9787,6 +11121,13 @@ export type SetCourseDesignerTaskAssigneeRequest = {
   assignee_user_id?: string | null
 }
 
+/**
+ * What links to the whole course should report.
+ */
+export type SetCourseLtiReportModePayload = {
+  report_mode: LtiReportMode
+}
+
 export type SetCreditJustificationPayload = {
   justification: string
 }
@@ -9807,6 +11148,13 @@ export type SetGreatMoocVisionRequest = {
    * Blank or `null` clears the vision.
    */
   great_mooc_vision?: string | null
+}
+
+/**
+ * Whether to stop the scores of a link or send them again.
+ */
+export type SetLtiScoresStoppedPayload = {
+  is_stopped: boolean
 }
 
 export type SetWeeklyDigestSubscriptionRequest = {
@@ -10167,6 +11515,10 @@ export type SplitLanguageVersionPreview = {
    * Students whose data moves with the course; send back in [SplitLanguageVersionRequest].
    */
   expected_student_count: number
+  /**
+   * Whether the course is published to an LTI platform now. A split does not carry that over.
+   */
+  is_published_to_platforms: boolean
   moved_data: Array<StudentDataCount>
   remaining_courses: Array<LanguageVersionCourse>
   unlinked_exercise_count: number
@@ -10463,6 +11815,17 @@ export type SubjectWithdrawalReason =
   | "target_deleted"
   | "code_deleted"
   | "tier_below_minimum"
+
+/**
+ * The teacher's choice.
+ */
+export type SubmitLtiPickerPayload = {
+  code: string
+  /**
+   * Empty to tell the platform that nothing was picked.
+   */
+  items: Array<PickedLtiItem>
+}
 
 /**
  * The current or suggested counterpart of an exercise in one course.
@@ -19177,45 +20540,11 @@ export type GetCreditRegistrationSettingsResponses = {
 export type GetCreditRegistrationSettingsResponse =
   GetCreditRegistrationSettingsResponses[keyof GetCreditRegistrationSettingsResponses]
 
-export type PreviewStudentNumberVerificationTokenData = {
-  body?: never
-  path: {
-    /**
-     * The mailed verification token
-     */
-    token: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}"
-}
-
-export type PreviewStudentNumberVerificationTokenErrors = {
-  /**
-   * No such token
-   */
-  404: unknown
-}
-
-export type PreviewStudentNumberVerificationTokenResponses = {
-  /**
-   * What the token would link
-   */
-  200: StudentNumberVerificationTokenPreview
-}
-
-export type PreviewStudentNumberVerificationTokenResponse =
-  PreviewStudentNumberVerificationTokenResponses[keyof PreviewStudentNumberVerificationTokenResponses]
-
 export type ClaimStudentNumberVerificationTokenData = {
   body: ClaimStudentNumberVerificationTokenRequest
-  path: {
-    /**
-     * The mailed verification token
-     */
-    token: string
-  }
+  path?: never
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/student-number-verifications/{token}/claim"
+  url: "/api/v0/main-frontend/credit-registrations/student-number-verifications/claim"
 }
 
 export type ClaimStudentNumberVerificationTokenErrors = {
@@ -19238,6 +20567,30 @@ export type ClaimStudentNumberVerificationTokenResponses = {
 
 export type ClaimStudentNumberVerificationTokenResponse =
   ClaimStudentNumberVerificationTokenResponses[keyof ClaimStudentNumberVerificationTokenResponses]
+
+export type PreviewStudentNumberVerificationTokenData = {
+  body: PreviewStudentNumberVerificationTokenRequest
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/student-number-verifications/preview"
+}
+
+export type PreviewStudentNumberVerificationTokenErrors = {
+  /**
+   * No such token
+   */
+  404: unknown
+}
+
+export type PreviewStudentNumberVerificationTokenResponses = {
+  /**
+   * What the token would link
+   */
+  200: StudentNumberVerificationTokenPreview
+}
+
+export type PreviewStudentNumberVerificationTokenResponse =
+  PreviewStudentNumberVerificationTokenResponses[keyof PreviewStudentNumberVerificationTokenResponses]
 
 export type GetEmailTemplatesData = {
   body?: never
@@ -20568,6 +21921,1256 @@ export type GetLanguageVersionAiSuggestionsResponses = {
 
 export type GetLanguageVersionAiSuggestionsResponse =
   GetLanguageVersionAiSuggestionsResponses[keyof GetLanguageVersionAiSuggestionsResponses]
+
+export type GetCourseLtiPublicationsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/course-publications/{course_id}"
+}
+
+export type GetCourseLtiPublicationsResponses = {
+  /**
+   * Platforms and publications
+   */
+  200: CourseLtiPublications
+}
+
+export type GetCourseLtiPublicationsResponse =
+  GetCourseLtiPublicationsResponses[keyof GetCourseLtiPublicationsResponses]
+
+export type UnpublishCourseFromLtiPlatformData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Platform registration id
+     */
+    registration_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}"
+}
+
+export type UnpublishCourseFromLtiPlatformResponses = {
+  /**
+   * Course unpublished
+   */
+  200: unknown
+}
+
+export type PublishCourseToLtiPlatformData = {
+  body: PublishCourseToLtiPlatformPayload
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Platform registration id
+     */
+    registration_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}"
+}
+
+export type PublishCourseToLtiPlatformResponses = {
+  /**
+   * Course published
+   */
+  200: unknown
+}
+
+export type SetCourseLtiReportModeData = {
+  body: SetCourseLtiReportModePayload
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Platform registration id
+     */
+    registration_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/course-publications/{course_id}/platforms/{registration_id}/report-mode"
+}
+
+export type SetCourseLtiReportModeResponses = {
+  /**
+   * Report mode changed
+   */
+  200: unknown
+}
+
+export type GetExamLtiPublicationsData = {
+  body?: never
+  path: {
+    /**
+     * Exam id
+     */
+    exam_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/exam-publications/{exam_id}"
+}
+
+export type GetExamLtiPublicationsResponses = {
+  /**
+   * Platforms and publications
+   */
+  200: ExamLtiPublications
+}
+
+export type GetExamLtiPublicationsResponse =
+  GetExamLtiPublicationsResponses[keyof GetExamLtiPublicationsResponses]
+
+export type UnpublishExamFromLtiPlatformData = {
+  body?: never
+  path: {
+    /**
+     * Exam id
+     */
+    exam_id: string
+    /**
+     * Platform registration id
+     */
+    registration_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}"
+}
+
+export type UnpublishExamFromLtiPlatformResponses = {
+  /**
+   * Exam unpublished
+   */
+  200: unknown
+}
+
+export type PublishExamToLtiPlatformData = {
+  body: PublishExamToLtiPlatformPayload
+  path: {
+    /**
+     * Exam id
+     */
+    exam_id: string
+    /**
+     * Platform registration id
+     */
+    registration_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/exam-publications/{exam_id}/platforms/{registration_id}"
+}
+
+export type PublishExamToLtiPlatformResponses = {
+  /**
+   * Exam published
+   */
+  200: unknown
+}
+
+export type ListLtiLaunchesData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Page number, from 1
+     */
+    page?: number
+    /**
+     * Rows per page
+     */
+    limit?: number
+    /**
+     * The id on the learner's error page
+     */
+    reference_id?: string
+    /**
+     * A platform or tool registration
+     */
+    registration_id?: string
+    /**
+     * Succeeded or rejected
+     */
+    outcome?: LtiLaunchOutcome
+    /**
+     * The account here
+     */
+    user_id?: string
+    /**
+     * Attempted at or before
+     */
+    created_before?: string
+  }
+  url: "/api/v0/main-frontend/lti/launches"
+}
+
+export type ListLtiLaunchesResponses = {
+  /**
+   * A page of the launch log
+   */
+  200: PageLtiLaunchEntry
+}
+
+export type ListLtiLaunchesResponse = ListLtiLaunchesResponses[keyof ListLtiLaunchesResponses]
+
+export type ListLtiCourseLineItemsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/line-items/courses/{course_id}"
+}
+
+export type ListLtiCourseLineItemsResponses = {
+  /**
+   * The course's line items
+   */
+  200: Array<LtiCourseLineItem>
+}
+
+export type ListLtiCourseLineItemsResponse =
+  ListLtiCourseLineItemsResponses[keyof ListLtiCourseLineItemsResponses]
+
+export type ListLtiLineItemScoreLogData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Line item id
+     */
+    line_item_id: string
+  }
+  query?: {
+    /**
+     * Page number, from 1
+     */
+    page?: number
+    /**
+     * Rows per page
+     */
+    limit?: number
+  }
+  url: "/api/v0/main-frontend/lti/line-items/courses/{course_id}/{line_item_id}/score-log"
+}
+
+export type ListLtiLineItemScoreLogErrors = {
+  /**
+   * The course has no such line item
+   */
+  404: unknown
+}
+
+export type ListLtiLineItemScoreLogResponses = {
+  /**
+   * A page of the log
+   */
+  200: PageLtiScoreLogEntry
+}
+
+export type ListLtiLineItemScoreLogResponse =
+  ListLtiLineItemScoreLogResponses[keyof ListLtiLineItemScoreLogResponses]
+
+export type OpenLtiPickerCourseData = {
+  body: OpenLtiPickerCoursePayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/picker/course"
+}
+
+export type OpenLtiPickerCourseErrors = {
+  /**
+   * Nobody is signed in
+   */
+  401: unknown
+  /**
+   * The version was not offered to the account
+   */
+  403: unknown
+}
+
+export type OpenLtiPickerCourseResponses = {
+  /**
+   * What can be picked
+   */
+  200: LtiPickerCourseOpening
+}
+
+export type OpenLtiPickerCourseResponse =
+  OpenLtiPickerCourseResponses[keyof OpenLtiPickerCourseResponses]
+
+export type OpenLtiPickerData = {
+  body: OpenLtiPickerPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/picker/open"
+}
+
+export type OpenLtiPickerErrors = {
+  /**
+   * Nobody is signed in
+   */
+  401: unknown
+}
+
+export type OpenLtiPickerResponses = {
+  /**
+   * What can be picked
+   */
+  200: LtiPickerOpening
+}
+
+export type OpenLtiPickerResponse = OpenLtiPickerResponses[keyof OpenLtiPickerResponses]
+
+export type SubmitLtiPickerData = {
+  body: SubmitLtiPickerPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/picker/submit"
+}
+
+export type SubmitLtiPickerErrors = {
+  /**
+   * Nobody is signed in
+   */
+  401: unknown
+  /**
+   * The account may not edit one of the items
+   */
+  403: unknown
+  /**
+   * An item is not published and `may_publish` is not set
+   */
+  409: unknown
+  /**
+   * The platform takes one item only, or an item is listed twice
+   */
+  422: unknown
+}
+
+export type SubmitLtiPickerResponses = {
+  /**
+   * How to hand the choice over
+   */
+  200: LtiPickerSubmission
+}
+
+export type SubmitLtiPickerResponse = SubmitLtiPickerResponses[keyof SubmitLtiPickerResponses]
+
+export type ListLtiPlatformRegistrationsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms"
+}
+
+export type ListLtiPlatformRegistrationsResponses = {
+  /**
+   * Platform registrations
+   */
+  200: Array<LtiPlatformListEntry>
+}
+
+export type ListLtiPlatformRegistrationsResponse =
+  ListLtiPlatformRegistrationsResponses[keyof ListLtiPlatformRegistrationsResponses]
+
+export type CreateLtiPlatformRegistrationData = {
+  body: NewLtiPlatformRegistration
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms"
+}
+
+export type CreateLtiPlatformRegistrationResponses = {
+  /**
+   * Created platform registration
+   */
+  200: LtiPlatformRegistration
+}
+
+export type CreateLtiPlatformRegistrationResponse =
+  CreateLtiPlatformRegistrationResponses[keyof CreateLtiPlatformRegistrationResponses]
+
+export type CreateLtiPlatformDraftData = {
+  body: LtiPlatformDraftPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/drafts"
+}
+
+export type CreateLtiPlatformDraftResponses = {
+  /**
+   * Created draft registration
+   */
+  200: LtiPlatformRegistration
+}
+
+export type CreateLtiPlatformDraftResponse =
+  CreateLtiPlatformDraftResponses[keyof CreateLtiPlatformDraftResponses]
+
+export type GetLtiPlatformSetupValuesData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/setup-values"
+}
+
+export type GetLtiPlatformSetupValuesResponses = {
+  /**
+   * What to copy into a platform
+   */
+  200: LtiPlatformSetupValues
+}
+
+export type GetLtiPlatformSetupValuesResponse =
+  GetLtiPlatformSetupValuesResponses[keyof GetLtiPlatformSetupValuesResponses]
+
+export type DeleteLtiPlatformRegistrationData = {
+  body?: never
+  path: {
+    /**
+     * Platform registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/{id}"
+}
+
+export type DeleteLtiPlatformRegistrationResponses = {
+  /**
+   * Deleted
+   */
+  200: unknown
+}
+
+export type GetLtiPlatformRegistrationData = {
+  body?: never
+  path: {
+    /**
+     * Platform registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/{id}"
+}
+
+export type GetLtiPlatformRegistrationResponses = {
+  /**
+   * Platform registration and its deployments
+   */
+  200: LtiPlatformDetails
+}
+
+export type GetLtiPlatformRegistrationResponse =
+  GetLtiPlatformRegistrationResponses[keyof GetLtiPlatformRegistrationResponses]
+
+export type UpdateLtiPlatformRegistrationData = {
+  body: LtiPlatformRegistrationUpdate
+  path: {
+    /**
+     * Platform registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/{id}"
+}
+
+export type UpdateLtiPlatformRegistrationResponses = {
+  /**
+   * Updated platform registration
+   */
+  200: LtiPlatformRegistration
+}
+
+export type UpdateLtiPlatformRegistrationResponse =
+  UpdateLtiPlatformRegistrationResponses[keyof UpdateLtiPlatformRegistrationResponses]
+
+export type AddLtiPlatformDeploymentData = {
+  body: NewLtiPlatformDeploymentPayload
+  path: {
+    /**
+     * Platform registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments"
+}
+
+export type AddLtiPlatformDeploymentResponses = {
+  /**
+   * Added deployment
+   */
+  200: LtiPlatformDeployment
+}
+
+export type AddLtiPlatformDeploymentResponse =
+  AddLtiPlatformDeploymentResponses[keyof AddLtiPlatformDeploymentResponses]
+
+export type DeleteLtiPlatformDeploymentData = {
+  body?: never
+  path: {
+    /**
+     * Platform registration id
+     */
+    id: string
+    /**
+     * Deployment row id
+     */
+    deployment_row_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/deployments/{deployment_row_id}"
+}
+
+export type DeleteLtiPlatformDeploymentResponses = {
+  /**
+   * Deleted
+   */
+  200: unknown
+}
+
+export type UpdateLtiPlatformDraftData = {
+  body: LtiPlatformDraftUpdate
+  path: {
+    /**
+     * Platform registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/draft"
+}
+
+export type UpdateLtiPlatformDraftResponses = {
+  /**
+   * Updated draft registration
+   */
+  200: LtiPlatformRegistration
+}
+
+export type UpdateLtiPlatformDraftResponse =
+  UpdateLtiPlatformDraftResponses[keyof UpdateLtiPlatformDraftResponses]
+
+export type CreateLtiPlatformRegistrationLinkData = {
+  body?: never
+  path: {
+    /**
+     * Platform registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/registration-link"
+}
+
+export type CreateLtiPlatformRegistrationLinkResponses = {
+  /**
+   * A new registration link
+   */
+  200: LtiPlatformRegistrationLink
+}
+
+export type CreateLtiPlatformRegistrationLinkResponse =
+  CreateLtiPlatformRegistrationLinkResponses[keyof CreateLtiPlatformRegistrationLinkResponses]
+
+export type SetLtiPlatformRegistrationStateData = {
+  body: LtiRegistrationStateChange
+  path: {
+    /**
+     * Platform registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/platforms/{id}/state"
+}
+
+export type SetLtiPlatformRegistrationStateResponses = {
+  /**
+   * Activated or deactivated platform registration
+   */
+  200: LtiPlatformRegistration
+}
+
+export type SetLtiPlatformRegistrationStateResponse =
+  SetLtiPlatformRegistrationStateResponses[keyof SetLtiPlatformRegistrationStateResponses]
+
+export type GetLtiAdminSettingsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/settings"
+}
+
+export type GetLtiAdminSettingsResponses = {
+  /**
+   * Which parts of LTI are on
+   */
+  200: LtiAdminSettings
+}
+
+export type GetLtiAdminSettingsResponse =
+  GetLtiAdminSettingsResponses[keyof GetLtiAdminSettingsResponses]
+
+export type ListLtiToolRegistrationsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools"
+}
+
+export type ListLtiToolRegistrationsResponses = {
+  /**
+   * Tool registrations
+   */
+  200: Array<LtiToolListEntry>
+}
+
+export type ListLtiToolRegistrationsResponse =
+  ListLtiToolRegistrationsResponses[keyof ListLtiToolRegistrationsResponses]
+
+export type CreateLtiToolRegistrationData = {
+  body: NewLtiToolRegistration
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools"
+}
+
+export type CreateLtiToolRegistrationResponses = {
+  /**
+   * Created tool registration
+   */
+  200: LtiToolRegistration
+}
+
+export type CreateLtiToolRegistrationResponse =
+  CreateLtiToolRegistrationResponses[keyof CreateLtiToolRegistrationResponses]
+
+export type ListLtiToolGrantableScopesData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools/grantable-scopes"
+}
+
+export type ListLtiToolGrantableScopesResponses = {
+  /**
+   * The service scopes a tool can be allowed
+   */
+  200: Array<string>
+}
+
+export type ListLtiToolGrantableScopesResponse =
+  ListLtiToolGrantableScopesResponses[keyof ListLtiToolGrantableScopesResponses]
+
+export type DeleteLtiToolRegistrationData = {
+  body?: never
+  path: {
+    /**
+     * Tool registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools/{id}"
+}
+
+export type DeleteLtiToolRegistrationResponses = {
+  /**
+   * Deleted
+   */
+  200: unknown
+}
+
+export type GetLtiToolRegistrationData = {
+  body?: never
+  path: {
+    /**
+     * Tool registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools/{id}"
+}
+
+export type GetLtiToolRegistrationResponses = {
+  /**
+   * Tool registration
+   */
+  200: LtiToolDetails
+}
+
+export type GetLtiToolRegistrationResponse =
+  GetLtiToolRegistrationResponses[keyof GetLtiToolRegistrationResponses]
+
+export type UpdateLtiToolRegistrationData = {
+  body: LtiToolRegistrationUpdate
+  path: {
+    /**
+     * Tool registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools/{id}"
+}
+
+export type UpdateLtiToolRegistrationResponses = {
+  /**
+   * Updated tool registration
+   */
+  200: LtiToolRegistration
+}
+
+export type UpdateLtiToolRegistrationResponse =
+  UpdateLtiToolRegistrationResponses[keyof UpdateLtiToolRegistrationResponses]
+
+export type CheckLtiToolData = {
+  body?: never
+  path: {
+    /**
+     * Tool registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools/{id}/check"
+}
+
+export type CheckLtiToolResponses = {
+  /**
+   * What the check found
+   */
+  200: LtiToolCheck
+}
+
+export type CheckLtiToolResponse = CheckLtiToolResponses[keyof CheckLtiToolResponses]
+
+export type AddLtiToolDeploymentData = {
+  body: NewLtiToolDeploymentPayload
+  path: {
+    /**
+     * Tool registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools/{id}/deployments"
+}
+
+export type AddLtiToolDeploymentResponses = {
+  /**
+   * Added deployment id
+   */
+  200: string
+}
+
+export type AddLtiToolDeploymentResponse =
+  AddLtiToolDeploymentResponses[keyof AddLtiToolDeploymentResponses]
+
+export type DeleteLtiToolDeploymentData = {
+  body?: never
+  path: {
+    /**
+     * Tool registration id
+     */
+    id: string
+    /**
+     * Deployment id
+     */
+    deployment_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools/{id}/deployments/{deployment_id}"
+}
+
+export type DeleteLtiToolDeploymentResponses = {
+  /**
+   * Deleted
+   */
+  200: unknown
+}
+
+export type GetLtiToolSetupValuesData = {
+  body?: never
+  path: {
+    /**
+     * Tool registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools/{id}/setup-values"
+}
+
+export type GetLtiToolSetupValuesResponses = {
+  /**
+   * What to copy into the tool
+   */
+  200: LtiToolSetupValues
+}
+
+export type GetLtiToolSetupValuesResponse =
+  GetLtiToolSetupValuesResponses[keyof GetLtiToolSetupValuesResponses]
+
+export type SetLtiToolRegistrationStateData = {
+  body: LtiRegistrationStateChange
+  path: {
+    /**
+     * Tool registration id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/registrations/tools/{id}/state"
+}
+
+export type SetLtiToolRegistrationStateResponses = {
+  /**
+   * Activated or deactivated tool registration
+   */
+  200: LtiToolRegistration
+}
+
+export type SetLtiToolRegistrationStateResponse =
+  SetLtiToolRegistrationStateResponses[keyof SetLtiToolRegistrationStateResponses]
+
+export type GetCourseLtiLinkScoresData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/score-deliveries/courses/{course_id}"
+}
+
+export type GetCourseLtiLinkScoresResponses = {
+  /**
+   * Links and learner counts
+   */
+  200: Array<CourseLinkScores>
+}
+
+export type GetCourseLtiLinkScoresResponse =
+  GetCourseLtiLinkScoresResponses[keyof GetCourseLtiLinkScoresResponses]
+
+export type GetExamLtiScoresData = {
+  body?: never
+  path: {
+    /**
+     * Exam id
+     */
+    exam_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/score-deliveries/exams/{exam_id}"
+}
+
+export type GetExamLtiScoresResponses = {
+  /**
+   * Links and learners' scores
+   */
+  200: ExamLtiScores
+}
+
+export type GetExamLtiScoresResponse = GetExamLtiScoresResponses[keyof GetExamLtiScoresResponses]
+
+export type ResendLtiScoresData = {
+  body: ResendLtiScoresPayload
+  path: {
+    /**
+     * Id of the platform resource link
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/score-deliveries/resource-links/{id}/resend"
+}
+
+export type ResendLtiScoresResponses = {
+  /**
+   * Scores queued
+   */
+  200: unknown
+}
+
+export type SetLtiScoresStoppedData = {
+  body: SetLtiScoresStoppedPayload
+  path: {
+    /**
+     * Id of the platform resource link
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/score-deliveries/resource-links/{id}/stopped"
+}
+
+export type SetLtiScoresStoppedResponses = {
+  /**
+   * Scores stopped or started
+   */
+  200: unknown
+}
+
+export type ListLtiServiceCallsData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Page number, from 1
+     */
+    page?: number
+    /**
+     * Rows per page
+     */
+    limit?: number
+    /**
+     * The platform that was called
+     */
+    registration_id?: string
+    /**
+     * Leaves out requests that succeeded
+     */
+    only_failed?: boolean
+  }
+  url: "/api/v0/main-frontend/lti/service-calls"
+}
+
+export type ListLtiServiceCallsResponses = {
+  /**
+   * A page of the call log
+   */
+  200: PageLtiServiceCallEntry
+}
+
+export type ListLtiServiceCallsResponse =
+  ListLtiServiceCallsResponses[keyof ListLtiServiceCallsResponses]
+
+export type CheckLtiPlatformConnectionData = {
+  body?: never
+  path: {
+    /**
+     * Platform registration id
+     */
+    registration_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/service-calls/registrations/{registration_id}/check-connection"
+}
+
+export type CheckLtiPlatformConnectionErrors = {
+  /**
+   * No such platform
+   */
+  404: unknown
+  /**
+   * LTI is not set up on this server
+   */
+  422: unknown
+}
+
+export type CheckLtiPlatformConnectionResponses = {
+  /**
+   * How each service answered
+   */
+  200: LtiConnectionCheck
+}
+
+export type CheckLtiPlatformConnectionResponse =
+  CheckLtiPlatformConnectionResponses[keyof CheckLtiPlatformConnectionResponses]
+
+export type GetLtiStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/status"
+}
+
+export type GetLtiStatusResponses = {
+  /**
+   * Whether LTI is on
+   */
+  200: LtiStatus
+}
+
+export type GetLtiStatusResponse = GetLtiStatusResponses[keyof GetLtiStatusResponses]
+
+export type GetLtiToolOfExerciseData = {
+  body?: never
+  path: {
+    /**
+     * Exercise id
+     */
+    exercise_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/tool-links/exercises/{exercise_id}"
+}
+
+export type GetLtiToolOfExerciseResponses = {
+  /**
+   * The tool of the exercise
+   */
+  200: LtiToolOnPage
+}
+
+export type GetLtiToolOfExerciseResponse =
+  GetLtiToolOfExerciseResponses[keyof GetLtiToolOfExerciseResponses]
+
+export type GetLtiToolOnPageData = {
+  body?: never
+  path: {
+    /**
+     * Page id
+     */
+    page_id: string
+    /**
+     * Resource link id
+     */
+    link_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/tool-links/pages/{page_id}/{link_id}"
+}
+
+export type GetLtiToolOnPageResponses = {
+  /**
+   * The tool on the page
+   */
+  200: LtiToolOnPage
+}
+
+export type GetLtiToolOnPageResponse = GetLtiToolOnPageResponses[keyof GetLtiToolOnPageResponses]
+
+export type GetOwnLtiLinksData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/user-links"
+}
+
+export type GetOwnLtiLinksResponses = {
+  /**
+   * Links
+   */
+  200: Array<OwnLtiLink>
+}
+
+export type GetOwnLtiLinksResponse = GetOwnLtiLinksResponses[keyof GetOwnLtiLinksResponses]
+
+export type OpenLtiLaunchData = {
+  body: LtiLaunchCodePayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/user-links/continue"
+}
+
+export type OpenLtiLaunchErrors = {
+  /**
+   * Nobody is signed in
+   */
+  401: unknown
+}
+
+export type OpenLtiLaunchResponses = {
+  /**
+   * What to do next
+   */
+  200: LtiContinueStep
+}
+
+export type OpenLtiLaunchResponse = OpenLtiLaunchResponses[keyof OpenLtiLaunchResponses]
+
+export type ConfirmLtiLinkData = {
+  body: ConfirmLtiLinkPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/user-links/continue/confirm"
+}
+
+export type ConfirmLtiLinkErrors = {
+  /**
+   * Nobody is signed in
+   */
+  401: unknown
+}
+
+export type ConfirmLtiLinkResponses = {
+  /**
+   * What to do next
+   */
+  200: LtiContinueStep
+}
+
+export type ConfirmLtiLinkResponse = ConfirmLtiLinkResponses[keyof ConfirmLtiLinkResponses]
+
+export type GetLtiSignUpPrefillData = {
+  body: LtiLaunchCodePayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/user-links/continue/sign-up-prefill"
+}
+
+export type GetLtiSignUpPrefillResponses = {
+  /**
+   * Suggestions
+   */
+  200: LtiSignUpPrefill
+}
+
+export type GetLtiSignUpPrefillResponse =
+  GetLtiSignUpPrefillResponses[keyof GetLtiSignUpPrefillResponses]
+
+export type LookAtLtiLaunchData = {
+  body: LtiLaunchCodePayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/lti/user-links/continue/signed-out"
+}
+
+export type LookAtLtiLaunchResponses = {
+  /**
+   * What to do next
+   */
+  200: LtiContinueStep
+}
+
+export type LookAtLtiLaunchResponse = LookAtLtiLaunchResponses[keyof LookAtLtiLaunchResponses]
+
+export type FindLtiLinksData = {
+  body?: never
+  path?: never
+  query: {
+    registration_id: string
+    /**
+     * The platform's id for its user.
+     */
+    sub: string
+  }
+  url: "/api/v0/main-frontend/lti/user-links/search"
+}
+
+export type FindLtiLinksResponses = {
+  /**
+   * At most one link
+   */
+  200: Array<LtiUserLinkWithPlatform>
+}
+
+export type FindLtiLinksResponse = FindLtiLinksResponses[keyof FindLtiLinksResponses]
+
+export type GetLtiLinksOfUserData = {
+  body?: never
+  path: {
+    /**
+     * User id
+     */
+    user_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/user-links/users/{user_id}"
+}
+
+export type GetLtiLinksOfUserResponses = {
+  /**
+   * Links
+   */
+  200: Array<LtiUserLinkWithPlatform>
+}
+
+export type GetLtiLinksOfUserResponse = GetLtiLinksOfUserResponses[keyof GetLtiLinksOfUserResponses]
+
+export type RemoveLtiLinkOfUserData = {
+  body?: never
+  path: {
+    /**
+     * User id
+     */
+    user_id: string
+    /**
+     * Link id
+     */
+    link_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/user-links/users/{user_id}/{link_id}"
+}
+
+export type RemoveLtiLinkOfUserErrors = {
+  /**
+   * The user has no such link
+   */
+  404: unknown
+  /**
+   * Own link, and an exam was opened or taken
+   */
+  422: unknown
+}
+
+export type RemoveLtiLinkOfUserResponses = {
+  /**
+   * Removed
+   */
+  200: unknown
+}
+
+export type RemoveOwnLtiLinkData = {
+  body?: never
+  path: {
+    /**
+     * Link id
+     */
+    link_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/lti/user-links/{link_id}"
+}
+
+export type RemoveOwnLtiLinkErrors = {
+  /**
+   * The account has no such link
+   */
+  404: unknown
+  /**
+   * An exam was opened or taken, so only an admin can remove it
+   */
+  422: unknown
+}
+
+export type RemoveOwnLtiLinkResponses = {
+  /**
+   * Removed
+   */
+  200: unknown
+}
 
 export type GetMyMoocfiCreditRegistrationsData = {
   body?: never

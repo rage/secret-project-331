@@ -15,7 +15,7 @@ use std::{
     time::Duration,
 };
 
-use crate::domain::oauth::client_metadata_document::is_public_address;
+use headless_lms_utils::safe_fetch::is_public_address;
 
 /// `git_stream` from `include/git2/sys/stream.h`.
 #[repr(C)]

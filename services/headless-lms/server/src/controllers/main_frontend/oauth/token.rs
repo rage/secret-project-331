@@ -224,9 +224,9 @@ pub async fn token(
     };
 
     let response = TokenResponse {
-        access_token,
-        refresh_token: Some(refresh_token),
-        id_token,
+        access_token: access_token.into(),
+        refresh_token: Some(refresh_token.into()),
+        id_token: id_token.map(Into::into),
         token_type: match issued_token_type {
             TokenType::Bearer => "Bearer".to_string(),
             TokenType::DPoP => "DPoP".to_string(),

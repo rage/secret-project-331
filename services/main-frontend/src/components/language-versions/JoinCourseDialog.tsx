@@ -6,6 +6,8 @@ import React, { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import PublishedCourseMoveNotice from "@/components/lti/course/PublishedCourseMoveNotice"
+import PublishedVersionNotice from "@/components/lti/course/PublishedVersionNotice"
 import type {
   JoinCandidate,
   JoinCandidateReason,
@@ -349,6 +351,10 @@ const JoinCourseDialog: React.FC<Props> = ({
                   </Infobox>
                 )}
                 <LeavesLanguageVersionsNotice preview={data} />
+                {data.is_published_to_platforms && !data.blocked_reason && (
+                  <PublishedCourseMoveNotice courseId={data.course.id} name={data.course.name} />
+                )}
+                <PublishedVersionNotice courseId={courseId} />
                 <h3>{t("language-versions-for-students")}</h3>
                 {data.expected_student_count > 0 ? (
                   <>

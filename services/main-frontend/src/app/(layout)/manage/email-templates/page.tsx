@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { LINK_QUIET } from "@/components/credit-registration/constants"
 import { pageTitleCss } from "@/components/credit-registration/styles"
 import AddEmailTemplateDialog from "@/components/email-templates/AddEmailTemplateDialog"
+import { useLtiEnabled } from "@/components/lti/useLtiEnabled"
 import { getEmailTemplatesOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { getCourse as getCourseFromApi } from "@/generated/api/sdk.generated"
 import type { Course, EmailTemplate, EmailTemplateType } from "@/generated/api/types.generated"
@@ -38,11 +39,18 @@ interface GroupedTemplates {
   }[]
 }
 
-const TEMPLATE_TYPES = zEmailTemplateType.options
+const ALL_TEMPLATE_TYPES = zEmailTemplateType.options
+const LTI_TEMPLATE_TYPE: EmailTemplateType = "lti_failure_digest"
 
 const EmailTemplatesList: React.FC = () => {
   const { t } = useTranslation()
   usePageTitle(t("email-templates-title"))
+
+  const { isEnabled: isLtiEnabled } = useLtiEnabled()
+  const templateTypes = useMemo(
+    () => ALL_TEMPLATE_TYPES.filter((type) => isLtiEnabled || type !== LTI_TEMPLATE_TYPE),
+    [isLtiEnabled],
+  )
 
   const templatesQuery = useQuery({
     ...getEmailTemplatesOptions(),
@@ -94,7 +102,7 @@ const EmailTemplatesList: React.FC = () => {
     const templates = templatesQuery.data
     const courseMap = coursesQueries.data || new Map<string, Course>()
 
-    return TEMPLATE_TYPES.map((templateType) => {
+    return templateTypes.map((templateType) => {
       const typeTemplates = templates.filter((template) => template.template_type === templateType)
 
       const global = typeTemplates.filter((template) => !template.course_id)
@@ -130,7 +138,7 @@ const EmailTemplatesList: React.FC = () => {
         courseSpecific: courseSpecificGrouped,
       }
     })
-  }, [templatesQuery.data, coursesQueries.data])
+  }, [templatesQuery.data, coursesQueries.data, templateTypes])
 
   const getTemplateTypeLabel = React.useCallback(
     (type: EmailTemplateType): string => {
@@ -155,6 +163,8 @@ const EmailTemplatesList: React.FC = () => {
           return t("email-template-type-credit-registration-registered")
         case "teacher_newsletter":
           return t("email-template-type-teacher-newsletter")
+        case "lti_failure_digest":
+          return t("email-template-type-lti-failure-digest")
         case "course_designer_weekly_digest":
           return t("email-template-type-course-designer-weekly-digest")
         case "credit_registration_not_enrolled":
@@ -191,8 +201,8 @@ const EmailTemplatesList: React.FC = () => {
   )
 
   const templateTypeOptions = useMemo(
-    () => TEMPLATE_TYPES.map((value) => ({ value, label: getTemplateTypeLabel(value) })),
-    [getTemplateTypeLabel],
+    () => templateTypes.map((value) => ({ value, label: getTemplateTypeLabel(value) })),
+    [getTemplateTypeLabel, templateTypes],
   )
 
   const allTemplates = useMemo(() => {

@@ -39,6 +39,7 @@ const STUDENT_SPECIFIC_BLOCKS = [
   "moocfi/research-consent-question",
   "moocfi/exercise-custom-view-block",
   "moocfi/exercises-in-chapter",
+  "moocfi/lti-tool",
   "moocfi/map",
 ]
 

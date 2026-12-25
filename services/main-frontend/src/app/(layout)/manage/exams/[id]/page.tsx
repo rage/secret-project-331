@@ -8,6 +8,8 @@ import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import ExerciseRepositories from "@/components/exercise-repositories/ExerciseRepositories"
+import ExamLtiSection from "@/components/lti/exam/ExamLtiSection"
+import { IfLtiEnabled } from "@/components/lti/LtiGate"
 import {
   getExamOptions,
   getOrganizationExamByExamIdOptions,
@@ -356,6 +358,9 @@ const ManageExam: React.FC = () => {
               {t("manage-exercise-repositories")}
             </h2>
             <ExerciseRepositories courseId={null} examId={data.id} />
+            <IfLtiEnabled>
+              <ExamLtiSection examId={data.id} />
+            </IfLtiEnabled>
             {/* notify:true already announces these errors via the toast; the banners are just the persistent copy */}
             {setCourseMutation.isError && (
               // oxlint-disable-next-line i18next/no-literal-string -- "off" is an ErrorNoticeAnnouncement enum value, not UI text

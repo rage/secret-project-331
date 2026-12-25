@@ -4,6 +4,7 @@ import React, { useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import PublishedCourseMoveNotice from "@/components/lti/course/PublishedCourseMoveNotice"
 import {
   useLanguageVersionSplitPreview,
   useSplitLanguageVersionMutation,
@@ -91,6 +92,9 @@ const SplitCourseDialog: React.FC<Props> = ({ courseId, splitCourseId, onClose }
               </Infobox>
             ) : (
               <p className={mutedCss}>{t("language-versions-no-students-affected-course")}</p>
+            )}
+            {data.is_published_to_platforms && (
+              <PublishedCourseMoveNotice courseId={data.course.id} name={data.course.name} />
             )}
             <h3>{t("language-versions-what-else-changes")}</h3>
             <ul className={bulletsCss}>

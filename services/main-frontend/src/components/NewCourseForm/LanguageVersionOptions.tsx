@@ -4,6 +4,7 @@ import React from "react"
 import type { UseFormReturn } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import PublishedVersionNotice from "@/components/lti/course/PublishedVersionNotice"
 import type { Course } from "@/generated/api/types.generated"
 import { Checkbox, Select } from "@/shared-module/components"
 
@@ -19,6 +20,7 @@ const LanguageVersionOptions: React.FC<LanguageVersionOptionsProps> = ({ form, c
   const { t } = useTranslation()
   const { control, watch } = form
   const useExistingLanguageGroup = watch("useExistingLanguageGroup")
+  const versionOfCourseId = watch(useExistingLanguageGroup ? "targetCourseId" : "courseId")
 
   return (
     <>
@@ -44,6 +46,7 @@ const LanguageVersionOptions: React.FC<LanguageVersionOptionsProps> = ({ form, c
           />
         </FieldContainer>
       )}
+      {versionOfCourseId && <PublishedVersionNotice courseId={versionOfCourseId} />}
       <FieldContainer>
         <Checkbox
           name="copy_user_permissions"

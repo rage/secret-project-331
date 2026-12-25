@@ -6,6 +6,8 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
+import { COURSE_LTI_TAB_TITLE } from "@/components/lti/constants"
+import { useLtiEnabled } from "@/components/lti/useLtiEnabled"
 import type { RouteTabDefinition } from "@/components/Navigation/RouteTabList/RouteTab"
 import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabListProvider } from "@/components/Navigation/RouteTabList/RouteTabListContext"
@@ -15,6 +17,7 @@ import createFlaggedSuspectedCheaterCountHook from "@/hooks/count/useFlaggedSusp
 import createOpenAgentChangeCountHook from "@/hooks/count/useOpenAgentChangeCount"
 import { useCourseQuery } from "@/hooks/useCourseQuery"
 import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
+import { manageCourseOtherLtiRoute } from "@/shared-module/common/utils/ltiRoutes"
 import {
   courseChatbotSettingsRoute,
   manageCourseAgentChangesetsRoute,
@@ -33,6 +36,7 @@ const KEY_CHEATERS = "cheaters"
 const KEY_CODE_GIVEAWAYS = "code-giveaways"
 const KEY_EXERCISE_RESET_TOOL = "exercise-reset-tool"
 const KEY_AGENT_CHANGESETS = "agent-changesets"
+const KEY_LTI = "lti"
 
 export default function OtherLayout({ children }: { children: React.ReactNode }) {
   const params = useParams<{ id: string }>()
@@ -56,6 +60,7 @@ export default function OtherLayout({ children }: { children: React.ReactNode })
   const showChatbotTab = courseQuery.data?.can_add_chatbot === true
   const flaggedCheaterCountHook = createFlaggedSuspectedCheaterCountHook(courseId)
   const openAgentChangeCountHook = createOpenAgentChangeCountHook(courseId)
+  const { isEnabled: showLtiTab } = useLtiEnabled()
   const permissionsQuery = useAuthorizeMultiple([
     { action: { type: "edit" }, resource: { type: "course", id: courseId } },
   ])
@@ -115,6 +120,13 @@ export default function OtherLayout({ children }: { children: React.ReactNode })
         countHook: openAgentChangeCountHook,
       })
     }
+    if (showLtiTab) {
+      base.push({
+        key: KEY_LTI,
+        title: COURSE_LTI_TAB_TITLE,
+        href: manageCourseOtherLtiRoute(courseId),
+      })
+    }
     return base
   }, [
     courseId,
@@ -123,6 +135,7 @@ export default function OtherLayout({ children }: { children: React.ReactNode })
     flaggedCheaterCountHook,
     hasAgentChangesets,
     openAgentChangeCountHook,
+    showLtiTab,
   ])
 
   return (

@@ -3,6 +3,8 @@
 import React, { useCallback, useContext, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import LtiToolSubmission from "@/components/lti/exercise/LtiToolSubmission"
+import { useLtiEnabled } from "@/components/lti/useLtiEnabled"
 import type { CourseMaterialExerciseTask } from "@/generated/api/types.generated"
 import type { StudentExerciseTaskSubmissionResult } from "@/generated/course-material-api/types.generated"
 import {
@@ -12,6 +14,7 @@ import {
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import { useReportExerciseIframeFailure } from "@/shared-module/common/hooks/useReportExerciseIframeFailure"
 import getGuestPseudonymousUserId from "@/shared-module/common/utils/getGuestPseudonymousUserId"
+import { LTI_TOOL_EXERCISE_TYPE } from "@/shared-module/common/utils/ltiExercise"
 import {
   exerciseTaskGradingToExerciseTaskGradingResult,
   storedAnswerToViewSubmissionFields,
@@ -47,6 +50,8 @@ const SubmissionIFrame: React.FC<React.PropsWithChildren<SubmissionIFrameProps>>
   const loginStateContext = useContext(LoginStateContext)
   const { t } = useTranslation()
   const dialog = useDialog()
+  const isLtiTool = coursematerialExerciseTask.exercise_service_slug === LTI_TOOL_EXERCISE_TYPE
+  const lti = useLtiEnabled({ isNeeded: isLtiTool })
   const handleMessageFromIframe = useCallback(
     (messageContainer: unknown, _responsePort: MessagePort) => {
       console.info(messageContainer)
@@ -123,6 +128,12 @@ const SubmissionIFrame: React.FC<React.PropsWithChildren<SubmissionIFrameProps>>
     [url, handleMessageFromIframe, postThisStateToIFrame, dialog, title, failureReportHandlers],
   )
 
+  if (isLtiTool && lti.isLoading) {
+    return null
+  }
+  if (isLtiTool && lti.isEnabled) {
+    return <LtiToolSubmission grading={coursematerialExerciseTask.previous_submission_grading} />
+  }
   if (missingUrl) {
     return <ErrorNotice error={t("error-cannot-render-exercise-task-missing-url")} />
   }

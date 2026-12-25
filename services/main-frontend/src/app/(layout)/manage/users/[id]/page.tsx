@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
 import { headingCss, sectionCss, sectionsCss } from "@/components/credit-registration/styles"
+import { IfLtiEnabled } from "@/components/lti/LtiGate"
+import UserLtiLinksSection from "@/components/lti/userLinks/UserLtiLinksSection"
 import { getUserCourseEnrollmentsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type { CourseEnrollmentInfo, UserDetail } from "@/generated/api/types.generated"
 import useStudentNumbers from "@/hooks/useStudentNumbers"
@@ -149,6 +151,14 @@ const UserPageContent: React.FC<UserPageContentProps> = ({
           <h2 className={headingCss}>{t("label-exercise-reset-log")}</h2>
           <ExerciseResetLogSection userId={userId} />
         </section>
+      </OnlyRenderIfPermissions>
+      <OnlyRenderIfPermissions
+        action={{ type: "administrate" }}
+        resource={{ type: "global_permissions" }}
+      >
+        <IfLtiEnabled>
+          <UserLtiLinksSection userId={userId} />
+        </IfLtiEnabled>
       </OnlyRenderIfPermissions>
     </div>
   )

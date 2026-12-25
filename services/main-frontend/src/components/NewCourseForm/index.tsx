@@ -6,6 +6,7 @@ import React, { useEffect, useImperativeHandle, useRef } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import PublishedVersionNotice from "@/components/lti/course/PublishedVersionNotice"
 import type { NewCourse } from "@/generated/api/types.generated"
 import { useCreateCourse } from "@/hooks/useCreateCourse"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
@@ -130,6 +131,7 @@ const NewCourseForm = React.forwardRef<NewCourseFormHandle, NewCourseFormProps>(
 
           <BasicCourseInfo form={useFormReturn} />
 
+          {isLanguageVersion && courseId && <PublishedVersionNotice courseId={courseId} />}
           {isLanguageVersion && (
             <FieldContainer>
               <Checkbox

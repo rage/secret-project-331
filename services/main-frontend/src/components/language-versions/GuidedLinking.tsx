@@ -7,6 +7,8 @@ import type { Key } from "react-aria"
 import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import PublishedCourseMoveNotice from "@/components/lti/course/PublishedCourseMoveNotice"
+import PublishedVersionNotice from "@/components/lti/course/PublishedVersionNotice"
 import {
   getLanguageVersionJoinPreviewOptions,
   postLanguageVersionExerciseLinksMutation,
@@ -757,6 +759,17 @@ const GuidedLinking: React.FC<Props> = ({
                 <LeavesLanguageVersionsNotice key={query.data.course.id} preview={query.data} />
               ),
           )}
+          {joinPreviewQueries.map(
+            (query) =>
+              query.data?.is_published_to_platforms && (
+                <PublishedCourseMoveNotice
+                  key={query.data.course.id}
+                  courseId={query.data.course.id}
+                  name={query.data.course.name}
+                />
+              ),
+          )}
+          {isJoining && <PublishedVersionNotice courseId={courseId} />}
           {isJoining && (
             <div className={cardCss}>
               <h3>{t("language-versions-what-changes")}</h3>

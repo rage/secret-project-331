@@ -1692,6 +1692,7 @@
   "email-template-type-credit-registration-registered": "Studiepoengregistrering: registrert",
   "email-template-type-delete-user-email": "Slett brukerens epostadresse",
   "email-template-type-generic": "Generisk",
+  "email-template-type-lti-failure-digest": "LTI: mislykkede poengsendinger",
   "email-template-type-reset-password-email": "Epost for tilbakestilling av passord",
   "email-template-type-verify-email-address": "Bekreft e-postadresse",
   "email-template-type-verify-network": "Kode for nettverksbekreftelse",

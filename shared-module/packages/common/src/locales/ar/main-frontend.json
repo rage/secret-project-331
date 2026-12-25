@@ -1966,6 +1966,7 @@
   "email-template-type-credit-registration-registered": "تسجيل الاعتمادات: تم التسجيل",
   "email-template-type-delete-user-email": "حذف بريد المستخدم",
   "email-template-type-generic": "عام",
+  "email-template-type-lti-failure-digest": "LTI: عمليات إرسال الدرجات الفاشلة",
   "email-template-type-reset-password-email": "رسالة إعادة تعيين كلمة المرور",
   "email-template-type-verify-email-address": "التحقق من عنوان البريد الإلكتروني",
   "email-template-type-verify-network": "رمز التحقق من الشبكة",

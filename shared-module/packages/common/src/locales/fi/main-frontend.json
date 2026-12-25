@@ -1719,6 +1719,7 @@
   "email-template-type-credit-registration-wrong-course": "Opintopisteiden kirjaus: ilmoittautuminen väärälle kurssille",
   "email-template-type-delete-user-email": "Käyttäjän poistamisen sähköposti",
   "email-template-type-generic": "Yleinen",
+  "email-template-type-lti-failure-digest": "LTI: epäonnistuneet pistelähetykset",
   "email-template-type-reset-password-email": "Salasanan palautusviesti",
   "email-template-type-verify-email-address": "Sähköpostiosoitteen vahvistus",
   "email-template-type-verify-network": "Verkon vahvistuskoodi",

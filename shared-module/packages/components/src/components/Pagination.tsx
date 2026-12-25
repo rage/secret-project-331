@@ -170,6 +170,8 @@ export interface PaginationProps {
   /** Page sizes to offer. `itemsPerPage` joins the list when it is not already one of them. */
   itemsPerPageOptions?: readonly number[]
   className?: string
+  /** Names the landmark, for a page with several paginations. */
+  label?: string
 }
 
 /**
@@ -188,6 +190,7 @@ export function Pagination({
   onItemsPerPageChange,
   itemsPerPageOptions,
   className,
+  label,
 }: PaginationProps) {
   const { t } = useTranslation("shared-module")
 
@@ -234,7 +237,7 @@ export function Pagination({
         })
 
   return (
-    <nav aria-label={t("pagination.label")} className={cx(rootCss, className)}>
+    <nav aria-label={label ?? t("pagination.label")} className={cx(rootCss, className)}>
       <p className={readoutCss}>{readout}</p>
 
       {onItemsPerPageChange === undefined ? null : (

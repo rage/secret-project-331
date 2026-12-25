@@ -1706,6 +1706,7 @@
   "email-template-type-credit-registration-wrong-course": "Poängregistrering: anmäld till fel kurs",
   "email-template-type-delete-user-email": "E-post för borttagning av användare",
   "email-template-type-generic": "Generisk",
+  "email-template-type-lti-failure-digest": "LTI: misslyckade poängsändningar",
   "email-template-type-reset-password-email": "E-post för återställning av lösenord",
   "email-template-type-verify-email-address": "Verifiera e-postadress",
   "email-template-type-verify-network": "Nätverksverifieringskod",

@@ -1825,6 +1825,7 @@
   "email-template-type-credit-registration-registered": "Реєстрація кредитів: зареєстровано",
   "email-template-type-delete-user-email": "Лист про видалення користувача",
   "email-template-type-generic": "Загальний",
+  "email-template-type-lti-failure-digest": "LTI: невдалі надсилання балів",
   "email-template-type-reset-password-email": "Лист для скидання пароля",
   "email-template-type-verify-email-address": "Підтвердження адреси електронної пошти",
   "email-template-type-verify-network": "Код підтвердження мережі",

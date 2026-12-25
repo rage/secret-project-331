@@ -14,6 +14,16 @@ const validURL = (text: string | null): boolean => {
   }
 }
 
+/** Whether it is an HTTP or HTTPS address, with or without spaces around it. */
+const isWebUrl = (text: string): boolean => {
+  try {
+    const { protocol } = new URL(text.trim())
+    return protocol === "https:" || protocol === "http:"
+  } catch {
+    return false
+  }
+}
+
 const validNumber = (text: string | number): boolean => {
   if (typeof text === "number") {
     return true
@@ -27,4 +37,4 @@ const validNumber = (text: string | number): boolean => {
   }
 }
 
-export { validURL, validNumber }
+export { isWebUrl, validURL, validNumber }

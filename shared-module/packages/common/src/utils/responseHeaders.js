@@ -14,7 +14,8 @@ function generateNormalResponseHeaders(options = {}) {
     {
       key: "Permissions-Policy",
       value: [
-        `fullscreen=(self "https://www.thinglink.com" "https://*.mooc.fi")`,
+        // A frame on another site still needs its own `allow`. Tools can be on any site.
+        `fullscreen=*`,
         `encrypted-media=*`,
       ]
         .filter((o) => !!o)

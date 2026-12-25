@@ -330,6 +330,7 @@ jobs:
           kubectl logs 'deployment/cms' > ./logs/cms.log
           kubectl logs 'deployment/example-exercise' > ./logs/example-exercise.log
           kubectl logs 'deployment/headless-lms' > ./logs/headless-lms.log
+          kubectl logs 'deployment/lti-syncer' > ./logs/lti-syncer.log
           kubectl logs 'deployment/mailchimp-syncer' > ./logs/mailchimp-syncer.log
           kubectl logs 'deployment/main-frontend' > ./logs/main-frontend.log
           kubectl logs 'deployment/quizzes' > ./logs/quizzes.log

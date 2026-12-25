@@ -1,0 +1,54 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: lti-failure-digest
+  labels:
+    app: lti-failure-digest
+    deploymentType: with-init-container-cronjob
+    needs-db: "job"
+spec:
+  schedule: "0 6 * * *"
+  startingDeadlineSeconds: 3600
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 1
+  successfulJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: lti-failure-digest
+              image: headless-lms
+              command: ["bin/run", "lti-failure-digest"]
+              resources:
+                requests:
+                  memory: 100Mi
+                  cpu: 20m
+                limits:
+                  memory: 300Mi
+                  cpu: 200m
+              envFrom:
+                - secretRef:
+                    name: headless-lms-secrets
+          initContainers:
+            - name: headless-lms-wait-for-db
+              image: headless-lms
+              command:
+                - bash
+                - "-c"
+                - |
+                  echo Waiting for postgres to be available
+                  timeout 120 ./wait-for-db.sh
+                  ./wait-for-db-migrations.sh lti_scores
+              resources:
+                requests:
+                  memory: 100Mi
+                  cpu: 20m
+                limits:
+                  memory: 300Mi
+                  cpu: 200m
+              envFrom:
+                - secretRef:
+                    name: headless-lms-secrets

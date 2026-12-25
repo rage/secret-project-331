@@ -390,7 +390,8 @@ async fn template_replacements(
         | EmailTemplateType::CreditRegistrationLikelyIgnoringNoticeAfterEarlierEmails
         | EmailTemplateType::CreditRegistrationLikelyIgnoringNoticeFirstContact
         | EmailTemplateType::CreditRegistrationLikelyIgnoringNoticeReminder
-        | EmailTemplateType::CourseDesignerWeeklyDigest => None,
+        | EmailTemplateType::CourseDesignerWeeklyDigest
+        | EmailTemplateType::LtiFailureDigest => None,
     };
 
     if let Some(purpose) = purpose {

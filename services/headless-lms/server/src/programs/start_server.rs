@@ -1,5 +1,6 @@
 use crate::{
     config::{self, ServerConfigBuilder, ServerRuntimeConfig, set_server_runtime_config},
+    domain::request_span_middleware::redacted_path,
     setup_tracing,
 };
 use actix_session::{
@@ -124,20 +125,10 @@ pub async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The request line for the access log with query values dropped (names kept) and the
-/// student-number linking token masked: student numbers travel in search query parameters and the
-/// token claims one.
+/// The request line for the access log with query values dropped (names kept): student numbers
+/// travel in search query parameters.
 fn redacted_request_line(req: &ServiceRequest) -> String {
-    let mut path = String::with_capacity(req.path().len());
-    let mut is_token_segment = false;
-    for (i, segment) in req.path().split('/').enumerate() {
-        if i > 0 {
-            path.push('/');
-        }
-        path.push_str(if is_token_segment { "{token}" } else { segment });
-        // The route segment the credit registration controller mounts the token routes under.
-        is_token_segment = segment == "student-number-verifications";
-    }
+    let mut path = redacted_path(req.path());
     let query = req.query_string();
     if !query.is_empty() {
         path.push('?');
@@ -149,4 +140,69 @@ fn redacted_request_line(req: &ServiceRequest) -> String {
         }
     }
     format!("{} {} {:?}", req.method(), path, req.version())
+}
+
+#[cfg(test)]
+mod tests {
+    use actix_web::test::TestRequest;
+
+    use super::*;
+
+    fn line(uri: &str) -> String {
+        redacted_request_line(&TestRequest::get().uri(uri).to_srv_request())
+    }
+
+    #[test]
+    fn drops_the_registration_token() {
+        assert_eq!(
+            line("/api/v0/lti/tool/register?token=s3cr3t"),
+            "GET /api/v0/lti/tool/register?token HTTP/1.1"
+        );
+    }
+
+    #[test]
+    fn drops_the_value_of_every_parameter() {
+        assert_eq!(
+            line("/search?a=one&b=two&a=three"),
+            "GET /search?a&b&a HTTP/1.1"
+        );
+    }
+
+    #[test]
+    fn drops_values_with_encoded_or_literal_separators() {
+        for value in [
+            "one%26two%3Dthree%3F",
+            "https%3A%2F%2Fmoodle.example%2F%3Fid%3D1",
+            "abc==",
+            "one=two=three",
+            "https://moodle.example/path?id=1",
+        ] {
+            assert_eq!(
+                line(&format!("/register?token={value}&next=x")),
+                "GET /register?token&next HTTP/1.1",
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn keeps_a_parameter_without_a_value_as_a_name() {
+        assert_eq!(
+            line("/search?flag&empty=&=nameless"),
+            "GET /search?flag&empty& HTTP/1.1"
+        );
+    }
+
+    #[test]
+    fn leaves_out_an_empty_query() {
+        assert_eq!(line("/search?"), "GET /search HTTP/1.1");
+    }
+
+    #[test]
+    fn keeps_a_path_without_a_query() {
+        assert_eq!(
+            line("/api/v0/lti/tool/register"),
+            "GET /api/v0/lti/tool/register HTTP/1.1"
+        );
+    }
 }

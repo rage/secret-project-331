@@ -22,6 +22,9 @@ resources:
   - headless-lms/chatbot-syncer.yml
   - headless-lms/mailchimp-syncer.yml
   - headless-lms/email-deliver.yml
+  - headless-lms/lti-failure-digest.yml
+  - headless-lms/lti-reaper.yml
+  - headless-lms/lti-syncer.yml
   - headless-lms/exercise-answer-upload-reaper.yml
   - headless-lms/exercise-spec-upload-reaper.yml
   - headless-lms/credit-registrar.yml

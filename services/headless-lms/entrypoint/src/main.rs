@@ -74,6 +74,18 @@ fn main() -> Result<()> {
             }),
         },
         Program {
+            name: "lti-failure-digest",
+            execute: Box::new(|| tokio_run(programs::lti_failure_digest::main())),
+        },
+        Program {
+            name: "lti-reaper",
+            execute: Box::new(|| tokio_run(programs::lti_reaper::main())),
+        },
+        Program {
+            name: "lti-syncer",
+            execute: Box::new(|| tokio_run(programs::lti_syncer::main())),
+        },
+        Program {
             name: "regrader",
             execute: Box::new(|| tokio_run(programs::regrader::main())),
         },

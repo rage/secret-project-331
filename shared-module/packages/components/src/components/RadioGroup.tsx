@@ -19,6 +19,11 @@ import {
   stackedLabelCss,
 } from "./primitives/fieldShellStyles"
 import type { FieldSize } from "./primitives/fieldStyles"
+import {
+  optionGroupCss,
+  optionGroupLegendCss,
+  optionGroupMessagesCss,
+} from "./primitives/optionGroupStyles"
 
 /**
  * `list`, the default, stacks or rows the options each behind its own circle. `segmented` draws
@@ -36,25 +41,6 @@ interface RadioGroupContextValue {
 }
 
 export const RadioGroupContext = React.createContext<RadioGroupContextValue | null>(null)
-
-const fieldsetCss = css`
-  margin: 0;
-  padding: 0;
-  border: 0;
-`
-
-/**
- * A rendered `<legend>` sits outside its fieldset's formatting context, so the grid `gap` never
- * lands under it and the options end up flush against the label. The UA's 2px inline padding
- * would also push it off the options' left edge.
- *
- * It captions a block of rows rather than labelling one control, so it gets more room beneath it
- * than a field label does.
- */
-const legendCss = css`
-  padding: 0;
-  margin-bottom: var(--space-3);
-`
 
 /**
  * Roomy enough that an option's description does not read as part of the option below it. A caller
@@ -129,16 +115,7 @@ const optionsWithoutDescriptionCss = css`
   margin-top: var(--space-3-5);
 `
 
-/**
- * Gives the trailing description/error the same 16px clearance from the options above it that
- * `leadingDescriptionCss` gives a leading one below — without it, the fieldset's 4px `gap` reads as
- * a continuation of the last option's own description rather than a separate, group-level note.
- */
-const stackedMessagesCss = css`
-  margin-top: var(--space-3-5);
-`
-
-/** `stackedMessagesCss` for `proseDescription`: the band's normal paragraph-to-paragraph gap. */
+/** `optionGroupMessagesCss` for `proseDescription`: the band's normal paragraph-to-paragraph gap. */
 const stackedProseMessagesCss = css`
   margin-top: var(--space-4-5);
 `
@@ -303,13 +280,13 @@ export function RadioGroup<T extends FieldValues, N extends Path<T> = Path<T>>(
     <fieldset
       {...fieldsetProps}
       ref={fieldsetRef}
-      className={cx(fieldRootCss, fieldsetCss, className)}
+      className={cx(fieldRootCss, optionGroupCss, className)}
       disabled={state.isDisabled}
       data-testid={dataTestId}
     >
       <legend
         {...labelProps}
-        className={cx(isSegmented ? questionLegendCss : stackedLabelCss, legendCss)}
+        className={cx(isSegmented ? questionLegendCss : stackedLabelCss, optionGroupLegendCss)}
       >
         {label}
       </legend>
@@ -337,7 +314,7 @@ export function RadioGroup<T extends FieldValues, N extends Path<T> = Path<T>>(
             messagesCss,
             !isSegmented && descriptionBlock && proseDescription
               ? stackedProseMessagesCss
-              : stackedMessagesCss,
+              : optionGroupMessagesCss,
           )}
         >
           {!isSegmented ? descriptionBlock : null}

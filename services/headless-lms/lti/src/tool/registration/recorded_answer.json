@@ -1,0 +1,27 @@
+{
+  "client_id": "client-1",
+  "response_types": ["id_token"],
+  "jwks_uri": "https://tool.example.com/jwks.json",
+  "initiate_login_uri": "https://tool.example.com/login",
+  "grant_types": ["client_credentials", "implicit"],
+  "redirect_uris": ["https://tool.example.com/launch"],
+  "application_type": "web",
+  "token_endpoint_auth_method": "private_key_jwt",
+  "client_name": "Example courses",
+  "logo_uri": "https://tool.example.com/favicon.ico",
+  "scope": "https://purl.imsglobal.org/spec/lti-ags/scope/score https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly https://purl.imsglobal.org/spec/lti-ags/scope/lineitem",
+  "https://purl.imsglobal.org/spec/lti-tool-configuration": {
+    "version": "1.3.0",
+    "deployment_id": "1",
+    "target_link_uri": "https://tool.example.com/launch",
+    "domain": "tool.example.com",
+    "description": "",
+    "messages": [
+      {
+        "type": "LtiDeepLinkingRequest",
+        "target_link_uri": "https://tool.example.com/deep-link"
+      }
+    ],
+    "claims": ["sub", "iss", "name", "family_name", "given_name", "email"]
+  }
+}

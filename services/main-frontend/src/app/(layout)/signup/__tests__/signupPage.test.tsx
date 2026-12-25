@@ -6,14 +6,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 import type { AltchaWidgetHandle } from "@/components/forms/AltchaWidget"
+import { getLtiSignUpPrefill } from "@/generated/api/sdk.generated"
+import type { LtiSignUpPrefill } from "@/generated/api/types.generated"
 import { postAuthSignup } from "@/shared-module/common/generated/auth-api/sdk.generated"
 
 import CreateAccountForm from "../page"
 
+let mockSearch = ""
+jest.mock("@/components/lti/useLtiEnabled", () => ({
+  useLtiEnabled: () => ({ isEnabled: true, isLoading: false }),
+}))
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
   usePathname: () => "/signup",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mockSearch),
 }))
 
 // Fresh pending promise per render; tests needing the prefill resolve it via mockResolveIpCountry.
@@ -30,6 +36,7 @@ jest.mock("@/generated/api/@tanstack/react-query.generated", () => ({
 
 jest.mock("@/generated/api/sdk.generated", () => ({
   createUserResearchConsent: jest.fn().mockResolvedValue({}),
+  getLtiSignUpPrefill: jest.fn(),
 }))
 jest.mock("@/hooks/useUserResearchConsentQuery", () => ({
   refetchUserResearchConsent: jest.fn().mockResolvedValue(undefined),
@@ -64,6 +71,12 @@ function renderPage() {
       <CreateAccountForm />
     </QueryClientProvider>,
   )
+}
+
+// By text: finding an option by role computes the accessible name of every country, which is slow
+// enough to time out on a busy machine.
+function findCountryOption(country: string) {
+  return screen.findByText(country, { selector: '[role="option"], [role="option"] *' })
 }
 
 // The global react-i18next mock returns translation keys, so labels equal their keys.
@@ -141,8 +154,7 @@ describe("Create account form accessibility", () => {
     await act(async () => {})
 
     fireEvent.keyDown(combobox, { key: "ArrowDown" })
-    const option = await screen.findByRole("option", { name: "fi" })
-    fireEvent.click(option)
+    fireEvent.click(await findCountryOption("fi"))
     await waitFor(() => {
       expect(combobox).toHaveValue("fi")
     })
@@ -193,7 +205,7 @@ describe("Create account form accessibility", () => {
     })
     const combobox = screen.getByRole("combobox")
     fireEvent.keyDown(combobox, { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("option", { name: "fi" }))
+    fireEvent.click(await findCountryOption("fi"))
     fireEvent.click(screen.getByRole("button", { name: "create-an-account" }))
 
     const dialog = await screen.findByTestId("research-consent-dialog")
@@ -219,5 +231,85 @@ describe("Create account form accessibility", () => {
         }),
     )
     expect(heading).toHaveFocus()
+  })
+})
+
+describe("Create account form after a launch from a platform", () => {
+  const mockPrefill = getLtiSignUpPrefill as unknown as jest.Mock<Promise<LtiSignUpPrefill>>
+  const sent: LtiSignUpPrefill = {
+    first_name: "Maija",
+    last_name: "Mallikas",
+    email: "maija@moodle.example.com",
+    platform_name: "Mock Moodle",
+  }
+
+  beforeEach(() => {
+    mockPrefill.mockReset()
+    mockSearch = `return_to=${encodeURIComponent("/lti/continue?code=first")}`
+  })
+  afterEach(() => {
+    mockSearch = ""
+  })
+
+  it("suggests the name and email the platform sent and says so", async () => {
+    mockPrefill.mockResolvedValue(sent)
+    renderPage()
+    await waitFor(() =>
+      expect(screen.getByLabelText("email")).toHaveValue("maija@moodle.example.com"),
+    )
+    expect(screen.getByLabelText("first-name")).toHaveValue("Maija")
+    expect(screen.getByLabelText("last-name")).toHaveValue("Mallikas")
+    expect(screen.getByRole("status")).toHaveTextContent("signup-prefilled")
+    expect(mockPrefill).toHaveBeenCalledTimes(1)
+    expect(mockPrefill).toHaveBeenCalledWith({ body: { code: "first" } })
+  })
+
+  it("lets the learner clear and replace a suggestion", async () => {
+    mockPrefill.mockResolvedValue(sent)
+    renderPage()
+    const email = screen.getByLabelText("email")
+    await waitFor(() => expect(email).toHaveValue("maija@moodle.example.com"))
+    fireEvent.change(email, { target: { value: "" } })
+    await act(async () => {})
+    expect(email).toHaveValue("")
+    fireEvent.change(email, { target: { value: "own@example.com" } })
+    await act(async () => {})
+    expect(email).toHaveValue("own@example.com")
+  })
+
+  it("does not overwrite what was typed before the suggestions came", async () => {
+    const { promise, resolve } = Promise.withResolvers<LtiSignUpPrefill>()
+    mockPrefill.mockReturnValue(promise)
+    renderPage()
+    await waitFor(() => expect(mockPrefill).toHaveBeenCalled())
+    fireEvent.change(screen.getByLabelText("first-name"), { target: { value: "Own" } })
+    // oxlint-disable-next-line require-await -- act needs an async callback to flush pending effects
+    await act(async () => resolve(sent))
+    await waitFor(() => expect(screen.getByLabelText("last-name")).toHaveValue("Mallikas"))
+    expect(screen.getByLabelText("first-name")).toHaveValue("Own")
+  })
+
+  it("is the ordinary form when the platform sent nothing or the request fails", async () => {
+    mockPrefill.mockResolvedValueOnce({ platform_name: "Mock Moodle" })
+    const { unmount } = renderPage()
+    await waitFor(() => expect(mockPrefill).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+    expect(screen.queryByText("signup-prefilled")).toBeNull()
+    unmount()
+
+    mockPrefill.mockRejectedValueOnce(new Error("down"))
+    renderPage()
+    await waitFor(() => expect(mockPrefill).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+    expect(screen.getByLabelText("email")).toHaveValue("")
+    expect(screen.queryByText("signup-prefilled")).toBeNull()
+  })
+
+  it("asks for nothing on any other sign-up", async () => {
+    mockSearch = `return_to=${encodeURIComponent("/org/uh?code=first")}`
+    renderPage()
+    await act(async () => {})
+    expect(mockPrefill).not.toHaveBeenCalled()
+    expect(screen.queryByRole("status")).toBeNull()
   })
 })

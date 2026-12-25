@@ -3,9 +3,12 @@
 import { css } from "@emotion/css"
 import { useTranslation } from "react-i18next"
 
+import { LTI_NS } from "@/components/lti/constants"
+import { IfLtiEnabled } from "@/components/lti/LtiGate"
 import OnlyRenderIfPermissions from "@/shared-module/common/components/OnlyRenderIfPermissions"
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
+import { manageLtiRoute } from "@/shared-module/common/utils/ltiRoutes"
 import {
   allOrganizationsRoute,
   chatbotCommandCenterRoute,
@@ -24,6 +27,15 @@ import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { Link } from "@/shared-module/components"
 
 import MyCourses from "./MyCourses"
+
+const LtiAdminLink = () => {
+  const { t } = useTranslation(LTI_NS)
+  return (
+    <div>
+      <Link href={manageLtiRoute()}>{t("nav-title")}</Link>
+    </div>
+  )
+}
 
 const FrontPage = () => {
   const { t } = useTranslation()
@@ -114,6 +126,9 @@ const FrontPage = () => {
         <div>
           <Link href="/manage/email-templates">{t("email-templates-title")}</Link>
         </div>
+        <IfLtiEnabled>
+          <LtiAdminLink />
+        </IfLtiEnabled>
       </OnlyRenderIfPermissions>
       <OnlyRenderIfPermissions action={{ type: "edit" }} resource={{ type: "global_permissions" }}>
         <div>

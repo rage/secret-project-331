@@ -73,6 +73,7 @@ import LandingPageHeroSectionBlock from "./moocfi/LandingPageHeroSectionBlock"
 import LearningObjectiveBlock from "./moocfi/LearningObjectiveBlock"
 import LockChapterBlock from "./moocfi/LockChapterBlock"
 import LogoLink from "./moocfi/LogoLink"
+import LtiToolBlock from "./moocfi/LtiToolBlock"
 import Map from "./moocfi/Map"
 import PagesInChapterBlock from "./moocfi/PagesInChapterBlock"
 import PartnersBlock from "./moocfi/PartnersBlock"
@@ -174,6 +175,7 @@ export const blockToRendererMap: Record<string, any> = {
   "moocfi/landing-page-copy-text": LandingPageCopyTextBlock,
   "moocfi/iframe": IframeBlock,
   "moocfi/audio-upload": AudioPlayer,
+  "moocfi/lti-tool": LtiToolBlock,
   "moocfi/map": Map,
   "moocfi/author": AuthorBlock,
   "moocfi/author-inner-block": AuthorInnerBlock,
@@ -382,16 +384,17 @@ const ContentRenderer: React.FC<React.PropsWithChildren<ContentRendererProps>> =
             white-space: normal;
             overflow-wrap: anywhere;
           }
+          /* Dark enough for WCAG AA on the gray block backgrounds, not only on white. */
           a:not([data-button-variant]) {
-            color: #1072ea;
+            color: #0b5cbf;
             &:hover {
-              color: #096df1;
+              color: #094e9f;
             }
             &:active {
-              color: #0870d9;
+              color: #073f82;
             }
             &:visited {
-              color: #8050f2;
+              color: #6a35e0;
             }
           }
 

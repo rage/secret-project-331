@@ -11,6 +11,8 @@ import { AuthCard, AuthCardFooterLink, authCardStackCss } from "@/components/aut
 import AltchaWidget, { type AltchaWidgetHandle } from "@/components/forms/AltchaWidget"
 import { PasswordField } from "@/components/forms/PasswordField"
 import ResearchOnCoursesForm from "@/components/forms/ResearchOnCoursesForm"
+import { useLtiSignUpPrefill } from "@/components/lti/signUpPrefill"
+import SignUpPrefillNotice from "@/components/lti/SignUpPrefillNotice"
 import { getUsersIpCountryOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { showSuccessNotification } from "@/shared-module/common/components/Notifications/notificationHelpers"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
@@ -47,6 +49,10 @@ interface FormFields {
   country: string
   email_communication_consent: boolean
 }
+
+/** The fields a launch from another platform can suggest values for. */
+// oxlint-disable-next-line i18next/no-literal-string -- field names
+const PLATFORM_FILLED_FIELDS = ["first_name", "last_name", "email"] as const
 
 const fieldsetCss = css`
   margin: 0;
@@ -101,6 +107,18 @@ const CreateAccountForm: React.FC = () => {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const uncheckedReturnTo = searchParams.get("return_to") ?? undefined
+  const { isFromPlatform, prefill: platformPrefill } = useLtiSignUpPrefill(uncheckedReturnTo)
+
+  useEffect(() => {
+    // Runs once, so a suggestion the user has cleared does not come back.
+    for (const field of PLATFORM_FILLED_FIELDS) {
+      const suggestion = platformPrefill?.[field]
+      if (suggestion && !getValues(field)) {
+        setValue(field, suggestion)
+      }
+    }
+  }, [platformPrefill, getValues, setValue])
+
   const currentAsPath = searchParams.toString()
     ? `${pathname}?${searchParams.toString()}`
     : pathname
@@ -268,6 +286,7 @@ const CreateAccountForm: React.FC = () => {
         >
           {t("all-text-fields-required")}
         </p>
+        {isFromPlatform && <SignUpPrefillNotice prefill={platformPrefill} />}
         <fieldset
           className={cx(fieldsetCss, authCardStackCss)}
           disabled={isSubmitting}

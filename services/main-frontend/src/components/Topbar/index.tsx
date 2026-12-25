@@ -248,6 +248,7 @@ const Topbar: React.FC<TopbarProps> = ({
                     gap: 8px;
                   `}
                 >
+                  {enableQuickActions && <QuickActionsMenu courseId={courseId} />}
                   <a
                     href={signUpPathWithReturnTo}
                     className={css`

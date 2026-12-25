@@ -20,10 +20,11 @@ import {
 import {
   getMyCreditRegistrationsQueryKey,
   getMyVerifiedStudentNumberQueryKey,
-  previewStudentNumberVerificationTokenOptions,
-  previewStudentNumberVerificationTokenQueryKey,
 } from "@/generated/api/@tanstack/react-query.generated"
-import { claimStudentNumberVerificationToken } from "@/generated/api/sdk.generated"
+import {
+  claimStudentNumberVerificationToken,
+  previewStudentNumberVerificationToken,
+} from "@/generated/api/sdk.generated"
 import type {
   ClaimStudentNumberVerificationTokenResult,
   NameReplacement,
@@ -44,6 +45,8 @@ import {
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import type { InfoboxTone } from "@/shared-module/components"
 import { Button, Infobox, Link, QueryResult, Radio, RadioGroup } from "@/shared-module/components"
+
+const PREVIEW_QUERY_KEY = "student-number-verification-token-preview"
 
 const wrongAccountActionCss = css`
   color: var(--color-green-700);
@@ -249,7 +252,9 @@ const SignInOrSignUp: React.FC<{ token: string }> = ({ token }) => {
 const SignedIn: React.FC<{ token: string }> = ({ token }) => {
   const [result, setResult] = useState<ClaimStudentNumberVerificationTokenResult | null>(null)
   const preview = useQuery({
-    ...previewStudentNumberVerificationTokenOptions({ path: { token } }),
+    queryKey: [PREVIEW_QUERY_KEY, token],
+    // A POST, so that the token stays out of the backend's request log.
+    queryFn: async () => await previewStudentNumberVerificationToken({ body: { token } }),
     // The token is single use; refetching a preview is pointless and a stale one is misleading.
     refetchOnWindowFocus: false,
   })
@@ -321,8 +326,7 @@ const Confirmation: React.FC<{
   const claim = useToastMutation<ClaimStudentNumberVerificationTokenResult, unknown, void>(
     async () =>
       await claimStudentNumberVerificationToken({
-        path: { token },
-        body: { first_name: nameChange ? getValues("firstName") : null },
+        body: { token, first_name: nameChange ? getValues("firstName") : null },
       }),
     { notify: false },
     {
@@ -336,7 +340,7 @@ const Confirmation: React.FC<{
       // The account's name may have changed since the preview, which makes the claim refuse it.
       onError: async () => {
         await queryClient.invalidateQueries({
-          queryKey: previewStudentNumberVerificationTokenQueryKey({ path: { token } }),
+          queryKey: [PREVIEW_QUERY_KEY, token],
         })
       },
     },

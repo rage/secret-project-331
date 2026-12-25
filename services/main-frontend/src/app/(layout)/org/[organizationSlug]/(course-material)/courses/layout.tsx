@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import React from "react"
 
+import UnconnectedVisitNotice from "@/components/lti/course/UnconnectedVisitNotice"
 import { getCourseMaterialCourseMetadataOptions } from "@/generated/course-material-api/@tanstack/react-query.generated"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { currentCourseIdAtom } from "@/state/course-material/selectors"
@@ -89,6 +90,7 @@ function CourseMaterialLayout({
           />
         </section>
       )}
+      <UnconnectedVisitNotice />
       {children}
     </>
   )

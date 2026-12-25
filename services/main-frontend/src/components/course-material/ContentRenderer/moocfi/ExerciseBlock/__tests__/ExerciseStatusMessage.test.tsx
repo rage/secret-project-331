@@ -29,6 +29,7 @@ const EXERCISE: Exercise = {
   teacher_reviews_answer_after_locking: false,
   updated_at: "2024-01-01T00:00:00Z",
   use_course_default_peer_or_self_review_config: false,
+  uses_lti_tool: false,
 }
 
 const renderMessage = (props: Partial<React.ComponentProps<typeof ExerciseStatusMessage>> = {}) =>

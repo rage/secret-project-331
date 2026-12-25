@@ -565,6 +565,8 @@ const ExerciseBlock: React.FC<
         )
 
         const isExam = !!courseMaterialState.examData
+        // An external tool takes the answers, so there is nothing to submit or try again here.
+        const usesLtiTool = courseMaterialExercise.exercise.uses_lti_tool
 
         const spentTries =
           courseMaterialExercise.exercise_slide_submission_counts[
@@ -896,6 +898,7 @@ const ExerciseBlock: React.FC<
                         prev.get(task.id) === status ? prev : new Map(prev).set(task.id, status),
                       )
                     }
+                    exerciseId={id}
                     exerciseTask={task}
                     isExam={isExam}
                     setAnswer={(answer) =>
@@ -991,7 +994,7 @@ const ExerciseBlock: React.FC<
                   solver={answerProof}
                   isAnswerWaiting={postSubmissionMutation.isPending || pasteLinkMutation.isPending}
                 />
-                {!inSubmissionView && !isChapterLocked && (
+                {!usesLtiTool && !inSubmissionView && !isChapterLocked && (
                   <ExerciseSubmitButton
                     isPending={postSubmissionMutation.isPending}
                     blockers={uniqueSubmissionBlockers}
@@ -1054,7 +1057,8 @@ const ExerciseBlock: React.FC<
                     />
                   )}
 
-                {inSubmissionView &&
+                {!usesLtiTool &&
+                  inSubmissionView &&
                   (reviewingStage === "NotStarted" || reviewingStage === undefined) && (
                     <div>
                       {isExam && !courseMaterialState.examData?.ended && (

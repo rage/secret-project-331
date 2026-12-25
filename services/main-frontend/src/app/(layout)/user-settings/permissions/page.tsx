@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next"
 
 import DeleteUserAccountForm from "@/components/forms/DeleteUserAccountForm"
 import ResearchOnCoursesForm from "@/components/forms/ResearchOnCoursesForm"
+import { IfLtiEnabled } from "@/components/lti/LtiGate"
+import LtiLinksSection from "@/components/lti/userLinks/LtiLinksSection"
 import {
   getCourseBreadcrumbInfoOptions,
   getUserDetailsForAuthenticatedUserOptions,
@@ -298,6 +300,10 @@ const PermissionsSettingsPage: React.FC = () => {
       </div>
 
       <OAuthGrantsSection />
+
+      <IfLtiEnabled>
+        <LtiLinksSection />
+      </IfLtiEnabled>
 
       <SharedLinksSection />
 

@@ -7,6 +7,8 @@ import {
   fetchExamForTesting,
   getCourseMaterialCoursePageByPath,
 } from "@/generated/course-material-api/sdk.generated"
+import { queryClient as appQueryClient } from "@/shared-module/common/services/appQueryClient"
+import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { getCourseMaterialPageRequestHeaders } from "@/utils/courseMaterialPageRequestHeaders"
 
 import { viewParamsAtom } from "./params"
@@ -22,6 +24,10 @@ const QUERY_KEYS = {
   userChapterLocks: (courseId: string | null | undefined) =>
     [QUERY_KEYS.USER_CHAPTER_LOCKS_ROOT, courseId] as const,
 } as const
+
+// These atoms use the query client of jotai-tanstack-query, which would retry a refusal for seconds.
+const { retry, retryDelay } = appQueryClient.getDefaultOptions().queries ?? {}
+const appRetryOptions = omitUndefined({ retry, retryDelay })
 
 export const userChapterLocksQueryKey = QUERY_KEYS.userChapterLocks
 
@@ -49,6 +55,7 @@ export const materialQueryAtom = atomWithQuery((get) => {
     },
     enabled: isMaterialView,
     suspense: false,
+    ...appRetryOptions,
   }
 })
 
@@ -81,6 +88,7 @@ export const examQueryAtom = atomWithQuery((get) => {
     },
     enabled: isExamView,
     suspense: false,
+    ...appRetryOptions,
   }
 })
 

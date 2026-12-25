@@ -5,6 +5,7 @@ import type { ReactElement } from "react"
 import { useContext, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { useLtiReturnLink } from "@/components/lti/returnLink"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
 import { includeIf, omitUndefined } from "@/shared-module/common/utils/nullability"
@@ -46,6 +47,9 @@ export function useQuickActionsItems({
   const courseIdFromState = useAtomValue(currentCourseIdAtom)
   const effectiveCourseId = courseId ?? courseIdFromState ?? null
   const currentPageId = useAtomValue(currentPageIdAtom)
+  const returnLink = useLtiReturnLink()
+  const returnLabel = returnLink?.label
+  const returnUrl = returnLink?.url
 
   const permissionCheck = useAuthorizeMultiple(
     effectiveCourseId
@@ -73,10 +77,17 @@ export function useQuickActionsItems({
 
     const items: Omit<DropdownMenuItem, "id">[] = []
 
+    if (returnLabel && returnUrl) {
+      items.push({ type: "link", label: returnLabel, href: returnUrl })
+    }
+
     const isSignedIn = loginStateContext.signedIn === true
     const shouldShowCourseSettings = isSignedIn && effectiveCourseId !== null
 
     if (shouldShowCourseSettings || hasPermission) {
+      if (items.length > 0) {
+        items.push({ type: "separator" })
+      }
       if (shouldShowCourseSettings) {
         items.push({
           type: "action",
@@ -89,7 +100,7 @@ export function useQuickActionsItems({
       }
 
       if (hasPermission && effectiveCourseId) {
-        if (items.length > 0) {
+        if (shouldShowCourseSettings) {
           items.push({
             type: "separator",
           })
@@ -116,6 +127,8 @@ export function useQuickActionsItems({
     hasPermission,
     loginStateContext.signedIn,
     currentPageId,
+    returnLabel,
+    returnUrl,
     t,
     onMenuClose,
     onCourseSettingsOpen,

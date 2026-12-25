@@ -1,7 +1,7 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { useRef } from "react"
+import { useEffect, useRef } from "react"
 
 import {
   getCourseMaterialExerciseOptions,
@@ -81,6 +81,8 @@ const useCourseMaterialExerciseQuery = (
       },
     }),
     enabled: showExercise,
+    // The learner comes back from the external tool, which may have sent a score meanwhile.
+    refetchOnWindowFocus: (query) => query.state.data?.exercise.uses_lti_tool === true,
     select: (data): CourseMaterialExercise => data,
     refetchInterval: (query) => {
       if (!pollPendingGrading || !isGradingPending(query.state.data)) {
@@ -95,6 +97,17 @@ const useCourseMaterialExerciseQuery = (
       return gradingPollDelay(now - pendingRef.current.since)
     },
   })
+  const { data, refetch } = getCourseMaterialExercise
+  const usesLtiTool = data?.exercise.uses_lti_tool === true
+  // Leaving a tool in a frame does not change the visibility that `refetchOnWindowFocus` follows.
+  useEffect(() => {
+    if (!usesLtiTool) {
+      return
+    }
+    const onFocus = () => void refetch({ cancelRefetch: false })
+    window.addEventListener("focus", onFocus)
+    return () => window.removeEventListener("focus", onFocus)
+  }, [usesLtiTool, refetch])
   return getCourseMaterialExercise
 }
 

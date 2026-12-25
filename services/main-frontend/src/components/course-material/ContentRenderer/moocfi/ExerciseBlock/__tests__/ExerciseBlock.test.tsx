@@ -48,6 +48,10 @@ const mockCourse: {
   chapters_open_by_points: boolean
 } = { id: "course-1", chapter_locking_enabled: false, chapters_open_by_points: false }
 
+let mockLtiIsOn = true
+jest.mock("@/components/lti/useLtiEnabled", () => ({
+  useLtiEnabled: () => ({ isEnabled: mockLtiIsOn, isLoading: false }),
+}))
 jest.mock("@react-aria/live-announcer", () => ({ announce: jest.fn() }))
 
 jest.mock("next/navigation", () => ({
@@ -118,6 +122,11 @@ jest.mock("@/generated/api/sdk.generated", () => ({
 
 jest.mock("@/utils/uploadFilesFromExerciseIframe", () => ({
   uploadFilesForExerciseTaskAnswer: (...args: unknown[]) => mockUploadFiles(...args),
+}))
+
+jest.mock("@/components/lti/exercise/LtiExerciseTool", () => ({
+  __esModule: true,
+  default: ({ exerciseId }: { exerciseId: string }) => <p>tool of {exerciseId}</p>,
 }))
 
 jest.mock("@/components/course-material/ContentRenderer", () => ({
@@ -216,6 +225,22 @@ const withSubmission = (submissionId: string) =>
     makeTask("task-1", 0, makeStoredSubmission(submissionId, "task-1", { a: submissionId })),
     makeTask("task-2", 1),
   ])
+
+const makeLtiExercise = (task: Partial<CourseMaterialExerciseTask> = {}) => {
+  const exercise = makeExercise([
+    {
+      ...makeTask("task-1", 0),
+      exercise_service_slug: "lti-tool",
+      exercise_iframe_url: null,
+      ...task,
+    },
+  ])
+  return {
+    ...exercise,
+    exercise: { ...exercise.exercise, uses_lti_tool: true },
+    can_post_submission: false,
+  }
+}
 
 const createDeferred = <T,>() => {
   const deferred = {} as { promise: Promise<T>; resolve: (value: T) => void }
@@ -839,6 +864,55 @@ describe("ExerciseBlock in a closed chapter", () => {
   })
 })
 
+describe("ExerciseBlock of an external tool", () => {
+  afterEach(() => {
+    mockLtiIsOn = true
+  })
+
+  it("says only that it cannot be shown while LTI is off", async () => {
+    mockLtiIsOn = false
+    mockFetchExercise.mockResolvedValue(makeLtiExercise())
+    render(<ExerciseBlockUnderTest />)
+
+    expect(await screen.findByText("dont-know-how-to-render-this-assignment")).toBeInTheDocument()
+    expect(screen.queryByText(`tool of ${EXERCISE_ID}`)).not.toBeInTheDocument()
+    expect(screen.queryByText("exercise-points-wait-for-tool")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    expect(mockIframeProps.size).toBe(0)
+  })
+
+  it("asks to wait for the points and offers nothing to submit", async () => {
+    mockFetchExercise.mockResolvedValue(makeLtiExercise())
+    render(<ExerciseBlockUnderTest />)
+
+    expect(await screen.findByText("exercise-points-wait-for-tool")).toBeInTheDocument()
+    expect(screen.getByText(`tool of ${EXERCISE_ID}`)).toBeInTheDocument()
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    expect(screen.queryByText("no-submission-received-for-this-exercise")).not.toBeInTheDocument()
+    expect(screen.queryByText("dont-know-how-to-render-this-assignment")).not.toBeInTheDocument()
+    expect(mockIframeProps.size).toBe(0)
+  })
+
+  it("shows the tool's comment as text and no way to try again", async () => {
+    mockFetchExercise.mockResolvedValue(
+      makeLtiExercise({
+        previous_submission: makeStoredSubmission("submission-1", "task-1", {}),
+        previous_submission_grading: {
+          grading_progress: "FullyGraded",
+          feedback_text: "<b>Well done</b>",
+        } as unknown as NonNullable<CourseMaterialExerciseTask["previous_submission_grading"]>,
+      }),
+    )
+    render(<ExerciseBlockUnderTest />)
+
+    expect(await screen.findByText("<b>Well done</b>")).toBeInTheDocument()
+    expect(screen.getByText(`tool of ${EXERCISE_ID}`)).toBeInTheDocument()
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    expect(screen.queryByText("exercise-points-wait-for-tool")).not.toBeInTheDocument()
+    expect(mockIframeProps.size).toBe(0)
+  })
+})
+
 describe("ExerciseBlock after grading", () => {
   it("refetches the course progress, which can have opened chapters", async () => {
     const progressKey = [{ _id: "getCourseMaterialUserCourseProgress" }]
@@ -1266,17 +1340,25 @@ describe("ExerciseBlock answer preparation", () => {
     await reportAnswer("task-1", { data: null, valid: false })
     mockPostAnswerPaste.mockResolvedValue(PASTE_LINK)
 
-    let reply: Promise<unknown> = Promise.resolve()
-    act(() => {
-      reply = sendFromIframe("task-1", { message: "create-paste", requestId: "r-1" })
+    const port = { postMessage: jest.fn() } as unknown as MessagePort
+    let paste: Promise<unknown> = Promise.resolve()
+    // Not an act() left open until the reply: the ones inside it would stop later tests rendering.
+    await act(async () => {
+      paste = Promise.resolve(
+        iframeOf("task-1").onMessageFromIframe({ message: "create-paste", requestId: "r-1" }, port),
+      )
+      await flushQueryNotifications()
     })
-    await waitFor(() => expect(prepareRequests("task-1")).toHaveLength(1))
+    expect(prepareRequests("task-1")).toHaveLength(1)
     expect(mockPostAnswerPaste).not.toHaveBeenCalled()
     await sendFromIframe("task-1", UPLOAD)
     await finishPreparing("task-1", { answer: { data: null, files: ["upload-1"] } })
 
     expect(mockUploadFiles).toHaveBeenCalledWith("task-1", UPLOAD.files, true, null)
-    await expect(reply).resolves.toMatchObject({ message: "paste-result", success: true })
+    await act(() => paste)
+    expect(port.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "paste-result", success: true }),
+    )
     expect(mockPostAnswerPaste).toHaveBeenCalledWith(
       expect.objectContaining({
         body: expect.objectContaining({

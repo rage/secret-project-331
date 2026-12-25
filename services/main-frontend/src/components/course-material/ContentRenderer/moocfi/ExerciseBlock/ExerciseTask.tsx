@@ -5,9 +5,14 @@ import { InfoCircle } from "@vectopus/atlas-icons-react"
 import React, { useContext, useImperativeHandle, useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
+import LtiExerciseTool from "@/components/lti/exercise/LtiExerciseTool"
+import LtiToolComment from "@/components/lti/exercise/LtiToolComment"
+import LtiToolWaiting from "@/components/lti/exercise/LtiToolWaiting"
+import { useLtiEnabled } from "@/components/lti/useLtiEnabled"
 import type { CourseMaterialExerciseTask } from "@/generated/course-material-api/types.generated"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import { baseTheme, headingFont } from "@/shared-module/common/styles"
+import { LTI_TOOL_EXERCISE_TYPE } from "@/shared-module/common/utils/ltiExercise"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import type { ExerciseIframeState } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
@@ -32,6 +37,7 @@ export interface ExerciseTaskHandle {
 
 interface ExerciseTaskProps {
   canPostSubmission: boolean
+  exerciseId: string
   exerciseTask: CourseMaterialExerciseTask
   isExam: boolean
   postThisStateToIFrame: ExerciseIframeState | undefined
@@ -74,6 +80,7 @@ export const showsExerciseTaskIframe = (answerability: TaskAnswerability): boole
 
 const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
   canPostSubmission,
+  exerciseId,
   exerciseTask,
   isExam,
   postThisStateToIFrame,
@@ -93,6 +100,8 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
   // oxlint-disable-next-line typescript/no-explicit-any
   const currentExerciseTaskAssignment = exerciseTask.assignment as Block<any>[]
   const url = exerciseTask.exercise_iframe_url
+  const isLtiTool = exerciseTask.exercise_service_slug === LTI_TOOL_EXERCISE_TYPE
+  const lti = useLtiEnabled({ isNeeded: isLtiTool })
 
   const areAllParagraphsEmpty = useMemo(
     () =>
@@ -139,6 +148,8 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
     signedIn,
   })
 
+  const waitsForLtiTool = isLtiTool && !exerciseTask.previous_submission && !isChapterLocked
+
   const isEmpty = currentExerciseTaskAssignment.length === 0 || areAllParagraphsEmpty
 
   return (
@@ -179,8 +190,16 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
           margin-top: 2rem;
         `}
       >
-        {cannotAnswerButNoSubmission && <div>{t("no-submission-received-for-this-exercise")}</div>}
+        {isLtiTool && lti.isEnabled && <LtiExerciseTool exerciseId={exerciseId} />}
+        {isLtiTool && !lti.isEnabled && !lti.isLoading && (
+          <p>{t("dont-know-how-to-render-this-assignment")}</p>
+        )}
+        {waitsForLtiTool && lti.isEnabled && <LtiToolWaiting />}
+        {cannotAnswerButNoSubmission && !waitsForLtiTool && (
+          <div>{t("no-submission-received-for-this-exercise")}</div>
+        )}
         {!cannotAnswerButNoSubmission &&
+          !isLtiTool &&
           (url ? (
             <ExerciseTaskIframe
               exerciseTaskId={exerciseTask.id}
@@ -210,7 +229,8 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
           ) : (
             t("dont-know-how-to-render-this-assignment")
           ))}
-        {feedbackText && (
+        {isLtiTool && lti.isEnabled && feedbackText && <LtiToolComment comment={feedbackText} />}
+        {!isLtiTool && feedbackText && (
           <div
             className={css`
               margin: 1rem 0;

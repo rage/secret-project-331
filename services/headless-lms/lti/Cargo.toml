@@ -1,0 +1,63 @@
+[package]
+name = "headless-lms-lti"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+futures = "0.3.34"
+# HTTP client.
+reqwest.workspace = true
+headless-lms-base = { path = "../base" }
+headless-lms-utils = { path = "../utils" }
+headless-lms-models = { path = "../models" }
+headless-lms-authorization = { path = "../authorization" }
+
+# 🧰 The Rust SQL Toolkit. An async, pure Rust SQL crate featuring compile-time checked queries
+sqlx.workspace = true
+# Type erasure for async trait methods
+async-trait.workspace = true
+# Create and decode JWTs.
+jsonwebtoken.workspace = true
+# Secret value wrapper to avoid leaking secrets in logs and memory
+secrecy.workspace = true
+# Redis driver for Rust.
+redis.workspace = true
+# An event-driven, non-blocking I/O platform for writing asynchronous I/O backed applications.
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+# Application-level tracing for Rust.
+tracing = "0.1.44"
+# Date and time library for Rust
+chrono = { version = "0.4.45", features = ["serde"] }
+# A library to generate and parse UUIDs.
+uuid = { version = "1.29.0", features = ["serde", "v4"] }
+# URL library for Rust, based on the WHATWG URL Standard
+url = { version = "2.5.8", features = ["serde"] }
+# A generic serialization/deserialization framework
+serde = { version = "1.0.229", features = ["derive"] }
+# A JSON serialization file format
+serde_json = "1.0.154"
+# Path to the element that failed to deserialize
+serde_path_to_error = "0.1.20"
+# Code-first OpenAPI schema generation for the types that appear in request/response models.
+utoipa.workspace = true
+# The opaque source carrier of LtiError, as in every house error type.
+anyhow = "1.0.104"
+# Utilities for enriching errors with `tracing`.
+tracing-error = "0.2.1"
+# A library to acquire a stack trace (backtrace) at runtime in a Rust program.
+backtrace = "0.3.77"
+
+[dev-dependencies]
+# Repeats the dependency above only to switch on `test_helper` and its `insert_data!` macro.
+headless-lms-models = { path = "../models", features = ["test-helpers"] }
+# HTTP mocking for Rust.
+mockito = "1.7.2"
+# Used by the `insert_data!` macro.
+rand = "0.10.3"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "allow"

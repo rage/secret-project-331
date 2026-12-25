@@ -1,0 +1,66 @@
+{
+  "nonce": "nonce-1",
+  "iat": 1798145656,
+  "exp": 1798145716,
+  "iss": "https://moodle.example.com",
+  "aud": "client-1",
+  "https://purl.imsglobal.org/spec/lti/claim/deployment_id": "1",
+  "https://purl.imsglobal.org/spec/lti/claim/target_link_uri": "https://tool.example.com/launch",
+  "sub": "5",
+  "https://purl.imsglobal.org/spec/lti/claim/lis": {
+    "person_sourcedid": "",
+    "course_section_sourcedid": ""
+  },
+  "https://purl.imsglobal.org/spec/lti/claim/roles": [
+    "http://purl.imsglobal.org/vocab/lis/v2/membership#Learner"
+  ],
+  "https://purl.imsglobal.org/spec/lti/claim/context": {
+    "id": "2",
+    "label": "trial1",
+    "title": "Trial course one",
+    "type": ["CourseSection"]
+  },
+  "https://purl.imsglobal.org/spec/lti/claim/message_type": "LtiResourceLinkRequest",
+  "https://purl.imsglobal.org/spec/lti/claim/resource_link": {
+    "title": "Scores course",
+    "description": "",
+    "id": "2"
+  },
+  "https://purl.imsglobal.org/spec/lti-bo/claim/basicoutcome": {
+    "lis_result_sourcedid": "{\"data\":{\"instanceid\":\"2\",\"userid\":\"5\",\"typeid\":\"1\",\"launchid\":1},\"hash\":\"hash\"}",
+    "lis_outcome_service_url": "https://moodle.example.com/mod/lti/service.php"
+  },
+  "given_name": "Leo",
+  "family_name": "Lukija",
+  "name": "Leo Lukija",
+  "https://purl.imsglobal.org/spec/lti/claim/ext": {
+    "user_username": "learner2",
+    "lms": "moodle-2"
+  },
+  "email": "learner2@moodle.example.com",
+  "https://purl.imsglobal.org/spec/lti/claim/launch_presentation": {
+    "locale": "en",
+    "document_target": "window",
+    "return_url": "https://moodle.example.com/mod/lti/return.php?course=2&launch_container=4&instanceid=2&sesskey=session-key"
+  },
+  "https://purl.imsglobal.org/spec/lti/claim/tool_platform": {
+    "product_family_code": "moodle",
+    "version": "2025100610",
+    "guid": "platform-guid",
+    "name": "trial",
+    "description": "Trial Moodle"
+  },
+  "https://purl.imsglobal.org/spec/lti/claim/version": "1.3.0",
+  "https://purl.imsglobal.org/spec/lti/claim/custom": {
+    "target": "course:46e90a4d-298e-444e-be73-d5bc24213eb1"
+  },
+  "https://purl.imsglobal.org/spec/lti-ags/claim/endpoint": {
+    "scope": [
+      "https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly",
+      "https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly",
+      "https://purl.imsglobal.org/spec/lti-ags/scope/score"
+    ],
+    "lineitems": "https://moodle.example.com/mod/lti/services.php/2/lineitems?type_id=1",
+    "lineitem": "https://moodle.example.com/mod/lti/services.php/2/lineitems/3/lineitem?type_id=1"
+  }
+}

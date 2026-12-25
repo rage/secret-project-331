@@ -86,8 +86,9 @@ test("A number already live on another account is refused, and the token survive
   await expect(page.getByTestId("link-student-number-confirm-button")).toHaveCount(0)
 
   // Retry-able once support has unlinked the other account, so the refusal must not have spent it.
-  const preview = await page.request.get(
-    `${CREDIT_REGISTRATIONS_API}/student-number-verifications/${TOKEN_CONFLICT}`,
+  const preview = await page.request.post(
+    `${CREDIT_REGISTRATIONS_API}/student-number-verifications/preview`,
+    { data: { token: TOKEN_CONFLICT } },
   )
   await expect(preview).toBeOK()
   expect(await preview.json()).toMatchObject({

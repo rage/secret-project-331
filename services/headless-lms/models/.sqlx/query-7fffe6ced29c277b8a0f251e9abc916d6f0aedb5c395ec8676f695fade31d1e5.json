@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT ul.id,\n  ul.created_at,\n  ul.user_id,\n  u.deleted_at IS NOT NULL AS \"is_account_deleted!\",\n  ul.lti_platform_registration_id,\n  pr.name AS platform_name,\n  ul.sub,\n  ul.last_used_at\nFROM lti_user_links ul\n  JOIN lti_platform_registrations pr ON pr.id = ul.lti_platform_registration_id\n  JOIN users u ON u.id = ul.user_id\nWHERE ul.user_id = $1\n  AND ul.deleted_at IS NULL\nORDER BY ul.created_at\n        ",
+  "query": "\nSELECT ul.id,\n  ul.created_at,\n  ul.user_id,\n  u.deleted_at IS NOT NULL AS \"is_account_deleted!\",\n  ud.email AS \"account_email?\",\n  ud.first_name AS \"account_first_name?\",\n  ud.last_name AS \"account_last_name?\",\n  ul.lti_platform_registration_id,\n  pr.name AS platform_name,\n  ul.sub,\n  ul.last_used_at\nFROM lti_user_links ul\n  JOIN lti_platform_registrations pr ON pr.id = ul.lti_platform_registration_id\n  JOIN users u ON u.id = ul.user_id\n  LEFT JOIN user_details ud ON ud.user_id = ul.user_id\nWHERE ul.lti_platform_registration_id = $1\n  AND ul.sub = $2\n  AND ul.deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -44,6 +44,39 @@
       },
       {
         "ordinal": 4,
+        "name": "account_email?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "account_first_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "account_last_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "lti_platform_registration_id",
         "type_info": "Uuid",
         "origin": {
@@ -54,7 +87,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 8,
         "name": "platform_name",
         "type_info": "Text",
         "origin": {
@@ -65,7 +98,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 9,
         "name": "sub",
         "type_info": "Text",
         "origin": {
@@ -76,7 +109,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 10,
         "name": "last_used_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -89,7 +122,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Text"
       ]
     },
     "nullable": [
@@ -97,11 +131,14 @@
       false,
       false,
       null,
+      true,
+      true,
+      true,
       false,
       false,
       false,
       false
     ]
   },
-  "hash": "2bf668b5cf4e0fdcf8d8e25e7455e28d58875472f6c4bdb74357785e36260d5d"
+  "hash": "7fffe6ced29c277b8a0f251e9abc916d6f0aedb5c395ec8676f695fade31d1e5"
 }

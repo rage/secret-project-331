@@ -539,6 +539,8 @@ export const zLtiAvailableTool = z.object({
   content_picker_url: z.string().nullish(),
   lti_tool_registration_id: z.uuid(),
   name: z.string(),
+  shares_email: z.boolean(),
+  shares_name: z.boolean(),
   tool_origins: z.array(z.string()),
 })
 

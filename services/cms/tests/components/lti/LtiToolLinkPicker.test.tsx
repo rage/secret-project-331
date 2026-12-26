@@ -26,6 +26,8 @@ const TOOL: LtiAvailableTool = {
   content_picker_url: "http://example.com/pick",
   tool_origins: ["http://tool.example.com"],
   allow_media_capture: false,
+  shares_name: true,
+  shares_email: true,
 }
 
 let loadLink: () => LtiToolLink

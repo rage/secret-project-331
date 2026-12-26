@@ -8256,6 +8256,12 @@ export type LtiToolUnavailableReason =
  * A link with the name of its platform, for listing.
  */
 export type LtiUserLinkWithPlatform = {
+  /**
+   * `None`, like the other details, once the account has been deleted.
+   */
+  account_email?: string | null
+  account_first_name?: string | null
+  account_last_name?: string | null
   created_at: string
   id: string
   /**

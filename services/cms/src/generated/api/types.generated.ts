@@ -693,6 +693,14 @@ export type LtiAvailableTool = {
   lti_tool_registration_id: string
   name: string
   /**
+   * Whether the tool receives the email address of whoever opens it.
+   */
+  shares_email: boolean
+  /**
+   * Whether the tool receives the name of whoever opens it.
+   */
+  shares_name: boolean
+  /**
    * The origins the picker's frame may send messages from.
    */
   tool_origins: Array<string>

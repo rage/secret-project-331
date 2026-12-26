@@ -47,15 +47,25 @@ pub fn notice_page(notice: &Notice, launch: Option<(&str, &SecretString)>) -> Ht
     let texts = NoticeTexts::for_language(&notice.language);
     let tool = escape_html(&notice.tool_name);
     let title = texts.title.replace("{tool}", &tool);
+    let content = notice.content;
+    // Only a content picker is opened from no link.
+    let for_learner = |text: &str| {
+        if content.shows_link {
+            format!(" {text}")
+        } else {
+            String::new()
+        }
+    };
     let operator = match &notice.operator_name {
         // The names come from the tool: one that holds a placeholder must not be filled in again.
         Some(name) => fill(
             texts.operator,
             &[("{tool}", &tool), ("{operator}", &escape_html(name))],
         ),
-        None => fill(texts.operator_unknown, &[("{tool}", &tool)]),
+        None => {
+            fill(texts.operator_unknown, &[("{tool}", &tool)]) + &for_learner(texts.ask_teacher)
+        }
     };
-    let content = notice.content;
     let items: String = [
         (true, texts.random_id),
         (true, texts.role),
@@ -87,9 +97,10 @@ pub fn notice_page(notice: &Notice, launch: Option<(&str, &SecretString)>) -> Ht
     if let Some((action, code)) = launch {
         body += &format!(
             r#"
-<p>{}</p>
+<p>{}{}</p>
 <form method="post" action="{}"><input type="hidden" name="code" value="{}"><button>{}</button></form>"#,
             texts.opens_on_continue,
+            for_learner(texts.leave_page),
             escape_html(action),
             escape_html(code.expose_secret()),
             texts.continue_button
@@ -357,9 +368,12 @@ mod tests {
                 shows_link,
                 ..Default::default()
             };
-            let page = html(notice_page(&notice("Tool", "en", content), None)).await;
+            let launch = Some(("/continue", &"the-code".into()));
+            let page = html(notice_page(&notice("Tool", "en", content), launch)).await;
             let line = "<li>the title of the link you open and the address of its page</li>";
-            assert_eq!(page.contains(line), shows_link);
+            for only_for_learners in [line, texts.ask_teacher, texts.leave_page] {
+                assert_eq!(page.contains(only_for_learners), shows_link);
+            }
         }
 
         let with_email = LtiToolNoticeContent {

@@ -3233,7 +3233,14 @@
       "LtiAvailableTool": {
         "type": "object",
         "description": "A tool a teacher can place in the course.",
-        "required": ["lti_tool_registration_id", "name", "tool_origins", "allow_media_capture"],
+        "required": [
+          "lti_tool_registration_id",
+          "name",
+          "tool_origins",
+          "allow_media_capture",
+          "shares_name",
+          "shares_email"
+        ],
         "properties": {
           "allow_media_capture": {
             "type": "boolean",
@@ -3249,6 +3256,14 @@
           },
           "name": {
             "type": "string"
+          },
+          "shares_email": {
+            "type": "boolean",
+            "description": "Whether the tool receives the email address of whoever opens it."
+          },
+          "shares_name": {
+            "type": "boolean",
+            "description": "Whether the tool receives the name of whoever opens it."
           },
           "tool_origins": {
             "type": "array",

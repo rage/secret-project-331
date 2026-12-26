@@ -6045,6 +6045,9 @@ export const zLtiToolOnPage = z.object({
  * A link with the name of its platform, for listing.
  */
 export const zLtiUserLinkWithPlatform = z.object({
+  account_email: z.string().nullish(),
+  account_first_name: z.string().nullish(),
+  account_last_name: z.string().nullish(),
   created_at: z.iso.datetime(),
   id: z.uuid(),
   is_account_deleted: z.boolean(),

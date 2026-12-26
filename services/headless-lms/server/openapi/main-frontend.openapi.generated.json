@@ -38788,6 +38788,16 @@
           "last_used_at"
         ],
         "properties": {
+          "account_email": {
+            "type": ["string", "null"],
+            "description": "`None`, like the other details, once the account has been deleted."
+          },
+          "account_first_name": {
+            "type": ["string", "null"]
+          },
+          "account_last_name": {
+            "type": ["string", "null"]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"

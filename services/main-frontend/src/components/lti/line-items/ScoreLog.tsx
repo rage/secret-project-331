@@ -81,6 +81,7 @@ const ScoreLog: React.FC<ScoreLogProps> = ({ courseId, lineItemId }) => {
               {
                 id: COLUMN.learner,
                 header: t("common-learner"),
+                meta: { minWidth: "12rem" },
                 cell: ({ row: { original: row } }) => <Learner entry={row} />,
               },
               {

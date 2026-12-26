@@ -346,6 +346,7 @@ const Parties: React.FC<{ parties: LtiLinkParties }> = ({ parties }) => {
   return (
     <div className={partiesCss}>
       <DescriptionList
+        layout="stacked"
         items={[
           { label: t("common-platform"), value: parties.platform_name },
           platformUser,

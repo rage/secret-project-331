@@ -109,6 +109,10 @@ pub struct LtiUserLinkWithPlatform {
     pub user_id: Uuid,
     /// The link is then only there because the account has exam history.
     pub is_account_deleted: bool,
+    /// `None`, like the other details, once the account has been deleted.
+    pub account_email: Option<String>,
+    pub account_first_name: Option<String>,
+    pub account_last_name: Option<String>,
     pub lti_platform_registration_id: Uuid,
     pub platform_name: String,
     /// The platform's id for the user.
@@ -129,6 +133,9 @@ SELECT ul.id,
   ul.created_at,
   ul.user_id,
   u.deleted_at IS NOT NULL AS "is_account_deleted!",
+  ud.email AS "account_email?",
+  ud.first_name AS "account_first_name?",
+  ud.last_name AS "account_last_name?",
   ul.lti_platform_registration_id,
   pr.name AS platform_name,
   ul.sub,
@@ -136,6 +143,7 @@ SELECT ul.id,
 FROM lti_user_links ul
   JOIN lti_platform_registrations pr ON pr.id = ul.lti_platform_registration_id
   JOIN users u ON u.id = ul.user_id
+  LEFT JOIN user_details ud ON ud.user_id = ul.user_id
 WHERE ul.user_id = $1
   AND ul.deleted_at IS NULL
 ORDER BY ul.created_at
@@ -160,6 +168,9 @@ SELECT ul.id,
   ul.created_at,
   ul.user_id,
   u.deleted_at IS NOT NULL AS "is_account_deleted!",
+  ud.email AS "account_email?",
+  ud.first_name AS "account_first_name?",
+  ud.last_name AS "account_last_name?",
   ul.lti_platform_registration_id,
   pr.name AS platform_name,
   ul.sub,
@@ -167,6 +178,7 @@ SELECT ul.id,
 FROM lti_user_links ul
   JOIN lti_platform_registrations pr ON pr.id = ul.lti_platform_registration_id
   JOIN users u ON u.id = ul.user_id
+  LEFT JOIN user_details ud ON ud.user_id = ul.user_id
 WHERE ul.lti_platform_registration_id = $1
   AND ul.sub = $2
   AND ul.deleted_at IS NULL

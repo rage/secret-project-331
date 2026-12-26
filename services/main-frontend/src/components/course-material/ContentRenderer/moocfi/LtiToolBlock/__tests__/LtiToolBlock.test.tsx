@@ -21,6 +21,10 @@ jest.mock("@/components/lti/useLtiEnabled", () => ({
 jest.mock("@/generated/api/sdk.generated", () => ({
   getLtiToolOnPage: (...args: unknown[]) => mockGetLtiToolOnPage(...args),
 }))
+jest.mock("next/navigation", () => ({
+  usePathname: () => "/org/uh/courses/c/page",
+  useSearchParams: () => new URLSearchParams(),
+}))
 jest.mock("jotai", () => ({ ...jest.requireActual("jotai"), useAtomValue: () => "page-1" }))
 jest.mock("@/state/course-material/selectors", () => ({ currentPageIdAtom: {} }))
 
@@ -92,6 +96,10 @@ describe("LtiToolBlock", () => {
       NOTICE_URL,
     )
     expect(screen.getByText("tool-block-sign-in")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "link-sign-in-button" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/login\?return_to=.*%2Forg%2Fuh%2Fcourses%2Fc%2Fpage/),
+    )
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 

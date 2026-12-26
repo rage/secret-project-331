@@ -22,6 +22,7 @@ import LinkSettingsFields, {
   settingsToForm,
 } from "./LinkSettingsFields"
 import type { ReturnedContent } from "./returnedContent"
+import ToolDataNote from "./ToolDataNote"
 import { useLtiTranslation } from "./useLtiTranslation"
 
 const formCss = css`
@@ -113,7 +114,7 @@ const NewLinkForm: React.FC<NewLinkFormProps> = ({
           />
           {chosenTool && (
             <div>
-              <p>{t("tool-block-data-launch")}</p>
+              <ToolDataNote tool={chosenTool} />
             </div>
           )}
           {chosenTool && (

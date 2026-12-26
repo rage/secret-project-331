@@ -100,5 +100,8 @@ test.describe("A tool on a course page", () => {
 test("a signed-out visitor sees the tool but cannot open it", async ({ page }) => {
   await page.goto(PAGE_URL)
   await expect(page.getByRole("heading", { name: "Embedded tool" })).toBeVisible()
-  await expect(page.getByText("Sign in to open this tool.").first()).toBeVisible()
+  await expect(page.getByText("Log in to open this tool.").first()).toBeVisible()
+  await expect(
+    page.getByTestId("lti-tool-block").first().getByRole("link", { name: "Log in" }),
+  ).toHaveAttribute("href", /return_to=.*lti-tools/)
 })

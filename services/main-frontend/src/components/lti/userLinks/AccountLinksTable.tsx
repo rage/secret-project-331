@@ -1,17 +1,27 @@
 "use client"
 
+import { css } from "@emotion/css"
 import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { codeValueCss } from "@/components/credit-registration/styles"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import { LTI_NS } from "@/components/lti/constants"
+import { stackCss } from "@/components/lti/styles"
 import { removeLtiLinkOfUserMutation } from "@/generated/api/@tanstack/react-query.generated"
 import type { LtiUserLinkWithPlatform } from "@/generated/api/types.generated"
+import { formatUserName } from "@/hooks/useUserDetails"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import useUserInfo from "@/shared-module/common/hooks/useUserInfo"
 import { manageUserRoute } from "@/shared-module/common/utils/routes"
-import { Badge, Button, ConfirmDialog, Link, Table } from "@/shared-module/components"
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  DescriptionList,
+  Link,
+  Table,
+} from "@/shared-module/components"
 
 const COLUMN_ID = {
   PLATFORM: "platform",
@@ -21,6 +31,18 @@ const COLUMN_ID = {
   USED: "used",
   REMOVE: "remove",
 } as const
+
+const emailCss = css`
+  display: block;
+  overflow-wrap: anywhere;
+`
+
+const accountName = (link: LtiUserLinkWithPlatform) =>
+  formatUserName({ first_name: link.account_first_name, last_name: link.account_last_name })
+
+/** The name and email address, or the id of an account that no longer has them. */
+const accountLabel = (link: LtiUserLinkWithPlatform) =>
+  [accountName(link), link.account_email].filter(Boolean).join(", ") || link.user_id
 
 interface AccountLinksTableProps {
   links: LtiUserLinkWithPlatform[]
@@ -55,9 +77,12 @@ const AccountLinksTable: React.FC<AccountLinksTableProps> = ({ links, showAccoun
           {original.user_id} <Badge tone="neutral">{t("user-links-admin-account-deleted")}</Badge>
         </>
       ) : (
-        <Link href={manageUserRoute(original.user_id)} prefetch={false}>
-          {original.user_id}
-        </Link>
+        <>
+          <Link href={manageUserRoute(original.user_id)} prefetch={false}>
+            {accountName(original) || original.account_email || original.user_id}
+          </Link>
+          {accountName(original) && <span className={emailCss}>{original.account_email}</span>}
+        </>
       ),
   }
 
@@ -109,16 +134,28 @@ const AccountLinksTable: React.FC<AccountLinksTableProps> = ({ links, showAccoun
           platform: linkToRemove?.platform_name ?? "",
         })}
         description={
-          // The server treats an admin's removal of their own link as the owner's.
-          linkToRemove?.user_id === ownUserId ? (
-            <p>{t("user-links-admin-remove-own-link")}</p>
-          ) : (
-            <>
-              <p>{t("user-links-admin-remove-can-relink")}</p>
-              {!linkToRemove?.is_account_deleted && (
-                <p>{t("user-links-admin-old-account-scores")}</p>
+          linkToRemove && (
+            <div className={stackCss}>
+              <DescriptionList
+                layout="stacked"
+                size="compact"
+                items={[
+                  { label: t("user-links-admin-account"), value: accountLabel(linkToRemove) },
+                  { label: t("user-links-admin-platform-user-id"), value: linkToRemove.sub },
+                ]}
+              />
+              {/* The server treats an admin's removal of their own link as the owner's. */}
+              {linkToRemove.user_id === ownUserId ? (
+                <p>{t("user-links-admin-remove-own-link")}</p>
+              ) : (
+                <>
+                  <p>{t("user-links-admin-remove-can-relink")}</p>
+                  {!linkToRemove.is_account_deleted && (
+                    <p>{t("user-links-admin-old-account-scores")}</p>
+                  )}
+                </>
               )}
-            </>
+            </div>
           )
         }
         confirmLabel={t("user-links-admin-remove")}

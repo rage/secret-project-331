@@ -186,6 +186,10 @@ async fn a_deleted_account_that_opened_an_exam_is_not_replaced_until_an_admin_re
     launch.confirm(&app.browser(learner).await, learner).await;
     let learners_email = email_of(learner).await;
     let mut conn = connection().await;
+    let links = lti_user_links::get_by_user_with_platform(&mut conn, learner)
+        .await
+        .unwrap();
+    assert_eq!(links[0].account_email.as_ref(), Some(&learners_email));
     models::users::delete_user(&mut conn, learner)
         .await
         .unwrap();
@@ -203,6 +207,7 @@ async fn a_deleted_account_that_opened_an_exam_is_not_replaced_until_an_admin_re
     assert_eq!(found.as_array().unwrap().len(), 1);
     assert_eq!(found[0]["user_id"], json!(learner));
     assert_eq!(found[0]["is_account_deleted"], json!(true));
+    assert_eq!(found[0]["account_email"], Value::Null);
     let link = found[0]["id"].as_str().unwrap();
     let theirs = format!("/users/{learner}/{link}");
     assert_eq!(delete(&browser, &theirs).await, StatusCode::OK);

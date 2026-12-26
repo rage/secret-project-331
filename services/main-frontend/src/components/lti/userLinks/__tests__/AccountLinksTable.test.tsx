@@ -27,6 +27,9 @@ const openRemoveDialog = (changes: Partial<LtiUserLinkWithPlatform>) => {
     sub: "learner-7",
     user_id: "account",
     is_account_deleted: false,
+    account_email: "maija@example.com",
+    account_first_name: "Maija",
+    account_last_name: "Mallikas",
     ...changes,
   }
   render(
@@ -39,12 +42,14 @@ const openRemoveDialog = (changes: Partial<LtiUserLinkWithPlatform>) => {
 }
 
 /** The dialog hides the table from the accessibility tree. */
-const accountLink = () => screen.queryByRole("link", { name: "account", hidden: true })
+const accountLink = () => screen.queryByRole("link", { name: "Maija Mallikas", hidden: true })
 
 describe("LTI account links", () => {
   it("are removed after saying what can happen then", async () => {
     const dialog = openRemoveDialog({})
     expect(accountLink()).toBeInTheDocument()
+    expect(dialog).toHaveTextContent("Maija Mallikas, maija@example.com")
+    expect(dialog).toHaveTextContent("learner-7")
     expect(dialog).toHaveTextContent("user-links-admin-remove-can-relink")
     expect(dialog).toHaveTextContent("user-links-admin-old-account-scores")
     fireEvent.click(within(dialog).getByRole("button", { name: "user-links-admin-remove" }))
@@ -54,7 +59,13 @@ describe("LTI account links", () => {
   })
 
   it("show a deleted account without a link to its page", () => {
-    openRemoveDialog({ is_account_deleted: true })
+    const dialog = openRemoveDialog({
+      is_account_deleted: true,
+      account_email: null,
+      account_first_name: null,
+      account_last_name: null,
+    })
+    expect(within(dialog).getByText("account")).toBeInTheDocument()
     expect(screen.getByText("user-links-admin-account-deleted")).toBeInTheDocument()
     expect(accountLink()).toBeNull()
   })

@@ -37,6 +37,10 @@ pub struct LtiAvailableTool {
     pub tool_origins: Vec<String>,
     /// Whether the tool's frame may ask for the microphone, the camera and the screen.
     pub allow_media_capture: bool,
+    /// Whether the tool receives the name of whoever opens it.
+    pub shares_name: bool,
+    /// Whether the tool receives the email address of whoever opens it.
+    pub shares_email: bool,
 }
 
 /// The settings of a placement that a teacher edits.
@@ -181,6 +185,8 @@ async fn get_available_tools(
                 .map(|_| deep_link::request_url(&app_conf, tool.id, *course_id)),
             tool_origins: links::tool_origins(&tool),
             allow_media_capture: tool.allow_media_capture,
+            shares_name: tool.share_name,
+            shares_email: tool.share_email,
             name: tool.name,
         })
         .collect();
@@ -403,6 +409,7 @@ mod tests {
                 .unwrap();
             edit_lti_tool_registration(tx.as_mut(), tool.id, |it| {
                 it.login_url = "https://login.example.com:8443/?a=1".to_string();
+                it.share_name = true;
             })
             .await;
             tx.commit().await;
@@ -492,6 +499,12 @@ mod tests {
         // Other tests add tools that are available everywhere.
         assert!(ids.contains(&&json!(fixture.tool)));
         assert!(!ids.contains(&&json!(fixture.undeployed_tool)));
+        let mut tools = available.as_array().unwrap().iter();
+        let tool = tools
+            .find(|tool| tool["lti_tool_registration_id"] == json!(fixture.tool))
+            .unwrap();
+        assert_eq!(tool["shares_name"], json!(true));
+        assert_eq!(tool["shares_email"], json!(false));
         for placement in ["block", "course_link", "exercise"] {
             let link = fixture.create(placement).await;
             assert_eq!(link["placement"], placement);

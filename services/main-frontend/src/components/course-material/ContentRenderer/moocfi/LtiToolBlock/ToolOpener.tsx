@@ -11,14 +11,16 @@ import { Button, Link } from "@/shared-module/components"
 
 interface ToolOpenerProps {
   tool: LtiToolOnPage
+  /** Where a signed-out user logs in. Without it there is no link, for a place that has its own. */
+  loginHref?: string
 }
 
 /** The tool's opener, and a link to what the tool receives. */
-const ToolOpener: React.FC<ToolOpenerProps> = ({ tool }) => {
+const ToolOpener: React.FC<ToolOpenerProps> = ({ tool, loginHref }) => {
   const { t } = useTranslation(LTI_NS)
   return (
     <>
-      <Opener tool={tool} />
+      <Opener tool={tool} {...(loginHref !== undefined && { loginHref })} />
       {tool.notice_url && (
         <p>
           <Link href={tool.notice_url} target="_blank" rel="noopener">
@@ -31,7 +33,7 @@ const ToolOpener: React.FC<ToolOpenerProps> = ({ tool }) => {
 }
 
 /** Opens a tool in a frame or a new window. Nothing is sent to the tool before the user opens it. */
-const Opener: React.FC<ToolOpenerProps> = ({ tool }) => {
+const Opener: React.FC<ToolOpenerProps> = ({ tool, loginHref }) => {
   const { t } = useTranslation(LTI_NS)
   const { signedIn } = useContext(LoginStateContext)
   const [isOpen, setIsOpen] = useState(false)
@@ -47,7 +49,16 @@ const Opener: React.FC<ToolOpenerProps> = ({ tool }) => {
     }
   }
   if (!signedIn) {
-    return <p>{t("tool-block-sign-in")}</p>
+    return (
+      <>
+        <p>{t("tool-block-sign-in")}</p>
+        {loginHref && (
+          <Link href={loginHref} styledAsButton variant="primary" size="medium">
+            {t("link-sign-in-button")}
+          </Link>
+        )}
+      </>
+    )
   }
   if (isOpen) {
     return (

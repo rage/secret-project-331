@@ -3,11 +3,14 @@
 import { css } from "@emotion/css"
 import { skipToken, useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
+import { usePathname, useSearchParams } from "next/navigation"
 import React from "react"
 
 import { IGNORE_BLOCK_FEEDBACK_CLASS } from "@/components/course-material/SelectionListener"
 import { useLtiEnabled } from "@/components/lti/useLtiEnabled"
 import { getLtiToolOnPage } from "@/generated/api/sdk.generated"
+import { useCurrentPagePathForReturnTo } from "@/shared-module/common/utils/redirectBackAfterLoginOrSignup"
+import { loginRoute } from "@/shared-module/common/utils/routes"
 import { QueryResult } from "@/shared-module/components"
 import { currentPageIdAtom } from "@/state/course-material/selectors"
 
@@ -21,6 +24,9 @@ interface LtiToolBlockProps {
 const LtiToolBlock: React.FC<BlockRendererProps<LtiToolBlockProps>> = ({ data }) => {
   const linkId = data.attributes.resourceLinkId
   const pageId = useAtomValue(currentPageIdAtom)
+  const pathname = usePathname()
+  const query = useSearchParams().toString()
+  const returnTo = useCurrentPagePathForReturnTo(query ? `${pathname}?${query}` : pathname)
   const { isEnabled } = useLtiEnabled({ isNeeded: Boolean(linkId) })
   const toolQuery = useQuery({
     queryKey: ["lti-tool-on-page", pageId, linkId],
@@ -48,7 +54,7 @@ const LtiToolBlock: React.FC<BlockRendererProps<LtiToolBlockProps>> = ({ data })
           >
             <h2>{tool.title}</h2>
             {tool.description && <p>{tool.description}</p>}
-            <ToolOpener tool={tool} />
+            <ToolOpener tool={tool} loginHref={loginRoute(returnTo)} />
           </div>
         )}
       </QueryResult>

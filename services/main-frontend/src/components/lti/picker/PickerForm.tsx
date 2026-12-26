@@ -217,7 +217,9 @@ export const PickerForm: React.FC<PickerFormProps> = ({
         />
       )}
       {exams.some((exam) => !exam.is_published) && (
-        <p>{t("picker-publishes-exams", { platform: platformName })}</p>
+        <Notice tone="warning" title={t("picker-publishes-exams-title")}>
+          {t("picker-publishes-exams-body", { platform: platformName })}
+        </Notice>
       )}
       {groups
         .filter((group) => group.items.length > 0)

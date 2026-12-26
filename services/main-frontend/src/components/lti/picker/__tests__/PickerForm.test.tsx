@@ -33,7 +33,7 @@ describe("PickerForm", () => {
     const course = screen.getAllByText("picker-course")[0]
     const exam = screen.getByRole("checkbox", { name: "Exam" })
     expect(course?.compareDocumentPosition(exam)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(screen.queryByText("picker-publishes-exams")).not.toBeInTheDocument()
+    expect(screen.queryByText("picker-publishes-exams-title")).not.toBeInTheDocument()
   })
 
   test("says once what adding an unpublished exam does", () => {
@@ -42,7 +42,7 @@ describe("PickerForm", () => {
       { title: "Second", is_published: false },
       { title: "Third", is_published: true },
     ])
-    expect(screen.getAllByText("picker-publishes-exams")).toHaveLength(1)
+    expect(screen.getAllByText("picker-publishes-exams-title")).toHaveLength(1)
     expect(screen.getAllByText("picker-not-published")).toHaveLength(2)
   })
 })

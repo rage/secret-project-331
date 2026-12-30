@@ -38,6 +38,8 @@ pub struct UserOverviewState {
     facets: IndexMap<String, UserOverviewFacetValue>,
     base_url: String,
     user_id: Uuid,
+    /// Whether the person asking may see this user's flags and pending reviews.
+    sees_review_state: bool,
 }
 
 #[derive(Serialize)]
@@ -398,6 +400,7 @@ impl ChatbotTool for UserOverviewTool {
                 facets,
                 base_url,
                 user_id,
+                sees_review_state: review_flag_viewer.sees_review_state_of(user_id),
             },
         })
     }
@@ -425,6 +428,25 @@ impl ChatbotTool for UserOverviewTool {
                 "{base_url}/manage/users/{user_id} shows this user's enrollment list and profile \
                  fields for cross-checking."
             ));
+        }
+
+        // Said whether or not there is a flag: a note that came and went would give it away.
+        if !self.state.sees_review_state
+            && (self
+                .state
+                .facets
+                .contains_key(UserOverviewFacet::CheatingFlags.wire_name())
+                || self
+                    .state
+                    .facets
+                    .contains_key(UserOverviewFacet::Enrollments.wire_name()))
+        {
+            notes.push(
+                "The person you are talking to does not have access to this user's review state, so \
+                 cheating_flags is always empty and completions_needing_review_count always 0 here. \
+                 Neither says that there is nothing; say that you cannot tell if asked."
+                    .to_string(),
+            );
         }
 
         if let Some(UserOverviewFacetValue::CheatingFlags(flags)) = self

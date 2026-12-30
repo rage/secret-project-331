@@ -852,6 +852,7 @@
   "completion-registration-link-not-found": "التسجيل في هذه الدورة غير مفتوح حاليًا. إذا كنت تعتقد أن هذا خطأ، يرجى الاتصال بـ mooc@cs.helsinki.fi",
   "completion-review": "مراجعة الإكمال",
   "completion-review-explanation": "الدورات التي أكمل فيها هذا الطالب وحدة أسرع من الحد المقرر وهو بانتظار المراجعة. أكّد أو تجاهل في صفحة الغشاشين الخاصة بالدورة.",
+  "completion-review-hidden": "ليس لديك إذن لمعرفة ما إذا كانت لدى هذا المستخدم حالات إكمال بانتظار المراجعة.",
   "completion-things-need-action_few": "{{count}} أمور تحتاج إلى إجراء",
   "completion-things-need-action_many": "{{count}} أمرًا تحتاج إلى إجراء",
   "completion-things-need-action_one": "أمر واحد يحتاج إلى إجراء",

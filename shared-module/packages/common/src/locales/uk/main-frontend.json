@@ -781,6 +781,7 @@
   "completion-registration-link-not-found": "Реєстрація на цей курс наразі не відкрита. Якщо ви вважаєте, що це помилка, будь ласка, зв’яжіться з mooc@cs.helsinki.fi",
   "completion-review": "Перевірка завершення",
   "completion-review-explanation": "Курси, де цей студент завершив модуль швидше за поріг і очікує перевірки. Підтвердьте або відхиліть на сторінці шахраїв курсу.",
+  "completion-review-hidden": "У вас немає дозволу бачити, чи є в цього користувача завершення, які очікують перевірки.",
   "completion-things-need-action_few": "{{count}} питання потребують дій",
   "completion-things-need-action_many": "{{count}} питань потребують дій",
   "completion-things-need-action_one": "{{count}} питання потребує дій",

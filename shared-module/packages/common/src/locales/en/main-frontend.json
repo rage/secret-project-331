@@ -714,6 +714,7 @@
   "completion-registration-link-not-found": "Enrolment for this course is not open right now. If you think this is a mistake, contact mooc@helsinki.fi.",
   "completion-review": "Completion review",
   "completion-review-explanation": "Courses where this student completed a module faster than the threshold and is awaiting review. Confirm or dismiss on the course's cheaters page.",
+  "completion-review-hidden": "You do not have permission to see whether this user has completions waiting for review.",
   "completion-things-need-action_one": "{{count}} thing needs action",
   "completion-things-need-action_other": "{{count}} things need action",
   "completion-timeline-caption": "Course enrollment and module completions over time",

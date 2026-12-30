@@ -714,6 +714,7 @@
   "completion-registration-link-not-found": "Ilmoittautuminen tälle kurssille ei ole nyt auki. Jos tämä on mielestäsi virhe, ota yhteyttä osoitteeseen mooc@helsinki.fi.",
   "completion-review": "Suoritusten tarkistus",
   "completion-review-explanation": "Kurssit, joilla opiskelija suoritti moduulin nopeammin kuin raja-arvo edellyttää ja odottaa tarkistusta. Vahvista tai hylkää kurssin huijarit-sivulla.",
+  "completion-review-hidden": "Sinulla ei ole oikeutta nähdä, onko tällä käyttäjällä tarkistusta odottavia suorituksia.",
   "completion-things-need-action_one": "{{count}} asia vaatii toimia",
   "completion-things-need-action_other": "{{count}} asiaa vaatii toimia",
   "completion-timeline-caption": "Kurssille ilmoittautuminen ja moduulien suoritukset ajan yli",

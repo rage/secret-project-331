@@ -706,6 +706,7 @@
   "completion-registration-link-not-found": "Anmälan till denna kurs är för närvarande inte öppen. Om du tror att detta är ett misstag, vänligen kontakta mooc@cs.helsinki.fi",
   "completion-review": "Granskning av slutförande",
   "completion-review-explanation": "Kurser där den här studenten har slutfört en modul snabbare än tröskelvärdet och väntar på granskning. Bekräfta eller avfärda på kursens sida för fuskare.",
+  "completion-review-hidden": "Du har inte behörighet att se om den här användaren har slutföranden som väntar på granskning.",
   "completion-things-need-action_one": "{{count}} sak kräver åtgärd",
   "completion-things-need-action_other": "{{count}} saker kräver åtgärd",
   "completion-timeline-caption": "Kursregistrering och modulslutföranden över tid",

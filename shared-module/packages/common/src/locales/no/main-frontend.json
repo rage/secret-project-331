@@ -704,6 +704,7 @@
   "completion-registration-link-not-found": "Registreringen av fullført kurs er for øyeblikket stengt. Hvis du mener dette er en feil, kontakt mooc@cs.helsinki.fi.",
   "completion-review": "Vurdering av fullføring",
   "completion-review-explanation": "Kurs der denne studenten fullførte en modul raskere enn grensen og venter på vurdering. Bekreft eller avvis på kursets side for jukserier.",
+  "completion-review-hidden": "Du har ikke tilgang til å se om denne brukeren har fullføringer som venter på vurdering.",
   "completion-things-need-action_one": "{{count}} ting krever handling",
   "completion-things-need-action_other": "{{count}} ting krever handling",
   "completion-timeline-caption": "Kurspåmelding og modulfullføringer over tid",

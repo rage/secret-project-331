@@ -11,6 +11,8 @@ import type {
   SuspectedCheaterStatus,
   UserSuspectedCheaterInfo,
 } from "@/generated/api/types.generated"
+import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
+import useUserInfo from "@/shared-module/common/hooks/useUserInfo"
 import { baseTheme } from "@/shared-module/common/styles"
 import { manageCourseOtherCheatersSuspectedRoute } from "@/shared-module/common/utils/routes"
 import { dateToString } from "@/shared-module/common/utils/time"
@@ -100,6 +102,23 @@ const STATUS_TONE: Record<SuspectedCheaterStatus, "neutral" | "warning" | "dange
   Dismissed: "neutral",
 }
 
+/**
+ * Whether the server leaves this user's review state out for the viewer: `undefined` until known.
+ *
+ * Follows from who is looking and never from whether there is a case, so the notice shown for it
+ * reveals nothing.
+ */
+const useIsReviewStateHidden = (userId: string): boolean | undefined => {
+  const mayReview = useAuthorizeMultiple([
+    { action: { type: "review_integrity" }, resource: { type: "global_permissions" } },
+  ]).data?.[0]
+  const viewerId = useUserInfo().data?.user_id
+  if (mayReview === undefined || viewerId === undefined) {
+    return undefined
+  }
+  return !mayReview || viewerId === userId
+}
+
 const useStatusLabel = () => {
   const { t } = useTranslation()
   return (status: SuspectedCheaterStatus): string => {
@@ -117,7 +136,7 @@ const useStatusLabel = () => {
 /**
  * Read-only cross-course view of the student's suspected-cheating records: per course a status badge
  * and a duration-vs-threshold meter. Teachers confirm/dismiss on the per-course cheaters page, linked
- * from each row.
+ * from each row. A viewer who may not see the records gets a notice instead.
  */
 const CompletionReviewSection: React.FC<CompletionReviewSectionProps> = ({
   userId,
@@ -129,12 +148,22 @@ const CompletionReviewSection: React.FC<CompletionReviewSectionProps> = ({
     ...getUserSuspectedCheatersOptions({ path: { user_id: userId } }),
   })
 
+  const isReviewStateHidden = useIsReviewStateHidden(userId)
+
   const courseName = (courseId: string): string =>
     enrollments.find((e) => e.course_id === courseId)?.course.name ?? t("unknown-course")
 
   return (
     <QueryResult query={query} treatEmptyAsData>
       {(records: UserSuspectedCheaterInfo[]) => {
+        if (isReviewStateHidden) {
+          return (
+            <>
+              <h2 className={sectionHeadingCss}>{t("completion-review")}</h2>
+              <p className={explanationCss}>{t("completion-review-hidden")}</p>
+            </>
+          )
+        }
         if (records.length === 0) {
           return null
         }

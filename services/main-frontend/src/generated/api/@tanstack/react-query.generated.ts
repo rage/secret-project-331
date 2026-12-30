@@ -3356,7 +3356,7 @@ export const getCourseModuleCompletionQueryKey = (
 /**
  * GET `/api/v0/main-frontend/course-modules/{course_module_id}/course-module-completion`
  *
- * Gets users's best completion for the course.
+ * Gets the user's best completion for the course module, or null when they have none they may see.
  */
 export const getCourseModuleCompletionOptions = (options: Options<GetCourseModuleCompletionData>) =>
   queryOptions<

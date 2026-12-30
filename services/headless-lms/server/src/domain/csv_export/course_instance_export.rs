@@ -17,12 +17,14 @@ use uuid::Uuid;
 use crate::prelude::*;
 
 use super::{
-    super::authorization::{AuthorizationToken, AuthorizedResponse},
+    super::authorization::{AuthorizationToken, AuthorizedResponse, redact_review_flags_on_course},
     CSVExportAdapter, CsvExportDataLoader, course_module_completion_info_to_grade_string,
 };
 
 pub struct CompletionsExportOperation {
     pub course_instance_id: Uuid,
+    /// Who downloads the export; their own completions that await review are left out.
+    pub viewer_id: Uuid,
 }
 
 #[async_trait]
@@ -36,6 +38,7 @@ impl CsvExportDataLoader for CompletionsExportOperation {
         export_completions(
             &mut *conn,
             self.course_instance_id,
+            self.viewer_id,
             CSVExportAdapter {
                 sender,
                 authorization_token: token,
@@ -45,10 +48,11 @@ impl CsvExportDataLoader for CompletionsExportOperation {
     }
 }
 
-/// Writes the completions as csv into the writer
+/// Writes the completions `viewer_id` may see as csv into the writer
 pub async fn export_completions<W>(
     conn: &mut PgConnection,
     course_instance_id: Uuid,
+    viewer_id: Uuid,
     writer: W,
 ) -> Result<W>
 where
@@ -56,8 +60,9 @@ where
 {
     // fetch summary
     let course_instance = course_instances::get_course_instance(conn, course_instance_id).await?;
-    let summary =
+    let mut summary =
         progressing::get_course_instance_completion_summary(conn, &course_instance).await?;
+    redact_review_flags_on_course(conn, viewer_id, course_instance.course_id, &mut summary).await?;
 
     // sort modules
     let mut modules = summary.course_modules;

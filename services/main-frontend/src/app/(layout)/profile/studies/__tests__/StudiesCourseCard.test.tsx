@@ -223,7 +223,7 @@ describe("StudiesCourseCard", () => {
     expect(screen.getAllByText("value-of-maximum")).toHaveLength(2)
   })
 
-  it("says the completion of a module whose thresholds are all met is being processed", () => {
+  it("says the requirements are met once a module's thresholds all are", () => {
     render(
       <StudiesCourseCard
         course={course([
@@ -233,7 +233,7 @@ describe("StudiesCourseCard", () => {
       />,
     )
 
-    expect(screen.getByText("label-completion-being-processed")).toBeInTheDocument()
+    expect(screen.getByText("label-requirements-met")).toBeInTheDocument()
     expect(screen.queryByText("x-to-complete-this-course")).not.toBeInTheDocument()
   })
 
@@ -350,10 +350,10 @@ describe("StudiesCourseCard", () => {
     )
     expect(screen.getByText("requirement-met-in-chapters")).toBeInTheDocument()
     expect(screen.getByText("still-missing-chapters")).toBeInTheDocument()
-    expect(screen.queryByText("label-completion-being-processed")).not.toBeInTheDocument()
+    expect(screen.queryByText("label-requirements-met")).not.toBeInTheDocument()
   })
 
-  it("says a per-chapter module's completion is being processed once no chapter is missing", () => {
+  it("says a per-chapter module's requirements are met once no chapter is missing", () => {
     render(
       <StudiesCourseCard
         course={course([
@@ -368,6 +368,6 @@ describe("StudiesCourseCard", () => {
         registrationByCourseModuleId={noRegistrations}
       />,
     )
-    expect(screen.getByText("label-completion-being-processed")).toBeInTheDocument()
+    expect(screen.getByText("label-requirements-met")).toBeInTheDocument()
   })
 })

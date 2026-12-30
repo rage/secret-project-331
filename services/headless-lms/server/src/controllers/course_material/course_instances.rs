@@ -14,7 +14,9 @@ use models::{
 use utoipa::{OpenApi, ToSchema};
 
 use crate::{
-    domain::authorization::{authorize_access_to_course_material, skip_authorize},
+    domain::authorization::{
+        authorize_access_to_course_material, redact_review_flags_on_course, skip_authorize,
+    },
     prelude::*,
 };
 
@@ -341,12 +343,13 @@ async fn get_all_get_all_course_module_completions_for_user_by_course_instance_i
     let course_instance =
         models::course_instances::get_course_instance(&mut conn, course_instance_id).await?;
 
-    let res = models::course_module_completions::get_all_by_course_id_and_user_id(
+    let mut res = models::course_module_completions::get_all_by_course_id_and_user_id(
         &mut conn,
         course_instance.course_id,
         user_id,
     )
     .await?;
+    redact_review_flags_on_course(&mut conn, user.id, course_instance.course_id, &mut res).await?;
 
     token.authorized_ok(web::Json(res))
 }

@@ -1,4 +1,4 @@
-use headless_lms_authorization::Action;
+use headless_lms_authorization::{Action, Resource, can_review_integrity};
 use headless_lms_utils::cache::Cache;
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -346,8 +346,16 @@ impl ChatbotTool for UserCourseStateTool {
                 arguments.user_id,
             )
             .await?;
-            // The tool is gated on ViewUserProgressOrDetails, which already shows others' flags.
-            completions.redact_review_flags(ReviewFlagViewer::new(user_context.user_id, true));
+            let can_review_others = can_review_integrity(
+                conn,
+                user_context.user_id,
+                Resource::Course(arguments.course_id),
+            )
+            .await?;
+            completions.redact_review_flags(ReviewFlagViewer::new(
+                user_context.user_id,
+                can_review_others,
+            ));
             Some(completions)
         } else {
             None

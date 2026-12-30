@@ -469,20 +469,15 @@ pub async fn authorize_with_fetched_list_of_roles(
     }
 }
 
-/// Whether `viewer_id` may see which of the course's completions await integrity review.
+/// Whether `viewer_id` may see which completions under `resource` await integrity review. For a
+/// response that spans courses, ask with [`Resource::GlobalPermissions`].
 pub async fn can_review_integrity(
     conn: &mut PgConnection,
-    viewer_id: Uuid,
-    course_id: Uuid,
+    viewer_id: impl Into<Option<Uuid>>,
+    resource: Resource,
 ) -> AuthorizationResult<bool> {
-    let roles = fetch_user_roles(conn, Some(viewer_id)).await?;
-    is_permitted(
-        conn,
-        Action::ReviewIntegrity,
-        Resource::Course(course_id),
-        &roles,
-    )
-    .await
+    let roles = fetch_user_roles(conn, viewer_id.into()).await?;
+    is_permitted(conn, Action::ReviewIntegrity, resource, &roles).await
 }
 
 /// Hides from `viewer_id` the review state in `response` that they may not see on `course_id`.
@@ -494,7 +489,7 @@ pub async fn redact_review_flags_on_course(
     response: &mut impl RedactReviewFlags,
 ) -> AuthorizationResult<()> {
     let can_review_others = response.has_flags_of_others(viewer_id)
-        && can_review_integrity(conn, viewer_id, course_id).await?;
+        && can_review_integrity(conn, viewer_id, Resource::Course(course_id)).await?;
     response.redact_review_flags(ReviewFlagViewer::new(viewer_id, can_review_others));
     Ok(())
 }

@@ -2,6 +2,7 @@ use headless_lms_models::course_module_completions::CourseModuleCompletion;
 use headless_lms_models::suspected_cheaters::ThresholdData;
 use models::{
     course_modules::{self, CourseModule},
+    integrity_review::{RedactReviewFlags, ReviewFlagViewer},
     library::progressing::{CompletionRegistrationLink, UserCompletionInformation},
     suspected_cheaters,
 };
@@ -183,7 +184,7 @@ async fn enable_or_disable_certificate_generation(
 /**
 GET `/api/v0/main-frontend/course-modules/{course_module_id}/course-module-completion`
 
-Gets users's best completion for the course.
+Gets the user's best completion for the course module, or null when they have none they may see.
 */
 #[utoipa::path(
     get,
@@ -214,14 +215,16 @@ async fn get_best_course_module_completion_for_user(
     )
     .await?;
 
-    let information =
-        models::course_module_completions::get_best_completion_by_user_and_course_module_id(
-            &mut conn,
-            user.id,
-            *course_module_id,
-        )
-        .await?;
-    token.authorized_ok(web::Json(information))
+    let mut completions = models::course_module_completions::get_all_by_course_module_and_user_ids(
+        &mut conn,
+        *course_module_id,
+        user.id,
+    )
+    .await?;
+    completions.redact_review_flags(ReviewFlagViewer::new(user.id, false));
+    token.authorized_ok(web::Json(
+        models::course_module_completions::select_best_completion(completions),
+    ))
 }
 
 /**

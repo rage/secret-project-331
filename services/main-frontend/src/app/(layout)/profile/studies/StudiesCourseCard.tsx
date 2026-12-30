@@ -419,7 +419,7 @@ const ModuleStatus: React.FC<{
     return module.completion_method === "by_exam" ? (
       <span className={achievedCss}>{t("label-ready-to-take-the-exam")}</span>
     ) : (
-      <span className={metaCss}>{t("label-completion-being-processed")}</span>
+      <span className={achievedCss}>{t("label-requirements-met")}</span>
     )
   }
 

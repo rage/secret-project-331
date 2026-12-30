@@ -357,9 +357,10 @@ async fn preview_post_completions(
     .await?;
     let data = payload.0;
     let instance = course_instances::get_course_instance(&mut conn, *course_instance_id).await?;
-    let preview =
-        library::progressing::get_manual_completion_result_preview(&mut conn, &instance, &data)
-            .await?;
+    let preview = library::progressing::get_manual_completion_result_preview(
+        &mut conn, user.id, &instance, &data,
+    )
+    .await?;
     token.authorized_ok(web::Json(preview))
 }
 
@@ -475,6 +476,7 @@ pub async fn completions_export(
         ),
         CompletionsExportOperation {
             course_instance_id: *course_instance_id,
+            viewer_id: user.id,
         },
         token,
     )
@@ -630,12 +632,13 @@ async fn get_all_get_all_course_module_completions_for_user_by_course_instance_i
         _ => err.into(),
     })?;
 
-    let res = models::course_module_completions::get_all_by_course_id_and_user_id(
+    let mut res = models::course_module_completions::get_all_by_course_id_and_user_id(
         &mut conn,
         course_instance.course_id,
         user_id,
     )
     .await?;
+    redact_review_flags_on_course(&mut conn, user.id, course_instance.course_id, &mut res).await?;
 
     token.authorized_ok(web::Json(res))
 }

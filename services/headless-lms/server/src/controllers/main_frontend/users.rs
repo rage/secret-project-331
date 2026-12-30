@@ -1,3 +1,4 @@
+use crate::domain::authorization::can_review_integrity;
 use crate::domain::mail_budget;
 use crate::domain::progress_by_platform::{self, OldVersionProgress, ProgressByPlatform};
 use crate::domain::proof_of_work::{self, ChallengePurpose};
@@ -118,8 +119,9 @@ pub async fn get_course_enrollments_for_user(
         &mut conn, *user_id,
     )
     .await?;
-    // The global progress permission already shows other users' review state.
-    res.redact_review_flags(ReviewFlagViewer::new(auth_user.id, true));
+    let can_review_others =
+        can_review_integrity(&mut conn, auth_user.id, Res::GlobalPermissions).await?;
+    res.redact_review_flags(ReviewFlagViewer::new(auth_user.id, can_review_others));
     token.authorized_ok(web::Json(res))
 }
 
@@ -902,10 +904,12 @@ pub async fn get_user_suspected_cheaters(
         Res::GlobalPermissions,
     )
     .await?;
+    let can_review_others =
+        can_review_integrity(&mut conn, auth_user.id, Res::GlobalPermissions).await?;
     let res = models::suspected_cheaters::get_suspected_cheater_info_for_user(
         &mut conn,
         *user_id,
-        ReviewFlagViewer::new(auth_user.id, true),
+        ReviewFlagViewer::new(auth_user.id, can_review_others),
     )
     .await?;
 

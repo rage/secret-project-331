@@ -13,6 +13,7 @@ use crate::{
     },
     course_modules::{self, CompletionPolicy, CompletionRequirements, CourseModule},
     courses, exams,
+    integrity_review::{RedactReviewFlags, ReviewFlagViewer},
     library::credit_registration::StudentFacingCreditRegistrationStatus,
     open_university_registration_links,
     prelude::*,
@@ -762,8 +763,10 @@ pub struct ManualCompletionPreviewUser {
 }
 
 /// Gets a preview of changes that will occur to completions with the given manual completion data.
+/// A completion of `viewer_id`'s own that awaits review counts as missing.
 pub async fn get_manual_completion_result_preview(
     conn: &mut PgConnection,
+    viewer_id: Uuid,
     course_instance: &CourseInstance,
     manual_completion_request: &TeacherManualCompletionRequest,
 ) -> ModelResult<ManualCompletionPreview> {
@@ -800,13 +803,15 @@ pub async fn get_manual_completion_result_preview(
         if enrollment.is_none() {
             non_enrolled_users.push(user.clone());
         }
-        let module_completed = course_module_completions::user_has_completed_course_module(
-            conn,
-            completion.user_id,
-            manual_completion_request.course_module_id,
-        )
-        .await?;
-        if module_completed {
+        let mut existing_completions =
+            course_module_completions::get_all_by_course_module_and_user_ids(
+                conn,
+                manual_completion_request.course_module_id,
+                completion.user_id,
+            )
+            .await?;
+        existing_completions.redact_review_flags(ReviewFlagViewer::new(viewer_id, false));
+        if !existing_completions.is_empty() {
             already_completed_users.push(user);
         } else {
             first_time_completing_users.push(user);

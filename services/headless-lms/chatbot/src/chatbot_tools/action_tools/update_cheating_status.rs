@@ -53,7 +53,10 @@ impl ChatbotToolDeclaration for UpdateCheatingStatusTool {
     const NAME: &'static str = "update_cheating_status";
 
     fn offer_requirements(user_context: &ChatbotTurnContext) -> Vec<ToolRequirement> {
-        vec![ToolRequirement::on_turn(Action::Teach, user_context)]
+        vec![ToolRequirement::on_turn(
+            Action::ReviewIntegrity,
+            user_context,
+        )]
     }
 
     const CATEGORY: ToolCategory = ToolCategory::AdminSupportAcademicIntegrity;
@@ -117,7 +120,7 @@ impl ConfirmableActionTool for UpdateCheatingStatusTool {
         _user_context: &ChatbotTurnContext,
     ) -> Vec<ToolRequirement> {
         vec![ToolRequirement::on_course(
-            Action::Teach,
+            Action::ReviewIntegrity,
             arguments.course_id,
         )]
     }
@@ -173,8 +176,15 @@ impl ConfirmableActionTool for UpdateCheatingStatusTool {
         conn: &mut PgConnection,
         _app_config: &ApplicationConfiguration,
         arguments: &Self::Arguments,
-        _authorization: &ToolAuthorization<Self>,
+        authorization: &ToolAuthorization<Self>,
     ) -> ChatbotResult<(ExecutedAction, Self::Facts)> {
+        // Before any lookup, so the refusal does not tell the caller whether they have a case.
+        if authorization.acting_user_id() == arguments.user_id {
+            return Err(chatbot_err!(
+                InvalidToolArguments,
+                "Nobody can review their own case, whether or not one exists.".to_string()
+            ));
+        }
         let user = users::get_active_by_id(conn, arguments.user_id)
             .await
             .map_err(|e| {

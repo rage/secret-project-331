@@ -1,4 +1,4 @@
-use headless_lms_authorization::Action;
+use headless_lms_authorization::{Action, Resource, can_review_integrity};
 use headless_lms_utils::cache::Cache;
 use std::str::FromStr;
 
@@ -260,8 +260,9 @@ impl ChatbotTool for UserOverviewTool {
     ) -> ChatbotResult<Self> {
         let base_url = app_config.base_url.trim_end_matches('/').to_string();
         let user_id = arguments.user_id;
-        // The global progress permission the tool requires already shows other users' review state.
-        let review_flag_viewer = ReviewFlagViewer::new(user_context.user_id, true);
+        let can_review_others =
+            can_review_integrity(conn, user_context.user_id, Resource::GlobalPermissions).await?;
+        let review_flag_viewer = ReviewFlagViewer::new(user_context.user_id, can_review_others);
         let user_detail = user_details::get_user_details_by_user_id(conn, user_id)
             .await
             .map_err(|e| {

@@ -2552,7 +2552,7 @@
     "/api/v0/main-frontend/course-modules/{course_module_id}/course-module-completion": {
       "get": {
         "tags": ["course_modules"],
-        "summary": "GET `/api/v0/main-frontend/course-modules/{course_module_id}/course-module-completion`\n\nGets users's best completion for the course.",
+        "summary": "GET `/api/v0/main-frontend/course-modules/{course_module_id}/course-module-completion`\n\nGets the user's best completion for the course module, or null when they have none they may see.",
         "operationId": "getCourseModuleCompletion",
         "parameters": [
           {

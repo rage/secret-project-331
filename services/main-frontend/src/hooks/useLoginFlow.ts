@@ -5,6 +5,7 @@ import { useContext, useEffect, useState } from "react"
 
 import useUserResearchConsentQuery from "@/hooks/useUserResearchConsentQuery"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
+import { isAppApiError } from "@/shared-module/common/errors/AppApiError"
 import {
   postAuthLogin,
   postAuthVerifyEmail,
@@ -23,7 +24,8 @@ export interface UseLoginFlowReturn {
   step: LoginStep
   credentialsError: boolean
   verificationError: string | null
-  error: string | null
+  /** Shown with `ErrorNotice`. */
+  error: unknown
   isSubmittingCredentials: boolean
   isSubmittingVerification: boolean
   submitCredentials: (email: string, password: string) => Promise<void>
@@ -40,7 +42,7 @@ export const useLoginFlow = (onComplete: () => void, t: TFunction): UseLoginFlow
   const [step, setStep] = useState<LoginStep>({ step: "credentials" })
   const [credentialsError, setCredentialsError] = useState(false)
   const [verificationError, setVerificationError] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [verificationToken, setVerificationToken] = useState<string | null>(null)
 
   const getUserConsent = useUserResearchConsentQuery()
@@ -115,7 +117,8 @@ export const useLoginFlow = (onComplete: () => void, t: TFunction): UseLoginFlow
         throw e
       }
       console.error("failed to login: ", e)
-      setError(t("failed-to-authenticate"))
+      const isRateLimited = isAppApiError(e) && e.status === 429
+      setError(isRateLimited ? e : t("failed-to-authenticate"))
     }
   }
 

@@ -76,7 +76,7 @@ const Login: React.FC = () => {
           }
         >
           {/* oxlint-disable-next-line i18next/no-literal-string -- ErrorNotice enum value */}
-          {error && <ErrorNotice error={error} density="compact" />}
+          {Boolean(error) && <ErrorNotice error={error} density="compact" />}
           <CredentialsForm
             onSubmit={submitCredentials}
             error={credentialsError}
@@ -85,7 +85,7 @@ const Login: React.FC = () => {
           />
         </AuthCard>
       ) : (
-        error && <ErrorNotice error={error} />
+        Boolean(error) && <ErrorNotice error={error} />
       )}
 
       <Dialog

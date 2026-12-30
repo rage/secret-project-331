@@ -1839,7 +1839,7 @@
   "exam-time-running-out-soon-help-text": "Less than 10 minutes remaining. Please make sure you have submitted all exercises. Don't leave this to the last minute!",
   "exam-time-to-complete_one": "You have {{count}} minute to complete the exam after starting",
   "exam-time-to-complete_other": "You have {{count}} minutes to complete the exam after starting",
-  "exam-time-up": "Your time has run out and the exam is now closed. Come back to see the results after {{ ends-at }}.",
+  "exam-time-up": "Your exam has ended, and you can no longer answer. Come back to see the results after {{ ends-at }}.",
   "exam-timer-has-run-out": "Time has run out and the exam is now closed.",
   "exam-to-duplicate": "Exam to duplicate",
   "exam-unmet-chapters": "Chapters where you don't meet the requirement yet: {{chapters}}.",

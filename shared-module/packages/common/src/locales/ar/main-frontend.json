@@ -2104,7 +2104,7 @@
   "exam-time-to-complete_other": "لديك {{count}} دقيقة لإكمال الامتحان بعد البدء",
   "exam-time-to-complete_two": "لديك دقيقتان لإكمال الامتحان بعد البدء",
   "exam-time-to-complete_zero": "لديك {{count}} دقيقة لإكمال الامتحان بعد البدء",
-  "exam-time-up": "لقد انتهى وقتك والامتحان مغلق الآن. عد لرؤية النتائج بعد {{ ends-at }}.",
+  "exam-time-up": "لقد انتهى امتحانك ولم يعد بإمكانك الإجابة. عد لرؤية النتائج بعد {{ ends-at }}.",
   "exam-timer-has-run-out": "انتهى الوقت والامتحان مغلق الآن.",
   "exam-to-duplicate": "امتحان للنسخ",
   "exam-unmet-chapters": "الفصول التي لم تستوفِ فيها الشرط بعد: {{chapters}}.",

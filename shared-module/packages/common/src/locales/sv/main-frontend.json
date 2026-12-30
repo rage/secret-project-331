@@ -1828,7 +1828,7 @@
   "exam-time-to-complete": "Du har {{ time-minutes }} minuter på dig att slutföra examen efter att du har startat",
   "exam-time-to-complete_one": "Du har {{count}} minut på dig att slutföra provet efter att du har startat",
   "exam-time-to-complete_other": "Du har {{count}} minuter på dig att slutföra provet efter att du har startat",
-  "exam-time-up": "Din tid är ute och examen är nu stängd. Kom tillbaka för att se resultaten efter {{ ends-at }}.",
+  "exam-time-up": "Ditt prov är avslutat och du kan inte längre svara. Kom tillbaka för att se resultaten efter {{ ends-at }}.",
   "exam-timer-has-run-out": "Tiden är ute och examen är nu stängd.",
   "exam-to-duplicate": "Prov att duplicera",
   "exam-unmet-chapters": "Kapitel där du inte uppfyller kravet än: {{chapters}}.",

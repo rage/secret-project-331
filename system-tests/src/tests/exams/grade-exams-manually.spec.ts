@@ -174,14 +174,14 @@ test("Grade exams manually", async ({}) => {
     "http://project-331.local/org/uh-cs/exams/fee8bb0c-8629-477c-86eb-1785005143ae",
   )
   await expect(
-    student1Page.getByText("Your time has run out and the exam is now closed"),
+    student1Page.getByText("Your exam has ended, and you can no longer answer"),
   ).toBeVisible()
 
   await student2Page.goto(
     "http://project-331.local/org/uh-cs/exams/fee8bb0c-8629-477c-86eb-1785005143ae",
   )
   await expect(
-    student2Page.getByText("Your time has run out and the exam is now closed"),
+    student2Page.getByText("Your exam has ended, and you can no longer answer"),
   ).toBeVisible()
 
   // Publish grading results

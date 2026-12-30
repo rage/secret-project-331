@@ -1814,7 +1814,7 @@
   "exam-time-to-complete": "Du har {{ time-minutes }} minutter på å fullføre eksamen etter å ha startet",
   "exam-time-to-complete_one": "Du har {{count}} minutt på å fullføre eksamen etter at du har startet",
   "exam-time-to-complete_other": "Du har {{count}} minutter på å fullføre eksamen etter at du har startet",
-  "exam-time-up": "Tiden er ute og eksamen er nå lukket. Kom tilbake for å se resultatene etter {{ ends-at }}.",
+  "exam-time-up": "Eksamenen din er avsluttet, og du kan ikke lenger svare. Kom tilbake for å se resultatene etter {{ ends-at }}.",
   "exam-timer-has-run-out": "Tiden er ute og eksamen er nå lukket.",
   "exam-to-duplicate": "Eksamen som skal dupliseres",
   "exam-unmet-chapters": "Kapitler der du ikke oppfyller kravet ennå: {{chapters}}.",

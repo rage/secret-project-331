@@ -42,6 +42,8 @@ pub type UserCourseStateTool = ToolProperties<UserCourseStateState>;
 
 pub struct UserCourseStateState {
     output: UserCourseStateOutput,
+    /// Whether the person asking may see which of this student's completions await review.
+    sees_review_state: bool,
     base_url: String,
     user_id: Uuid,
     course_id: Uuid,
@@ -334,6 +336,15 @@ impl ChatbotTool for UserCourseStateTool {
         } else {
             None
         };
+        let review_flag_viewer = ReviewFlagViewer::new(
+            user_context.user_id,
+            can_review_integrity(
+                conn,
+                user_context.user_id,
+                Resource::Course(arguments.course_id),
+            )
+            .await?,
+        );
         let completions = if arguments.facets.iter().any(|f| {
             matches!(
                 f,
@@ -348,16 +359,7 @@ impl ChatbotTool for UserCourseStateTool {
                 arguments.user_id,
             )
             .await?;
-            let can_review_others = can_review_integrity(
-                conn,
-                user_context.user_id,
-                Resource::Course(arguments.course_id),
-            )
-            .await?;
-            completions.redact_review_flags(ReviewFlagViewer::new(
-                user_context.user_id,
-                can_review_others,
-            ));
+            completions.redact_review_flags(review_flag_viewer);
             Some(completions)
         } else {
             None
@@ -376,13 +378,7 @@ impl ChatbotTool for UserCourseStateTool {
                         )
                     })?;
                     UserCourseStateFacetValue::Completions(
-                        completions_facet(
-                            conn,
-                            arguments.user_id,
-                            arguments.course_id,
-                            completions,
-                        )
-                        .await?,
+                        completions_facet(conn, arguments.course_id, completions).await?,
                     )
                 }
                 UserCourseStateFacet::Submissions => {
@@ -464,6 +460,7 @@ impl ChatbotTool for UserCourseStateTool {
                     course_name: course.name.clone(),
                     facets,
                 },
+                sees_review_state: review_flag_viewer.sees_review_state_of(arguments.user_id),
                 base_url,
                 user_id: arguments.user_id,
                 course_id: arguments.course_id,
@@ -506,17 +503,32 @@ impl ChatbotTool for UserCourseStateTool {
             );
         }
 
+        // Said whether or not a review is pending: a note that came and went would give it away.
+        if !self.state.sees_review_state
+            && (facets.contains_key(UserCourseStateFacet::Completions.wire_name())
+                || facets.contains_key(UserCourseStateFacet::Certificates.wire_name()))
+        {
+            notes.push(
+                "The person you are talking to does not have access to this student's review state, so \
+                needs_to_be_reviewed is always false and modules_blocked_by_pending_review always empty here. \
+                Neither says whether a review is pending; say that you cannot tell if asked. If the student does not \
+                see a completion or certificate that is listed here, refer them to a teacher of the course.".to_string(),
+            );
+        }
+
         if let Some(UserCourseStateFacetValue::Completions(completions)) =
             facets.get(UserCourseStateFacet::Completions.wire_name())
         {
-            notes.push(
+            if self.state.sees_review_state {
+                notes.push(
                 "needs_to_be_reviewed and anything derived from it is internal: it silently blocks certificates and \
                 grade visibility, and the student must never learn it exists - explain effects (\"the completion is \
                 still being processed\") without the cause. The user-status-summary page above does show this \
                 needs-review state (with a banner) to staff, so that page is where an admin can confirm the \
                 blocked-certificate cause directly; the no-cause-to-student rule above only governs what you tell \
                 the student.".to_string(),
-            );
+                );
+            }
             if completions
                 .raw_completions
                 .iter()
@@ -635,9 +647,8 @@ impl ChatbotTool for UserCourseStateTool {
         {
             notes.push(
                 "certificates.configurations lists only single-module (\"default\") certificate configurations - an \
-                empty array does not mean the course has no certificate. modules_blocked_by_pending_review is the \
-                internal cause (a pending suspected-cheater review) and must never be told to the student; \
-                missing_module_completions is the safe, student-explainable list. generated_certificates empty does \
+                empty array does not mean the course has no certificate. missing_module_completions is the safe, \
+                student-explainable list. generated_certificates empty does \
                 not mean generation failed - certificates are only created when the student explicitly clicks \
                 generate, nothing generates them automatically; empty plus eligible: true means they can download it \
                 now. verification_id both verifies and grants access to the certificate image - only share it with \
@@ -645,6 +656,12 @@ impl ChatbotTool for UserCourseStateTool {
                 link it: render its validation_url as a markdown link on the certificate itself instead of pasting \
                 the URL as text. That page both proves the certificate is genuine and shows its image.".to_string(),
             );
+            if self.state.sees_review_state {
+                notes.push(
+                    "modules_blocked_by_pending_review is the internal cause (a pending suspected-cheater review) and \
+                    must never be told to the student.".to_string(),
+                );
+            }
             let certificates_search_url = search_url(
                 base_url,
                 &format!(
@@ -770,14 +787,15 @@ struct RawCompletion {
     completion_registration_attempt_date: Option<DateTime<Utc>>,
 }
 
+/// `raw` must already be redacted for the person asking: the statuses follow from it, so a hidden
+/// review cannot show as a contradiction between the two lists.
 async fn completions_facet(
     conn: &mut PgConnection,
-    user_id: Uuid,
     course_id: Uuid,
     raw: &[CourseModuleCompletion],
 ) -> ChatbotResult<CompletionsFacet> {
     let module_completion_statuses =
-        progressing::get_user_module_completion_statuses_for_course(conn, user_id, course_id)
+        progressing::get_module_completion_statuses_for_completions(conn, course_id, raw.to_vec())
             .await?;
     let raw_completions = raw
         .iter()
@@ -1216,10 +1234,21 @@ async fn certificates_facet(
 
     let mut configurations_json = Vec::new();
     for configuration in &configurations {
+        // The database check leaves out held completions even where the person asking may not learn
+        // of the hold, so the completions shown to them count as well.
         let eligible = configuration
             .requirements
-            .has_user_completed_all_requirements(conn, user_id)
-            .await?;
+            .course_module_ids
+            .iter()
+            .all(|module_id| {
+                raw_completions
+                    .iter()
+                    .any(|c| c.course_module_id == *module_id && !c.needs_to_be_reviewed)
+            })
+            || configuration
+                .requirements
+                .has_user_completed_all_requirements(conn, user_id)
+                .await?;
         let mut missing_module_completions = Vec::new();
         // A completion can exist but still be withheld from certificate eligibility because it
         // needs_to_be_reviewed (e.g. a suspected-cheater flag) - surfaced here separately so

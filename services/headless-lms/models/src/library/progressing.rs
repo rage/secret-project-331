@@ -1011,17 +1011,26 @@ pub async fn get_user_module_completion_statuses_for_course(
     user_id: Uuid,
     course_id: Uuid,
 ) -> ModelResult<Vec<UserModuleCompletionStatus>> {
+    let completions =
+        course_module_completions::get_all_by_course_id_and_user_id(conn, course_id, user_id)
+            .await?;
+    get_module_completion_statuses_for_completions(conn, course_id, completions).await
+}
+
+/// The statuses that follow from `completions`, one user's completions on the course. Pass them
+/// redacted when the statuses are shown beside them, so that the two agree. For the student's own
+/// view, use [`get_user_module_completion_statuses_for_course`].
+pub async fn get_module_completion_statuses_for_completions(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    completions: Vec<CourseModuleCompletion>,
+) -> ModelResult<Vec<UserModuleCompletionStatus>> {
     let course = courses::get_course(conn, course_id).await?;
     let course_modules = course_modules::get_by_course_id(conn, course_id).await?;
 
-    let course_module_completions_raw =
-        course_module_completions::get_all_by_course_id_and_user_id(conn, course_id, user_id)
-            .await?;
-
-    let completions_by_module: HashMap<Uuid, Vec<CourseModuleCompletion>> =
-        course_module_completions_raw
-            .into_iter()
-            .into_group_map_by(|c| c.course_module_id);
+    let completions_by_module: HashMap<Uuid, Vec<CourseModuleCompletion>> = completions
+        .into_iter()
+        .into_group_map_by(|c| c.course_module_id);
     // A completion that still needs review (e.g. because the student was auto-flagged as a
     // suspected cheater) is hidden from the student, as if it did not exist yet, so a flagged
     // student cannot infer from the API that they are under suspicion.

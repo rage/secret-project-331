@@ -75,27 +75,21 @@ pub struct PlatformEndpoints {
     pub issuer: String,
     pub client_id: String,
     pub auth_login_url: String,
-    pub auth_token_url: String,
+    /// `None` if the platform takes no scores.
+    pub auth_token_url: Option<String>,
 }
 
 impl LtiPlatformRegistration {
     /// The endpoints, or an error while the registration waits for the platform. An active
     /// registration always has them.
     pub fn endpoints(&self) -> ModelResult<PlatformEndpoints> {
-        match (
-            &self.issuer,
-            &self.client_id,
-            &self.auth_login_url,
-            &self.auth_token_url,
-        ) {
-            (Some(issuer), Some(client_id), Some(auth_login_url), Some(auth_token_url)) => {
-                Ok(PlatformEndpoints {
-                    issuer: issuer.clone(),
-                    client_id: client_id.clone(),
-                    auth_login_url: auth_login_url.clone(),
-                    auth_token_url: auth_token_url.clone(),
-                })
-            }
+        match (&self.issuer, &self.client_id, &self.auth_login_url) {
+            (Some(issuer), Some(client_id), Some(auth_login_url)) => Ok(PlatformEndpoints {
+                issuer: issuer.clone(),
+                client_id: client_id.clone(),
+                auth_login_url: auth_login_url.clone(),
+                auth_token_url: self.auth_token_url.clone(),
+            }),
             _ => Err(model_err!(
                 PreconditionFailed,
                 "The platform registration is not finished".to_string()

@@ -386,7 +386,7 @@
   "registration-token-audience": "Tunnisteen yleisö (audience, valinnainen)",
   "registration-token-audience-help": "Vain jos alusta odottaa muuta kuin käyttöoikeustunnisteen URL-osoitetta.",
   "registration-token-url": "Käyttöoikeustunnisteen URL",
-  "registration-token-url-help": "Myöntäjän, todennuspyynnön URL-osoitteen ja tämän osoitteen palvelimilla ei saa olla muiden ylläpitämiä sivuja tai skriptejä. Jos arvosanapalvelu on eri palvelimella, lisää se kohtaan Muut sallitut osoitteet.",
+  "registration-token-url-help": "Myöntäjän, todennuspyynnön URL-osoitteen ja tämän osoitteen palvelimilla ei saa olla muiden ylläpitämiä sivuja tai skriptejä. Jos arvosanapalvelu on eri palvelimella, lisää se kohtaan Muut sallitut osoitteet. Jätä tyhjäksi, jos alusta ei ota vastaan pisteitä.",
   "registration-tool-url": "Työkalun osoite (target link URI)",
   "registration-tools-off": "Ulkoiset työkalut eivät ole käytössä tällä sivustolla.",
   "report-mode-change": "Vaihda ilmoitettava tieto",

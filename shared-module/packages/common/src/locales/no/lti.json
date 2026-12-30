@@ -386,7 +386,7 @@
   "registration-token-audience": "Tokenmottaker (valgfritt)",
   "registration-token-audience-help": "Bare hvis plattformen forventer noe annet enn URL-en for tilgangstoken.",
   "registration-token-url": "URL for tilgangstoken",
-  "registration-token-url-help": "Utstederen, URL-en for autentiseringsforespørsel og denne adressen må være på verter som ikke leverer sider eller skript fra andre. Hvis karaktertjenesten er på en annen vert, legger du den til under Andre tillatte adresser.",
+  "registration-token-url-help": "Utstederen, URL-en for autentiseringsforespørsel og denne adressen må være på verter som ikke leverer sider eller skript fra andre. Hvis karaktertjenesten er på en annen vert, legger du den til under Andre tillatte adresser. La feltet stå tomt hvis plattformen ikke tar imot poeng.",
   "registration-tool-url": "Verktøyets adresse (target link URI)",
   "registration-tools-off": "Eksterne verktøy er ikke i bruk på dette nettstedet.",
   "report-mode-change": "Endre hva som rapporteres",

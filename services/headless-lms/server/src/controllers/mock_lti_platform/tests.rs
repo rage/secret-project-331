@@ -278,7 +278,10 @@ async fn a_launch_validates_with_the_seeded_registration() {
     assert_eq!(registration.id, MOCK_PLATFORM_REGISTRATION_ID);
     let endpoints = registration.endpoints().unwrap();
     assert_eq!(local(&endpoints.auth_login_url), format!("{ROOT}/auth"));
-    assert_eq!(local(&endpoints.auth_token_url), format!("{ROOT}/token"));
+    assert_eq!(
+        local(endpoints.auth_token_url.as_deref().unwrap()),
+        format!("{ROOT}/token")
+    );
     assert!(
         lti_platform_deployments::get_by_registration_and_deployment_id(
             tx.as_mut(),

@@ -365,6 +365,16 @@ impl PlatformClient {
         }
 
         let endpoints = registration.endpoints()?;
+        let unusable = |message: &str| {
+            RequestError::Failed(RequestFailure {
+                cause: FailureCause::Platform,
+                message: message.to_string(),
+                http_status: None,
+            })
+        };
+        let token_url = endpoints
+            .auth_token_url
+            .ok_or_else(|| unusable("The platform has no access token URL"))?;
         let now = Utc::now();
         let assertion = self.signer.sign(&ClientAssertionClaims {
             jwt: JwtClaims {
@@ -373,7 +383,7 @@ impl PlatformClient {
                     registration
                         .token_audience
                         .clone()
-                        .unwrap_or_else(|| endpoints.auth_token_url.clone()),
+                        .unwrap_or_else(|| token_url.clone()),
                 ),
                 azp: None,
                 exp: (now + ASSERTION_LIFETIME).timestamp(),
@@ -404,13 +414,8 @@ impl PlatformClient {
             max_response_bytes: MAX_TOKEN_RESPONSE_BYTES,
             body_problem: |body| TokenResponse::parse(body).err(),
         };
-        let url = Url::parse(&endpoints.auth_token_url).map_err(|_| {
-            RequestError::Failed(RequestFailure {
-                cause: FailureCause::Platform,
-                message: "The address of the token endpoint is not valid".to_string(),
-                http_status: None,
-            })
-        })?;
+        let url = Url::parse(&token_url)
+            .map_err(|_| unusable("The address of the token endpoint is not valid"))?;
         let response = self.send(registration.id, &url, request, None).await?;
         // Scores need another scope, so a platform that does not allow this one still works. If it refuses
         // the client itself, the scores' own token shows that.

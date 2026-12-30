@@ -1,3 +1,6 @@
+-- The last statements lock exercises while the foreign keys already block writes to users and courses.
+SET LOCAL lock_timeout = '5s';
+
 CREATE TYPE lti_role AS ENUM (
   'tool',
   'platform'
@@ -80,7 +83,7 @@ CREATE TABLE lti_platform_registrations (
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   deleted_at TIMESTAMP WITH TIME ZONE,
-  CONSTRAINT lti_platform_registrations_endpoints_check CHECK (num_nonnulls(issuer, client_id, auth_login_url, auth_token_url) IN (0, 4)),
+  CONSTRAINT lti_platform_registrations_endpoints_check CHECK (num_nonnulls(issuer, client_id, auth_login_url) IN (0, 3) AND (auth_token_url IS NULL OR issuer IS NOT NULL)),
   CONSTRAINT lti_platform_registrations_active_check CHECK (state <> 'active' OR (issuer IS NOT NULL AND num_nonnulls(jwks_url, public_key_pem) > 0)),
   CONSTRAINT lti_platform_registrations_link_check CHECK (num_nonnulls(registration_link_digest, registration_link_expires_at) IN (0, 2))
 );
@@ -95,7 +98,7 @@ COMMENT ON COLUMN lti_platform_registrations.state IS 'Only an active registrati
 COMMENT ON COLUMN lti_platform_registrations.issuer IS 'The platform''s issuer, compared exactly. Null until the platform has answered a dynamic registration.';
 COMMENT ON COLUMN lti_platform_registrations.client_id IS 'The client id the platform gave this app. Null like issuer.';
 COMMENT ON COLUMN lti_platform_registrations.auth_login_url IS 'The platform''s OIDC authentication endpoint. Null like issuer.';
-COMMENT ON COLUMN lti_platform_registrations.auth_token_url IS 'The platform''s access token endpoint. Null like issuer.';
+COMMENT ON COLUMN lti_platform_registrations.auth_token_url IS 'The platform''s access token endpoint. Null like issuer, and for a platform that takes no scores.';
 COMMENT ON COLUMN lti_platform_registrations.token_audience IS 'The aud of client assertions, for platforms that want another value than auth_token_url.';
 COMMENT ON COLUMN lti_platform_registrations.jwks_url IS 'Where the other system publishes its public keys.';
 COMMENT ON COLUMN lti_platform_registrations.public_key_pem IS 'A pasted public key. Used instead of jwks_url when both are set.';

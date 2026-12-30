@@ -53,6 +53,8 @@ struct LaunchForm {
     /// Sent instead of a token when the platform refuses the login.
     error: Option<String>,
     error_description: Option<String>,
+    /// Sent only by LTI 1.1 and older, which have no state. In LTI 1.3 the version is in the token.
+    lti_version: Option<String>,
 }
 
 /**
@@ -117,7 +119,14 @@ async fn accept(
     jwks: &JwksClient,
     log: &mut LaunchLog,
 ) -> LtiResult<AcceptedLaunch> {
-    let state = form.state.ok_or(LtiErrorCode::StateMissing)?;
+    let Some(state) = form.state else {
+        return Err(match form.lti_version {
+            Some(version) => LtiErrorCode::UnsupportedVersion.because(format!(
+                "The platform sent a launch of the version {version}"
+            )),
+            None => LtiErrorCode::StateMissing.into(),
+        });
+    };
     // Spends the state whatever comes next, so nothing can be tried twice with it.
     let login = take_login(store, &state, log).await?;
     if !is_same_browser(request, &state) {
@@ -157,7 +166,10 @@ async fn open(
     } = accepted.launch;
     log.claims = Some(redacted_claims);
     let launch_id = log.record_accepted(&mut tx).await?;
-    let ticket = store
+    // Before the write to Redis, because simultaneous launches of the link wait for its row.
+    tx.commit().await?;
+
+    store
         .put_pending_launch(&PendingLaunch {
             launch_id,
             registration_id: accepted.registration.id,
@@ -170,10 +182,7 @@ async fn open(
             platform_name: accepted.registration.name,
             identity,
         })
-        .await?;
-    tx.commit().await?;
-
-    Ok(ticket)
+        .await
 }
 
 /// Logs a refused login or launch and shows the learner why. Over [`UNPROVEN_REFUSAL_LIMITS`] the

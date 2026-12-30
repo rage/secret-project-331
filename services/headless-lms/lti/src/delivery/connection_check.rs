@@ -25,7 +25,7 @@ pub enum LtiConnectionCheckOutcome {
     Works,
     /// No launch has told an address that may be used.
     NotCaptured,
-    /// There is an address, but the platform offered no scope to read it.
+    /// The platform has no access token URL, or offered no scope to read the address.
     NotOffered,
     /// The platform answered no.
     Refused,
@@ -105,6 +105,14 @@ pub async fn check_connection(
 ) -> LtiResult<LtiConnectionCheck> {
     let client = &client.ignoring_pauses();
     match registration.endpoints() {
+        Ok(endpoints) if endpoints.auth_token_url.is_none() => {
+            let not_offered = LtiServiceCheck::of(LtiConnectionCheckOutcome::NotOffered);
+            return Ok(LtiConnectionCheck {
+                is_complete: true,
+                token: not_offered.clone(),
+                line_items: not_offered,
+            });
+        }
         Ok(_) => {}
         Err(err) if matches!(err.error_type(), ModelErrorType::PreconditionFailed) => {
             let not_tried = LtiServiceCheck::of(LtiConnectionCheckOutcome::NotCaptured);

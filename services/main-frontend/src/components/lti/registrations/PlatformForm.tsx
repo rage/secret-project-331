@@ -62,8 +62,7 @@ const PlatformForm: React.FC<Props> = ({ form, isSaving, isDraft, onSubmit }) =>
             control={control}
             label={t("registration-token-url")}
             description={t("registration-token-url-help")}
-            isRequired
-            rules={rules.url}
+            rules={rules.optionalUrl}
           />
           <TextField
             name="token_audience"

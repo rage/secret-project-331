@@ -672,6 +672,12 @@ async fn a_launch_without_its_own_login_is_refused() {
         let answer = browser.send(request).await;
         refused(&answer, LtiErrorCode::StateMissing).await;
     }
+    let older = launch().set_form([
+        ("lti_message_type", "basic-lti-launch-request"),
+        ("lti_version", "LTI-1p0"),
+    ]);
+    let answer = browser.send(older).await;
+    refused(&answer, LtiErrorCode::UnsupportedVersion).await;
 
     // Another browser has a login of its own, but not this one.
     let other = app.guest();

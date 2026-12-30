@@ -82,15 +82,15 @@ Open the tool's **View configuration details** and copy:
 1. Open `https://<this site>/manage/lti/platforms` and choose **Add platform**.
 2. Fill in:
 
-| Field here                 | Value from Moodle              |
-| -------------------------- | ------------------------------ |
-| Name                       | A name teachers will recognize |
-| Issuer                     | Platform ID                    |
-| Client ID                  | Client ID                      |
-| Authentication request URL | Authentication request URL     |
-| Access token URL           | Access token URL               |
-| Token audience             | Leave empty                    |
-| Key set URL (JWKS)         | Public keyset URL              |
+| Field here                 | Value from Moodle                                                 |
+| -------------------------- | ----------------------------------------------------------------- |
+| Name                       | A name teachers will recognize                                    |
+| Issuer                     | Platform ID                                                       |
+| Client ID                  | Client ID                                                         |
+| Authentication request URL | Authentication request URL                                        |
+| Access token URL           | Access token URL. Leave empty for a platform that takes no scores |
+| Token audience             | Leave empty                                                       |
+| Key set URL (JWKS)         | Public keyset URL                                                 |
 
 3. Save. A platform added by hand is active at once.
 4. On the platform's page, under **Deployments**, add the Deployment ID. Launches fail without it.

@@ -386,7 +386,7 @@
   "registration-token-audience": "Tokenmottagare (valfritt)",
   "registration-token-audience-help": "Endast om plattformen förväntar sig något annat än URL:en för åtkomsttoken.",
   "registration-token-url": "URL för åtkomsttoken",
-  "registration-token-url-help": "Utfärdaren, URL:en för autentiseringsbegäran och den här adressen måste finnas på värdar som inte tillhandahåller andra personers sidor eller skript. Om betygstjänsten finns på en annan värd, lägg till den under Andra tillåtna adresser.",
+  "registration-token-url-help": "Utfärdaren, URL:en för autentiseringsbegäran och den här adressen måste finnas på värdar som inte tillhandahåller andra personers sidor eller skript. Om betygstjänsten finns på en annan värd, lägg till den under Andra tillåtna adresser. Lämna tomt om plattformen inte tar emot poäng.",
   "registration-tool-url": "Verktygets adress (target link URI)",
   "registration-tools-off": "Externa verktyg används inte på den här webbplatsen.",
   "report-mode-change": "Ändra vad som rapporteras",

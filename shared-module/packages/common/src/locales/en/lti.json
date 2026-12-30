@@ -386,7 +386,7 @@
   "registration-token-audience": "Token audience (optional)",
   "registration-token-audience-help": "Only if the platform expects something other than the access token URL.",
   "registration-token-url": "Access token URL",
-  "registration-token-url-help": "The issuer, the authentication request URL and this address must be on hosts that serve no pages or scripts of other people. If the grade service is on another host, add it under Other allowed addresses.",
+  "registration-token-url-help": "The issuer, the authentication request URL and this address must be on hosts that serve no pages or scripts of other people. If the grade service is on another host, add it under Other allowed addresses. Leave this empty if the platform takes no scores.",
   "registration-tool-url": "Tool URL (target link URI)",
   "registration-tools-off": "External tools are not in use on this site.",
   "report-mode-change": "Change what is reported",

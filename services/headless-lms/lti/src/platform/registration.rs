@@ -112,11 +112,13 @@ pub fn checked_platform(
         platform.auth_login_url.as_deref(),
         targets,
     )?;
-    require_url(
-        "Access token URL",
-        platform.auth_token_url.as_deref(),
-        targets,
-    )?;
+    if platform.auth_token_url.is_some() {
+        require_url(
+            "Access token URL",
+            platform.auth_token_url.as_deref(),
+            targets,
+        )?;
+    }
     require_one_key(
         platform.jwks_url.as_deref(),
         platform.public_key_pem.as_deref(),
@@ -336,6 +338,14 @@ mod tests {
         assert_eq!(
             checked_platform(typed, AllowedTargets::PublicHttps),
             Ok(platform())
+        );
+        let takes_no_scores = NewLtiPlatformRegistration {
+            auth_token_url: None,
+            ..platform()
+        };
+        assert_eq!(
+            checked_platform(takes_no_scores.clone(), AllowedTargets::PublicHttps),
+            Ok(takes_no_scores)
         );
         let typed = NewLtiToolRegistration {
             login_url: " https://tool.example.com/login\n".to_string(),

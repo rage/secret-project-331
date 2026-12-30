@@ -277,25 +277,26 @@ describe("describeChapterRow", () => {
     expect(row.stateText).toBe("Completion requirement not met")
   })
 
-  it("treats a chapter as not open before its opening time and says when it opens", () => {
-    const now = new Date("2026-12-01T12:00:00Z")
-    const upcoming = { ...perChapter, opens_at: "2026-12-24T10:00:00Z", pending_review_count: 0 }
-    expect(chapterAvailability(upcoming, "open", now)).toBe("notOpen")
-    expect(chapterAvailability({ opens_at: "2026-11-01T10:00:00Z" }, "open", now)).toBe("open")
-    expect(chapterAvailability(upcoming, "closed", now)).toBe("closed")
-    expect(chapterAvailability(upcoming, "locked", now)).toBe("locked")
-    const [note] = describeChapterRow(upcoming, "notOpen", null, false, enT, "en").notes
-    expect(note?.text).toMatch(
-      /^Not open yet\. Opens on 2026-12-24 \d{2}:\d{2}:\d{2} UTC[+-]\d{2}:\d{2}/,
-    )
-  })
-
   describe("a chapter that is not open", () => {
     beforeEach(() => {
       jest.useFakeTimers().setSystemTime(new Date("2026-12-01T12:00:00Z"))
     })
     afterEach(() => {
       jest.useRealTimers()
+    })
+
+    it("treats a chapter as not open before its opening time and says when it opens", () => {
+      const upcoming = { ...perChapter, opens_at: "2026-12-24T10:00:00Z", pending_review_count: 0 }
+      expect(chapterAvailability(upcoming, "open", new Date())).toBe("notOpen")
+      expect(chapterAvailability({ opens_at: "2026-11-01T10:00:00Z" }, "open", new Date())).toBe(
+        "open",
+      )
+      expect(chapterAvailability(upcoming, "closed", new Date())).toBe("closed")
+      expect(chapterAvailability(upcoming, "locked", new Date())).toBe("locked")
+      const [note] = describeChapterRow(upcoming, "notOpen", null, false, enT, "en").notes
+      expect(note?.text).toMatch(
+        /^Not open yet\. Opens on 2026-12-24 \d{2}:\d{2}:\d{2} UTC[+-]\d{2}:\d{2}/,
+      )
     })
 
     it("does not give a past opening time", () => {

@@ -27,7 +27,7 @@ use secrecy::SecretString;
 use serde_json::json;
 use sqlx::{PgConnection, Pool, Postgres};
 use tracing::info;
-use uuid::Uuid;
+use uuid::{Uuid, uuid};
 
 use crate::{
     domain::models_requests,
@@ -57,27 +57,27 @@ pub struct LanguageVersionSet {
 pub const LANGUAGE_VERSION_SETS: [LanguageVersionSet; 4] = [
     LanguageVersionSet {
         label: "problems",
-        organization_id: Uuid::from_u128(0x11489d0d_a24c_4be4_a1d8_885741002b27),
-        finnish_course_id: Uuid::from_u128(0x8ef160e5_895c_41ee_b4a1_4b98a7054edb),
-        review_page_id: Uuid::from_u128(0xed01ac2d_b122_4e4c_b113_f1e20344b0e6),
+        organization_id: uuid!("11489d0d-a24c-4be4-a1d8-885741002b27"),
+        finnish_course_id: uuid!("8ef160e5-895c-41ee-b4a1-4b98a7054edb"),
+        review_page_id: uuid!("ed01ac2d-b122-4e4c-b113-f1e20344b0e6"),
     },
     LanguageVersionSet {
         label: "join",
-        organization_id: Uuid::from_u128(0x8d3b0241_1392_4758_ba0d_3acf20c4424f),
-        finnish_course_id: Uuid::from_u128(0x8ec3d906_0231_49dd_9f54_5be70b52c3a5),
-        review_page_id: Uuid::from_u128(0x263d6954_faf3_44f9_9f00_0c640c363f6b),
+        organization_id: uuid!("8d3b0241-1392-4758-ba0d-3acf20c4424f"),
+        finnish_course_id: uuid!("8ec3d906-0231-49dd-9f54-5be70b52c3a5"),
+        review_page_id: uuid!("263d6954-faf3-44f9-9f00-0c640c363f6b"),
     },
     LanguageVersionSet {
         label: "split",
-        organization_id: Uuid::from_u128(0x4397b00d_ba9b_46f0_ad9e_11f2fd2b7bf4),
-        finnish_course_id: Uuid::from_u128(0x586fa030_e93a_4264_91ad_6c1bfd9c0bdb),
-        review_page_id: Uuid::from_u128(0x89ab1b7d_f42d_4ffe_8123_9560923119c1),
+        organization_id: uuid!("4397b00d-ba9b-46f0-ad9e-11f2fd2b7bf4"),
+        finnish_course_id: uuid!("586fa030-e93a-4264-91ad-6c1bfd9c0bdb"),
+        review_page_id: uuid!("89ab1b7d-f42d-4ffe-8123-9560923119c1"),
     },
     LanguageVersionSet {
         label: "admin",
-        organization_id: Uuid::from_u128(0x5554cd8f_e99e_4351_85f9_89d6fe1696d5),
-        finnish_course_id: Uuid::from_u128(0x261fe65f_c1dc_4dd7_b01b_10b440646803),
-        review_page_id: Uuid::from_u128(0x83f90419_8b19_428e_aa44_7872cfdc62cb),
+        organization_id: uuid!("5554cd8f-e99e-4351-85f9-89d6fe1696d5"),
+        finnish_course_id: uuid!("261fe65f-c1dc-4dd7-b01b-10b440646803"),
+        review_page_id: uuid!("83f90419-8b19-428e-aa44-7872cfdc62cb"),
     },
 ];
 

@@ -3,6 +3,7 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { usePasteLink } from "@/hooks/usePasteLink"
+import { Button } from "@/shared-module/components/components/Button"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { linesByFilepath } from "@/util/citedLines"
@@ -16,7 +17,6 @@ import GradingFeedback from "./GradingFeedback"
 import GradingSummary, { type AnswerSource, hasFullPoints } from "./GradingSummary"
 import ModelSolution from "./ModelSolution"
 import PasteHelp from "./PasteHelp"
-import { linkCss } from "./sectionStyles"
 import SourceFiles from "./SourceFiles"
 import SubmissionTabs from "./SubmissionTabs"
 
@@ -41,6 +41,8 @@ interface Props {
   onRetryModelSolution: () => void
   createPaste: () => Promise<PasteLink>
   removePaste: (pasteId: string) => Promise<void>
+  /** Asks the parent to download an answer file, by its id. */
+  downloadAnswer: (fileId: string) => void
 }
 
 /**
@@ -53,6 +55,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   onRetryModelSolution,
   createPaste,
   removePaste,
+  downloadAnswer,
 }) => {
   const { t } = useTranslation()
   const pasteLink = usePasteLink(createPaste, removePaste, state.submitted_archive_id)
@@ -68,12 +71,14 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
     )
   }, [feedbackJson, submittedFiles])
 
-  const downloadLink = state.submitted_archive_url !== null && (
-    <p className={downloadCss}>
-      <a className={linkCss} href={state.submitted_archive_url}>
+  const archiveId = state.submitted_archive_id
+  // The host downloads through its own link; a missing one means the viewer may not download.
+  const downloadLink = state.submitted_archive_download_url !== null && archiveId !== null && (
+    <div className={downloadCss}>
+      <Button variant="secondary" onPress={() => downloadAnswer(archiveId)}>
         {t("download-answer-files")}
-      </a>
-    </p>
+      </Button>
+    </div>
   )
 
   const hasShownFiles = filesShownFor(submittedFiles, state.public_spec).length > 0
@@ -82,7 +87,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
     notice = t("submission-no-files")
   } else if (submitted.status === "unreadable") {
     notice =
-      state.submitted_archive_url === null
+      state.submitted_archive_download_url === null
         ? t("submission-unreadable")
         : `${t("submission-unreadable")} ${t("submission-download-instead")}`
   }
@@ -116,14 +121,14 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
             label={t("answer-files")}
             citedLines={citedLines}
           />
-          {source === "vscode" && downloadLink}
+          {downloadLink}
         </>
       )}
       <GradingSummary grading={state.grading} source={source} />
       <GradingFeedback grading={state.grading} />
       {offersHelp && (
         // oxlint-disable-next-line i18next/no-literal-string -- status name
-        <PasteHelp answerSaveStatus="saved" pasteLink={pasteLink} />
+        <PasteHelp pasteLink={pasteLink} />
       )}
     </>
   )

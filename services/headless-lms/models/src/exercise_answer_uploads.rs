@@ -60,6 +60,86 @@ FROM UNNEST($1::uuid []) AS t(file_upload_id)
     Ok(())
 }
 
+/// Marks freshly bound uploads as made with the proof-of-work challenge whose signature has
+/// `proof_digest`, so only an answer that spends that challenge can name them until it is spent or
+/// expires at `proof_expires_at`.
+pub async fn await_answer_proof(
+    conn: &mut PgConnection,
+    file_upload_ids: &[Uuid],
+    proof_digest: &[u8],
+    proof_expires_at: DateTime<Utc>,
+) -> ModelResult<()> {
+    sqlx::query!(
+        "
+UPDATE exercise_answer_uploads
+SET awaiting_answer_proof_digest = $2,
+  awaiting_answer_proof_expires_at = $3
+WHERE file_upload_id = ANY($1)
+",
+        file_upload_ids,
+        proof_digest,
+        proof_expires_at
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// Whether any of the requested uploads still waits for an unexpired, unspent challenge other than
+/// the one whose signature has `proof_digest`. Checks the spend itself, because
+/// [`settle_answer_proof`] frees only the uploads the spending answer names.
+pub async fn is_any_awaiting_another_answer_proof(
+    conn: &mut PgConnection,
+    file_upload_ids: &[Uuid],
+    proof_digest: &[u8],
+) -> ModelResult<bool> {
+    let is_awaiting = sqlx::query_scalar!(
+        r#"
+SELECT EXISTS (
+    SELECT 1
+    FROM exercise_answer_uploads
+    WHERE file_upload_id = ANY($1)
+      AND deleted_at IS NULL
+      AND awaiting_answer_proof_digest <> $2
+      AND awaiting_answer_proof_expires_at > NOW()
+      AND NOT EXISTS (
+        SELECT 1
+        FROM altcha_spent_challenges
+        WHERE signature_digest = awaiting_answer_proof_digest
+      )
+  ) AS "is_awaiting!"
+"#,
+        file_upload_ids,
+        proof_digest
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(is_awaiting)
+}
+
+/// Clears the pending challenge of those of `file_upload_ids` made with the challenge whose
+/// signature has `proof_digest`, once that challenge is spent. Returns how many were cleared.
+pub async fn settle_answer_proof(
+    conn: &mut PgConnection,
+    file_upload_ids: &[Uuid],
+    proof_digest: &[u8],
+) -> ModelResult<u64> {
+    let result = sqlx::query!(
+        "
+UPDATE exercise_answer_uploads
+SET awaiting_answer_proof_digest = NULL,
+  awaiting_answer_proof_expires_at = NULL
+WHERE file_upload_id = ANY($1)
+  AND awaiting_answer_proof_digest = $2
+",
+        file_upload_ids,
+        proof_digest
+    )
+    .execute(conn)
+    .await?;
+    Ok(result.rows_affected())
+}
+
 /// The requested uploads that belong to this exercise and user, soft-deleted ones included.
 ///
 /// Rows bound to another exercise or another user are deliberately not returned: to the caller

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 
 import type { LanguageVersionCourse, SuggestionSureness } from "@/generated/api/types.generated"
 import useLanguageName from "@/shared-module/common/hooks/useLanguageName"
-import { Badge, Button, Select, Table, TONE } from "@/shared-module/components"
+import { Badge, Button, Select, Table, type TableColumnDef, TONE } from "@/shared-module/components"
 
 import { ALIGN_END } from "./constants"
 import {
@@ -20,6 +20,12 @@ import {
   rowChangesLinks,
 } from "./matchRows"
 import { hintCss, mutedCss, SurenessBadge } from "./shared"
+
+const COLUMN_ID = {
+  REFERENCE: "reference",
+  HOW_SURE: "howSure",
+  ACTIONS: "actions",
+} as const
 
 // An AI pick overruled the position heuristic, so it is the one to check first.
 const SURENESS_ORDER: SuggestionSureness[] = ["ai_suggestion", "unsure", "likely", "very_sure"]
@@ -113,15 +119,18 @@ const CounterpartMatchTable: React.FC<Props> = ({
         : {})}
       columns={[
         {
+          id: COLUMN_ID.REFERENCE,
           header: languageName(referenceCourse.language_code),
-          cell: (row) => row.label,
-          minWidth: "12rem",
+          cell: ({ row }) => row.original.label,
+          meta: { minWidth: "12rem" },
         },
-        ...courses.map((course) => ({
+        ...courses.map((course): TableColumnDef<MatchRow> => ({
+          id: `language-${course.id}`,
           header: languageName(course.language_code),
-          minWidth: "14rem",
-          cell: (row: MatchRow) => {
-            const counterpart = row.counterparts.find((item) => item.courseId === course.id)
+          cell: ({ row }) => {
+            const counterpart = row.original.counterparts.find(
+              (item) => item.courseId === course.id,
+            )
             if (!counterpart) {
               return null
             }
@@ -132,7 +141,7 @@ const CounterpartMatchTable: React.FC<Props> = ({
             return (
               <div className={selectCellCss}>
                 <Select
-                  name={`picks.${row.id}.${course.id}`}
+                  name={`picks.${row.original.id}.${course.id}`}
                   control={control}
                   label={languageName(course.language_code)}
                   options={options}
@@ -141,26 +150,32 @@ const CounterpartMatchTable: React.FC<Props> = ({
               </div>
             )
           },
+          meta: { minWidth: "14rem" },
         })),
         {
+          id: COLUMN_ID.HOW_SURE,
           header: t("language-versions-how-sure"),
-          nowrap: true,
-          cell: (row) => {
-            const least = rowSureness(row)
+          cell: ({ row }) => {
+            const least = rowSureness(row.original)
             if (least?.sureness) {
               return <SurenessBadge sureness={least.sureness} reason={least.reason} />
             }
-            if (!row.counterparts.some((counterpart) => counterpart.suggestedId !== null)) {
+            if (
+              !row.original.counterparts.some((counterpart) => counterpart.suggestedId !== null)
+            ) {
               return <span className={hintCss}>{t("language-versions-no-suggestion")}</span>
             }
             return null
           },
+          meta: { nowrap: true },
         },
         {
-          header: <span className={mutedCss}>{t("language-versions-column-actions")}</span>,
-          align: ALIGN_END,
-          nowrap: true,
-          cell: (row) => <RowActions row={row} control={control} onAccept={onAccept} />,
+          id: COLUMN_ID.ACTIONS,
+          header: () => <span className={mutedCss}>{t("language-versions-column-actions")}</span>,
+          cell: ({ row }) => (
+            <RowActions row={row.original} control={control} onAccept={onAccept} />
+          ),
+          meta: { align: ALIGN_END, nowrap: true },
         },
       ]}
     />

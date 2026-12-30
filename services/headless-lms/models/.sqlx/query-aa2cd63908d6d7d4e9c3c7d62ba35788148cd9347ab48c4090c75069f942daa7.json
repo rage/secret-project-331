@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO teacher_newsletter_items (\n    course_id,\n    period_start,\n    period_end,\n    exercise_submitters_count_period,\n    completed_course_count_period,\n    started_course_count_period,\n    flagged_cheaters_count_period,\n    flagged_cheaters_count_total,\n    unread_feedback_count_period,\n    unread_feedback_count_total,\n    proposal_count_period,\n    proposal_count_total\n  )\nVALUES (\n    $1,\n    $2,\n    $3,\n    $4,\n    $5,\n    $6,\n    $7,\n    $8,\n    $9,\n    $10,\n    $11,\n    $12\n  )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aa2cd63908d6d7d4e9c3c7d62ba35788148cd9347ab48c4090c75069f942daa7"
+}

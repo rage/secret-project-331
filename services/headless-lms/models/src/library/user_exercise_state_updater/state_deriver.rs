@@ -1239,6 +1239,7 @@ mod tests {
                 ai_policy: CourseAiPolicy::NotSet,
                 course_material_ai_instructions: None,
                 chapter_unlock_rule: ChapterUnlockRule::LockPrevious,
+                exercise_numbering: crate::courses::ExerciseNumbering::Off,
             }
         }
 

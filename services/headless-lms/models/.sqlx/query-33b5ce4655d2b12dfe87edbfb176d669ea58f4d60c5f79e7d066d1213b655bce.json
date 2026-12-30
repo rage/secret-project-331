@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT (started_at AT TIME ZONE 'Europe/Helsinki')::date AS \"day!\",\n  caller AS \"caller!: SisuCaller\",\n  COUNT(*) AS \"call_count!\",\n  COUNT(*) FILTER (WHERE NOT succeeded) AS \"failed_count!\"\nFROM sisu_api_calls\nWHERE started_at >= now() - make_interval(days => $1)\n  AND deleted_at IS NULL\nGROUP BY 1, 2\nORDER BY 1, 2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "caller!: SisuCaller",
+        "type_info": {
+          "Custom": {
+            "name": "sisu_caller",
+            "kind": {
+              "Enum": [
+                "background",
+                "course_descriptions",
+                "chatbot"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "sisu_api_calls",
+            "name": "caller"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "call_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "failed_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "33b5ce4655d2b12dfe87edbfb176d669ea58f4d60c5f79e7d066d1213b655bce"
+}

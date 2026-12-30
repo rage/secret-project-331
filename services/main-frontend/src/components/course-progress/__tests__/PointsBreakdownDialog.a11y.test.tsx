@@ -5,7 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { axe, toHaveNoViolations } from "jest-axe"
 
-import type { ChapterPointsBreakdown } from "@/generated/course-material-api/types.generated"
+import type {
+  ChapterPointsBreakdown,
+  CourseExerciseNumbers,
+} from "@/generated/course-material-api/types.generated"
 
 import PointsBreakdownButton from "../PointsBreakdownButton"
 import type { PointsBreakdownScope } from "../PointsBreakdownDialog"
@@ -33,11 +36,25 @@ jest.mock("react-i18next", () => {
 })
 
 const mockGetBreakdown = jest.fn<Promise<ChapterPointsBreakdown[]>, [unknown]>()
+const mockGetExerciseNumbers = jest.fn<Promise<CourseExerciseNumbers>, [unknown]>()
 jest.mock("@/generated/course-material-api/sdk.generated", () => ({
   getCourseMaterialCourseModulePointsBreakdown: (options: unknown) => mockGetBreakdown(options),
+  getCourseMaterialExerciseNumbers: (options: unknown) => mockGetExerciseNumbers(options),
 }))
 
+const NUMBERED: CourseExerciseNumbers = {
+  exercise_numbering: "per_chapter",
+  numbers: [
+    { exercise_id: "types", chapter_number: 1, number: 1 },
+    { exercise_id: "casts", chapter_number: 1, number: 2 },
+    { exercise_id: "while", chapter_number: 1, number: 3 },
+    { exercise_id: "for", chapter_number: 1, number: 4 },
+    { exercise_id: "defaults", chapter_number: 2, number: 12 },
+  ],
+}
+
 const scope: PointsBreakdownScope = {
+  courseId: "course-1",
   courseInstanceId: "instance-1",
   courseModuleId: "module-1",
   organizationSlug: "uh-cs",
@@ -162,6 +179,8 @@ const openDialog = async () => {
 beforeEach(() => {
   mockGetBreakdown.mockReset()
   mockGetBreakdown.mockResolvedValue(chapters)
+  mockGetExerciseNumbers.mockReset()
+  mockGetExerciseNumbers.mockResolvedValue({ exercise_numbering: "off", numbers: [] })
 })
 
 describe("points breakdown", () => {
@@ -245,6 +264,25 @@ describe("points breakdown", () => {
     link.addEventListener("click", (event) => event.preventDefault())
     fireEvent.click(link)
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
+  it("shows each exercise's place on its page when the course numbers no exercises", async () => {
+    renderCard()
+    const dialog = await openDialog()
+    const [, loops] = within(dialog).getAllByRole("list")
+    const [, second] = within(loops as HTMLElement).getAllByRole("listitem")
+    expect(second?.textContent?.startsWith("2")).toBe(true)
+  })
+
+  it("shows the course's own exercise numbers, which continue across pages", async () => {
+    mockGetExerciseNumbers.mockResolvedValue(NUMBERED)
+    renderCard()
+    const dialog = await openDialog()
+    const [, loops] = within(dialog).getAllByRole("list")
+    const [, second] = within(loops as HTMLElement).getAllByRole("listitem")
+    await waitFor(() => expect(second?.textContent?.startsWith("1.4")).toBe(true))
+    const defaults = within(dialog).getByRole("link", { name: "Defaults" }).closest("li")
+    expect(defaults?.textContent?.startsWith("2.12")).toBe(true)
   })
 
   it("says so when no exercise has opened", async () => {

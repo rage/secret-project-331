@@ -6,7 +6,7 @@ const createJestConfig = nextJest({ dir: "./" })
 // Any custom config you want to pass to Jest
 const customJestConfig = {
   preset: "ts-jest",
-  testEnvironment: "<rootDir>/tests/jsdom-environment.js",
+  testEnvironment: "jsdom",
   setupFilesAfterEnv: ["<rootDir>/tests/setup-jest.js"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",

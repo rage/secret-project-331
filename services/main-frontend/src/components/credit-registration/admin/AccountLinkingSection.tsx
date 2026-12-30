@@ -6,6 +6,7 @@ import { ArrowRight } from "@vectopus/atlas-icons-react"
 import React, { useId, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import { EmailAddress } from "@/components/credit-registration/EmailAddress"
 import InlineParts from "@/components/credit-registration/InlineParts"
 import ScheduledTime from "@/components/credit-registration/ScheduledTime"
@@ -14,10 +15,7 @@ import {
   ZonedTimestamp,
 } from "@/components/credit-registration/ZonedTimestamp"
 import { getAccountLinkingStatsQueryKey } from "@/generated/api/@tanstack/react-query.generated"
-import {
-  adminDismissStudyRegistryConflict,
-  adminUnlinkStudentNumber,
-} from "@/generated/api/sdk.generated"
+import { adminDismissStudyRegistryConflict } from "@/generated/api/sdk.generated"
 import type {
   AccountLinkingCourseCode,
   AccountLinkingPresser,
@@ -34,28 +32,31 @@ import {
   creditRegistrationItemRoute,
   creditRegistrationLinkingEmailsRoute,
 } from "@/shared-module/common/utils/routes"
-import type { MenuItemDescriptor, StatTileDeltaTone, TableColumn } from "@/shared-module/components"
+import type {
+  MenuItemDescriptor,
+  StatTileDeltaTone,
+  TableColumnDef,
+} from "@/shared-module/components"
 import {
-  Card,
   Badge,
+  Button,
+  FilterChipGroup,
   Disclosure,
   Infobox,
   Link,
   Menu,
   Pagination,
   QueryResult,
+  SectionCard,
   StatTile,
   StatTileList,
   Table,
-  Stack,
-  Row,
   breakAnywhereCss,
   codeValueCss,
   metaCss,
   proseCss,
   subheadingCss,
   EmptyValue,
-  stackClassName,
 } from "@/shared-module/components"
 
 import {
@@ -64,14 +65,22 @@ import {
   BADGE_COMPACT,
   BUTTON_SECONDARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   PLAIN_DISCLOSURE,
   QUIET_REFRESH,
   SEND_FAILED,
+  SINGLE_SELECTION,
   TABLE_STACK,
   TONE,
 } from "../constants"
 import type { CreditRegistrationTFunction } from "../constants"
+import {
+  rowCss,
+  sectionCardsCss,
+  sectionCss,
+  spacedRowCss,
+  stackedCellCss,
+  subsectionCss,
+} from "../styles"
 import {
   attentionReasonLabel,
   enrolmentRouteLabel,
@@ -83,7 +92,6 @@ import {
   LINKING_STATS_WINDOW_DAYS,
   useAccountLinkingStats,
   useAdminVerifiedStudentNumbers,
-  useInvalidateAfterLinkingChange,
 } from "./adminCreditRegistrationHooks"
 import AdminLinkingCandidatesButton from "./AdminLinkingCandidatesButton"
 import {
@@ -97,14 +105,15 @@ import AdminManualLinkDialog from "./AdminManualLinkDialog"
 import AdminResendLinkingEmailDialog from "./AdminResendLinkingEmailDialog"
 import AdminSendLinkingEmailButton from "./AdminSendLinkingEmailButton"
 import { AUDIT_ACTION } from "./auditActions"
-import FacetChip from "./FacetChip"
 import FetchEnrolmentListNowButton from "./FetchEnrolmentListNowButton"
+import LikelyIgnoringBatchDialog from "./LikelyIgnoringBatchDialog"
 import LinkingEmailSendStatus from "./LinkingEmailSendStatus"
 import { moduleSubtitleParts } from "./moduleSubtitle"
 import { isUnhealthyPhase, phaseHealth, phaseHealthLabel } from "./phaseStatus"
 import { registrationsListHref } from "./registrationsListUrl"
 import StudentCell, { STUDENT_COLUMN_MIN_WIDTH } from "./StudentCell"
 import { ENGAGEMENTS, engagementLabel } from "./timelineSteps"
+import UnlinkStudentNumberAction, { UNLINK_PRESENTATION } from "./UnlinkStudentNumberAction"
 import { useHashTarget, useOpenedByLink } from "./useHashTarget"
 import { useReasonConfirmAction } from "./useReasonConfirmAction"
 
@@ -249,7 +258,7 @@ const isFetchedSincePress = (row: AccountLinkingPresser): boolean =>
 const PresserStatusCell: React.FC<{ row: AccountLinkingPresser }> = ({ row }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <Stack as="span" gap="none">
+    <span className={stackedCellCss}>
       <span>{presserStatus(t, row)}</span>
       {row.is_stuck && (
         <Link
@@ -261,7 +270,7 @@ const PresserStatusCell: React.FC<{ row: AccountLinkingPresser }> = ({ row }) =>
           <ArrowRight size={ARROW_SIZE} aria-hidden />
         </Link>
       )}
-    </Stack>
+    </span>
   )
 }
 
@@ -291,20 +300,32 @@ const PresserAction: React.FC<{ row: AccountLinkingPresser; isLinkingEnabled: bo
 const PressersSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
+  const [isBatchOpen, setIsBatchOpen] = useState(false)
   return (
-    <Card title={t("credit-registration-heading-pressers")} headingId={headingId}>
+    <SectionCard
+      title={t("credit-registration-heading-pressers")}
+      titleId={headingId}
+      actions={
+        stats.account_linking_enabled && (
+          <Button variant={BUTTON_SECONDARY} size="medium" onPress={() => setIsBatchOpen(true)}>
+            {t("credit-registration-likely-ignoring-batch-open")}
+          </Button>
+        )
+      }
+    >
+      <LikelyIgnoringBatchDialog isOpen={isBatchOpen} onClose={() => setIsBatchOpen(false)} />
       <Table
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         responsive={TABLE_STACK}
         rowKey={(row) => row.credit_registration_id}
         rows={stats.pressers}
         emptyState={t("credit-registration-admin-no-pressers")}
         columns={[
           {
+            id: COLUMN_ID.student,
             header: t("label-student"),
-            minWidth: STUDENT_COLUMN_MIN_WIDTH,
-            cell: (row) => (
+            meta: { minWidth: STUDENT_COLUMN_MIN_WIDTH },
+            cell: ({ row: { original: row } }) => (
               <StudentCell
                 row={row}
                 href={creditRegistrationItemRoute(row.credit_registration_id)}
@@ -312,34 +333,36 @@ const PressersSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats }) =>
             ),
           },
           {
+            id: COLUMN_ID.course,
             header: t("label-course"),
-            grow: true,
-            minWidth: "9rem",
-            cell: (row) => (
-              <Stack as="span" gap="none">
+            meta: { grow: true, minWidth: "9rem" },
+            cell: ({ row: { original: row } }) => (
+              <span className={stackedCellCss}>
                 <span className={breakAnywhereCss}>{row.course_name}</span>
                 <InlineParts
                   className={metaCss}
                   parts={moduleSubtitleParts(row.course_module_name, row.uh_course_code)}
                 />
-              </Stack>
+              </span>
             ),
           },
           {
+            id: COLUMN_ID.creditRegistrationPressed,
             header: t("label-credit-registration-pressed"),
-            minWidth: "7rem",
-            cell: (row) => (
-              <Stack as="span" gap="none">
+            meta: { minWidth: "7rem" },
+            cell: ({ row: { original: row } }) => (
+              <span className={stackedCellCss}>
                 <ZonedTimestamp at={row.pressed_at} />
                 <span className={metaCss}>{enrolmentRouteLabel(t, row.enrolment_route)}</span>
-              </Stack>
+              </span>
             ),
           },
           {
+            id: COLUMN_ID.enrolmentList,
             header: t("credit-registration-admin-column-enrolment-list"),
-            minWidth: "9rem",
-            cell: (row) => (
-              <Stack as="span" gap="none">
+            meta: { minWidth: "9rem" },
+            cell: ({ row: { original: row } }) => (
+              <span className={stackedCellCss}>
                 <span>
                   {t("credit-registration-admin-fetch-last")}{" "}
                   <ZonedTimestamp at={row.last_fetched_at} />
@@ -348,25 +371,26 @@ const PressersSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats }) =>
                   {t("credit-registration-admin-fetch-next")}{" "}
                   <ScheduledTime at={row.next_fetch_at} />
                 </span>
-              </Stack>
+              </span>
             ),
           },
           {
+            id: COLUMN_ID.status,
             header: t("label-status"),
-            grow: 2,
-            minWidth: "10rem",
-            cell: (row) => <PresserStatusCell row={row} />,
+            meta: { grow: 2, minWidth: "10rem" },
+            cell: ({ row: { original: row } }) => <PresserStatusCell row={row} />,
           },
           {
+            id: COLUMN_ID.actions,
             header: t("label-actions"),
-            minWidth: "6rem",
-            cell: (row) => (
+            meta: { minWidth: "6rem" },
+            cell: ({ row: { original: row } }) => (
               <PresserAction row={row} isLinkingEnabled={stats.account_linking_enabled} />
             ),
           },
         ]}
       />
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -408,55 +432,55 @@ const UnusedLinksBlock: React.FC<{ stats: AccountLinkingStats }> = ({ stats }) =
     return null
   }
   return (
-    <Stack gap="sm">
+    <div className={subsectionCss}>
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-unused-links")}
       </h3>
       <Table
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         responsive={TABLE_STACK}
         rowKey={(row) => row.id}
         rows={stats.unused_links}
         columns={[
           {
+            id: COLUMN_ID.course,
             header: t("label-course"),
-            grow: true,
-            minWidth: "12rem",
-            cell: (row) => (
-              <Stack as="span" gap="none">
+            meta: { grow: true, minWidth: "12rem" },
+            cell: ({ row: { original: row } }) => (
+              <span className={stackedCellCss}>
                 <span className={breakAnywhereCss}>{row.course_name}</span>
                 {row.uh_course_code && (
                   <code className={cx(metaCss, codeValueCss)}>{row.uh_course_code}</code>
                 )}
-              </Stack>
+              </span>
             ),
           },
           {
+            id: COLUMN_ID.sentTo,
             header: t("credit-registration-admin-column-sent-to"),
-            minWidth: "12rem",
-            cell: (row) => <EmailAddress address={row.emailed_to} />,
+            meta: { minWidth: "12rem" },
+            cell: ({ row: { original: row } }) => <EmailAddress address={row.emailed_to} />,
           },
           {
+            id: COLUMN_ID.linkAge,
             header: t("credit-registration-admin-column-link-age"),
-            minWidth: "7rem",
-            nowrap: true,
-            cell: (row) => <ZonedTimestamp at={row.claimed_at} />,
+            meta: { minWidth: "7rem", nowrap: true },
+            cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.claimed_at} />,
           },
           {
+            id: COLUMN_ID.linkExpires,
             header: t("credit-registration-admin-column-link-expires"),
-            minWidth: "8rem",
-            nowrap: true,
-            cell: (row) => <ScheduledTime at={row.expires_at} />,
+            meta: { minWidth: "8rem", nowrap: true },
+            cell: ({ row: { original: row } }) => <ScheduledTime at={row.expires_at} />,
           },
         ]}
       />
-      <Row>
+      <div className={rowCss}>
         <Link href={creditRegistrationLinkingEmailsRoute()} prefetch={false}>
           {t("credit-registration-admin-show-all-unused-links")}
         </Link>
-      </Row>
-    </Stack>
+      </div>
+    </div>
   )
 }
 
@@ -468,31 +492,33 @@ const FailureDomainsBlock: React.FC<{ stats: AccountLinkingStats }> = ({ stats }
     return null
   }
   return (
-    <Stack gap="sm">
+    <div className={subsectionCss}>
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-failure-domains")}
       </h3>
       <Table
         className={narrowTableCss}
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         rowKey={(row) => row.domain}
         rows={stats.hard_failure_domains}
         columns={[
           {
+            id: COLUMN_ID.domain,
             header: t("label-domain"),
-            grow: true,
-            cell: (row) => <code className={codeValueCss}>{row.domain}</code>,
+            meta: { grow: true },
+            cell: ({ row: { original: row } }) => (
+              <code className={codeValueCss}>{row.domain}</code>
+            ),
           },
           {
+            id: COLUMN_ID.count,
             header: t("label-count"),
-            align: ALIGN_END,
-            nowrap: true,
-            cell: (row) => row.count,
+            meta: { align: ALIGN_END, nowrap: true },
+            cell: ({ row: { original: row } }) => row.count,
           },
         ]}
       />
-    </Stack>
+    </div>
   )
 }
 
@@ -507,14 +533,10 @@ const LinkingEmailsSection: React.FC<{ stats: AccountLinkingStats; windowDays: n
   const notSentYet =
     totals.waiting_for_link_emails + totals.waiting_for_email_worker + totals.retrying
   return (
-    <Card
+    <SectionCard
       title={t("credit-registration-heading-linking-emails")}
-      headingId={headingId}
-      actions={
-        <p className={metaCss}>
-          {t("credit-registration-heading-linking-window", { days: windowDays })}
-        </p>
-      }
+      titleId={headingId}
+      meta={t("credit-registration-heading-linking-window", { days: windowDays })}
     >
       <StatTileList ariaLabel={t("credit-registration-heading-linking-emails")} size="compact">
         <StatTile label={t("credit-registration-admin-send-status-sent")} value={totals.sent} />
@@ -535,7 +557,7 @@ const LinkingEmailsSection: React.FC<{ stats: AccountLinkingStats; windowDays: n
       <FailureDomainsBlock stats={stats} />
       {stats.stale_addresses.length > 0 && <StaleAddressBlock stats={stats} />}
       <RecentLinkingEmailsBlock stats={stats} />
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -571,16 +593,16 @@ const CourseCodeFindings: React.FC<{ row: AccountLinkingCourseCode }> = ({ row }
   )
   if (!counters) {
     return unusedLinksNote ? (
-      <Stack as="span" gap="none">
+      <span className={stackedCellCss}>
         <EmptyValue />
         {unusedLinksNote}
-      </Stack>
+      </span>
     ) : (
       <EmptyValue />
     )
   }
   return (
-    <Stack as="span" gap="none">
+    <span className={stackedCellCss}>
       <span>
         {t("credit-registration-admin-found-enrolled-since", {
           count: counters.listed_person_count,
@@ -602,19 +624,14 @@ const CourseCodeFindings: React.FC<{ row: AccountLinkingCourseCode }> = ({ row }
         </span>
       )}
       {unusedLinksNote}
-    </Stack>
+    </span>
   )
 }
 
 const CourseCodeCell: React.FC<{ row: AccountLinkingCourseCode }> = ({ row }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <Stack
-      as="span"
-      gap="none"
-      id={courseCodeAnchorId(row.course_code)}
-      className={breakAnywhereCss}
-    >
+    <span id={courseCodeAnchorId(row.course_code)} className={cx(stackedCellCss, breakAnywhereCss)}>
       <code className={codeValueCss}>{row.course_code}</code>
       {row.modules.map((module) => (
         <InlineParts
@@ -624,7 +641,7 @@ const CourseCodeCell: React.FC<{ row: AccountLinkingCourseCode }> = ({ row }) =>
         />
       ))}
       {(row.is_enrolment_list_empty || row.is_fetch_failing) && (
-        <Row as="span">
+        <span className={rowCss}>
           {row.is_enrolment_list_empty && (
             <Badge tone={TONE.WARNING} size={BADGE_COMPACT}>
               {t("credit-registration-admin-enrolment-list-empty")}
@@ -635,7 +652,7 @@ const CourseCodeCell: React.FC<{ row: AccountLinkingCourseCode }> = ({ row }) =>
               {t("credit-registration-admin-fetch-failing")}
             </Badge>
           )}
-        </Row>
+        </span>
       )}
       {row.is_fetch_failing && row.last_error && (
         <span className={metaCss}>{listingErrorLabel(t, row.last_error)}</span>
@@ -646,7 +663,7 @@ const CourseCodeCell: React.FC<{ row: AccountLinkingCourseCode }> = ({ row }) =>
           <ScheduledTime at={row.retry_not_before} />
         </span>
       )}
-    </Stack>
+    </span>
   )
 }
 
@@ -658,47 +675,48 @@ const CourseCodeTable: React.FC<{ rows: AccountLinkingCourseCode[]; labelledBy: 
   return (
     <Table
       labelledBy={labelledBy}
-      density={DENSITY_COMPACT}
       responsive={TABLE_STACK}
       rowKey={(row) => row.course_code}
       rows={rows}
       emptyState={t("credit-registration-admin-no-roster-codes")}
       columns={[
         {
+          id: COLUMN_ID.courseCode,
           header: t("credit-registration-admin-column-course-code"),
-          grow: true,
-          minWidth: "10rem",
-          cell: (row) => <CourseCodeCell row={row} />,
+          meta: { grow: true, minWidth: "10rem" },
+          cell: ({ row: { original: row } }) => <CourseCodeCell row={row} />,
         },
         {
+          id: COLUMN_ID.pressedWaiting,
           header: t("credit-registration-admin-column-pressed-waiting"),
-          align: ALIGN_END,
-          minWidth: "7rem",
-          cell: (row) => row.pressed_waiting_count,
+          meta: { align: ALIGN_END, minWidth: "7rem" },
+          cell: ({ row: { original: row } }) => row.pressed_waiting_count,
         },
         {
+          id: COLUMN_ID.lastFetched,
           header: t("credit-registration-admin-column-last-fetched"),
-          minWidth: "9rem",
-          nowrap: true,
-          cell: (row) => <ZonedTimestamp at={row.last_fetched_at} />,
+          meta: { minWidth: "9rem", nowrap: true },
+          cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.last_fetched_at} />,
         },
         {
+          id: COLUMN_ID.nextFetch,
           header: t("credit-registration-admin-column-next-fetch"),
-          minWidth: "9rem",
-          cell: (row) => (
-            <Stack as="span" gap="none">
+          meta: { minWidth: "9rem" },
+          cell: ({ row: { original: row } }) => (
+            <span className={stackedCellCss}>
               <ScheduledTime at={row.next_fetch_at} />
               {row.fetch_requested_at && (
                 <span className={metaCss}>{t("credit-registration-admin-fetch-requested")}</span>
               )}
-            </Stack>
+            </span>
           ),
         },
         {
+          id: COLUMN_ID.onEnrolmentList,
           header: t("credit-registration-admin-column-on-enrolment-list"),
-          minWidth: "7rem",
+          meta: { minWidth: "7rem" },
           // Counts a person once per implementation they enrolled on, unlike the findings.
-          cell: (row) =>
+          cell: ({ row: { original: row } }) =>
             row.last_listed_person_count === null || row.last_listed_person_count === undefined ? (
               <EmptyValue />
             ) : (
@@ -708,14 +726,18 @@ const CourseCodeTable: React.FC<{ rows: AccountLinkingCourseCode[]; labelledBy: 
             ),
         },
         {
+          id: COLUMN_ID.whatHappened,
           header: t("credit-registration-admin-column-what-happened"),
-          minWidth: "14rem",
-          cell: (row) => <CourseCodeFindings row={row} />,
+          meta: { minWidth: "14rem" },
+          cell: ({ row: { original: row } }) => <CourseCodeFindings row={row} />,
         },
         {
+          id: COLUMN_ID.actions,
           header: t("label-actions"),
-          minWidth: "6rem",
-          cell: (row) => <FetchEnrolmentListNowButton courseCode={row.course_code} />,
+          meta: { minWidth: "6rem" },
+          cell: ({ row: { original: row } }) => (
+            <FetchEnrolmentListNowButton courseCode={row.course_code} />
+          ),
         },
       ]}
     />
@@ -743,7 +765,7 @@ const CourseCodesSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats })
     others.some((row) => courseCodeAnchorId(row.course_code) === hash),
   )
   return (
-    <Card title={t("credit-registration-heading-course-codes")} headingId={headingId}>
+    <SectionCard title={t("credit-registration-heading-course-codes")} titleId={headingId}>
       {active.length > 0 && <CourseCodeTable rows={active} labelledBy={headingId} />}
       {others.length > 0 && (
         <Disclosure
@@ -758,7 +780,7 @@ const CourseCodesSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats })
           <CourseCodeTable rows={others} labelledBy={othersHeadingId} />
         </Disclosure>
       )}
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -772,78 +794,74 @@ const OtherWaitingStudentsSection: React.FC<{ stats: AccountLinkingStats }> = ({
     return null
   }
   return (
-    <Card as="section">
-      <Disclosure
-        title={
-          <span id={headingId}>
-            {t("credit-registration-heading-other-waiting-students", { count: total })}
-          </span>
-        }
-        variant={PLAIN_DISCLOSURE}
-      >
-        <Stack>
-          {rows.length < total && (
-            <p className={metaCss}>
-              {t("credit-registration-admin-waiting-students-shown", {
-                shown: rows.length,
-                total,
-              })}
-            </p>
-          )}
-          <Table
-            labelledBy={headingId}
-            density={DENSITY_COMPACT}
-            responsive={TABLE_STACK}
-            rowKey={(row) => row.credit_registration_id}
-            rows={rows}
-            columns={[
-              {
-                header: t("label-student"),
-                minWidth: STUDENT_COLUMN_MIN_WIDTH,
-                cell: (row) => (
-                  <StudentCell
-                    row={row}
-                    href={creditRegistrationItemRoute(row.credit_registration_id)}
+    <SectionCard
+      collapsible
+      title={t("credit-registration-heading-other-waiting-students", { count: total })}
+      titleId={headingId}
+    >
+      <div className={sectionCss}>
+        {rows.length < total && (
+          <p className={metaCss}>
+            {t("credit-registration-admin-waiting-students-shown", {
+              shown: rows.length,
+              total,
+            })}
+          </p>
+        )}
+        <Table
+          labelledBy={headingId}
+          responsive={TABLE_STACK}
+          rowKey={(row) => row.credit_registration_id}
+          rows={rows}
+          columns={[
+            {
+              id: COLUMN_ID.student,
+              header: t("label-student"),
+              meta: { minWidth: STUDENT_COLUMN_MIN_WIDTH },
+              cell: ({ row: { original: row } }) => (
+                <StudentCell
+                  row={row}
+                  href={creditRegistrationItemRoute(row.credit_registration_id)}
+                />
+              ),
+            },
+            {
+              id: COLUMN_ID.course,
+              header: t("label-course"),
+              meta: { grow: true, minWidth: "12rem" },
+              cell: ({ row: { original: row } }) => (
+                <span className={stackedCellCss}>
+                  <span className={breakAnywhereCss}>{row.course_name}</span>
+                  <InlineParts
+                    className={metaCss}
+                    parts={moduleSubtitleParts(row.course_module_name, row.uh_course_code)}
                   />
-                ),
-              },
-              {
-                header: t("label-course"),
-                grow: true,
-                minWidth: "12rem",
-                cell: (row) => (
-                  <Stack as="span" gap="none">
-                    <span className={breakAnywhereCss}>{row.course_name}</span>
-                    <InlineParts
-                      className={metaCss}
-                      parts={moduleSubtitleParts(row.course_module_name, row.uh_course_code)}
-                    />
-                  </Stack>
-                ),
-              },
-              {
-                header: t("credit-registration-admin-student-activity"),
-                minWidth: "8rem",
-                cell: (row) => engagementLabel(t, row.engagement),
-              },
-              {
-                header: t("label-credit-registration-completed"),
-                minWidth: "8rem",
-                nowrap: true,
-                cell: (row) => <ZonedTimestamp at={row.completion_date} />,
-              },
-              {
-                header: t("label-credit-registration-visited-page"),
-                minWidth: "8rem",
-                nowrap: true,
-                cell: (row) =>
-                  row.last_visited_at ? <ZonedTimestamp at={row.last_visited_at} /> : null,
-              },
-            ]}
-          />
-        </Stack>
-      </Disclosure>
-    </Card>
+                </span>
+              ),
+            },
+            {
+              id: COLUMN_ID.studentActivity,
+              header: t("credit-registration-admin-student-activity"),
+              meta: { minWidth: "8rem" },
+              cell: ({ row: { original: row } }) => engagementLabel(t, row.engagement),
+            },
+            {
+              id: COLUMN_ID.creditRegistrationCompleted,
+              header: t("label-credit-registration-completed"),
+              meta: { minWidth: "8rem", nowrap: true },
+              cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.completion_date} />,
+            },
+            {
+              id: COLUMN_ID.creditRegistrationVisitedPage,
+              header: t("label-credit-registration-visited-page"),
+              meta: { minWidth: "8rem", nowrap: true },
+              cell: ({ row: { original: row } }) =>
+                row.last_visited_at ? <ZonedTimestamp at={row.last_visited_at} /> : null,
+            },
+          ]}
+        />
+      </div>
+    </SectionCard>
   )
 }
 
@@ -856,50 +874,52 @@ const RecentLinkingEmailsBlock: React.FC<{ stats: AccountLinkingStats }> = ({ st
       title={<span id={headingId}>{t("credit-registration-heading-recent-linking-emails")}</span>}
       variant={PLAIN_DISCLOSURE}
     >
-      <Stack gap="sm">
+      <div className={subsectionCss}>
         <Table
           labelledBy={headingId}
-          density={DENSITY_COMPACT}
           responsive={TABLE_STACK}
           rowKey={(row) => row.id}
           rows={stats.recent_linking_emails}
           emptyState={t("credit-registration-admin-no-linking-emails")}
           columns={[
             {
+              id: COLUMN_ID.course,
               header: t("label-course"),
-              grow: true,
-              minWidth: "10rem",
-              cell: (row) => (
-                <Stack as="span" gap="none">
+              meta: { grow: true, minWidth: "10rem" },
+              cell: ({ row: { original: row } }) => (
+                <span className={stackedCellCss}>
                   <span className={breakAnywhereCss}>{row.course_name}</span>
                   <span className={metaCss}>
                     <EmailAddress address={row.emailed_to} />
                   </span>
-                </Stack>
+                </span>
               ),
             },
             {
+              id: COLUMN_ID.creditRegistrationClaimedAt,
               header: t("label-credit-registration-claimed-at"),
-              minWidth: "8rem",
-              nowrap: true,
-              cell: (row) => <ZonedTimestamp at={row.claimed_at} />,
+              meta: { minWidth: "8rem", nowrap: true },
+              cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.claimed_at} />,
             },
             {
+              id: COLUMN_ID.creditRegistrationQueuedAt,
               header: t("label-credit-registration-queued-at"),
-              minWidth: "8rem",
-              nowrap: true,
-              cell: (row) => <ZonedTimestamp at={row.queued_at} />,
+              meta: { minWidth: "8rem", nowrap: true },
+              cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.queued_at} />,
             },
             {
+              id: COLUMN_ID.sendStatusHeader,
               header: t("credit-registration-admin-send-status-header"),
-              minWidth: "10rem",
-              cell: (row) => <LinkingEmailSendStatus report={row.send_status} />,
+              meta: { minWidth: "10rem" },
+              cell: ({ row: { original: row } }) => (
+                <LinkingEmailSendStatus report={row.send_status} />
+              ),
             },
             {
+              id: COLUMN_ID.creditRegistrationLastError,
               header: t("label-credit-registration-last-error"),
-              minWidth: "12rem",
-              nowrap: false,
-              cell: (row) =>
+              meta: { minWidth: "12rem", nowrap: false },
+              cell: ({ row: { original: row } }) =>
                 row.last_error_message ? (
                   <span className={cx(metaCss, codeValueCss)}>{row.last_error_message}</span>
                 ) : (
@@ -908,7 +928,7 @@ const RecentLinkingEmailsBlock: React.FC<{ stats: AccountLinkingStats }> = ({ st
             },
           ]}
         />
-      </Stack>
+      </div>
     </Disclosure>
   )
 }
@@ -962,7 +982,7 @@ const StaleAddressSends: React.FC<{ row: AccountLinkingStaleAddress }> = ({ row 
     // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- list-style: none makes VoiceOver drop the implicit list role
     <ul className={addressListCss} role="list">
       {row.sends.map((send, index) => (
-        <Row as="li" key={`${send.address}:${index}`}>
+        <li key={`${send.address}:${index}`} className={rowCss}>
           <span>{send.address}</span>
           {/* Only the failed send is an exception worth a pill; a sent or queued one is routine. */}
           {send.send_status === SEND_FAILED ? (
@@ -972,7 +992,7 @@ const StaleAddressSends: React.FC<{ row: AccountLinkingStaleAddress }> = ({ row 
           ) : (
             <span className={metaCss}>{sendStatusLabel(t, send.send_status)}</span>
           )}
-        </Row>
+        </li>
       ))}
     </ul>
   )
@@ -1000,10 +1020,9 @@ const StaleAddressBlock: React.FC<{ stats: AccountLinkingStats }> = ({ stats }) 
       summary={<span className={metaCss}>{stats.stale_addresses.length}</span>}
       variant={PLAIN_DISCLOSURE}
     >
-      <Stack gap="sm">
+      <div className={subsectionCss}>
         <Table
           labelledBy={headingId}
-          density={DENSITY_COMPACT}
           responsive={TABLE_STACK}
           rowKey={(row) => `${row.student_number}:${row.course_or_target_id}`}
           rows={stats.stale_addresses}
@@ -1011,41 +1030,47 @@ const StaleAddressBlock: React.FC<{ stats: AccountLinkingStats }> = ({ stats }) 
           expandableRow={(row) => <StaleAddressSends row={row} />}
           columns={[
             {
+              id: COLUMN_ID.studentNumber,
               header: t("label-student-number"),
-              minWidth: "7rem",
-              nowrap: true,
-              cell: (row) => <span className={codeValueCss}>{row.student_number}</span>,
+              meta: { minWidth: "7rem", nowrap: true },
+              cell: ({ row: { original: row } }) => (
+                <span className={codeValueCss}>{row.student_number}</span>
+              ),
             },
             {
+              id: COLUMN_ID.course,
               header: t("label-course"),
-              grow: true,
-              minWidth: "12rem",
-              cell: (row) => <span className={breakAnywhereCss}>{row.course_name}</span>,
+              meta: { grow: true, minWidth: "12rem" },
+              cell: ({ row: { original: row } }) => (
+                <span className={breakAnywhereCss}>{row.course_name}</span>
+              ),
             },
             {
+              id: COLUMN_ID.creditRegistrationAddressesTried,
               header: t("label-credit-registration-addresses-tried"),
-              minWidth: "10rem",
-              cell: (row) => addressSummary(row),
+              meta: { minWidth: "10rem" },
+              cell: ({ row: { original: row } }) => addressSummary(row),
             },
             {
+              id: COLUMN_ID.creditRegistrationLastSent,
               header: t("label-credit-registration-last-sent"),
-              minWidth: "8rem",
-              nowrap: true,
-              cell: (row) => <ZonedTimestamp at={row.last_sent_at} />,
+              meta: { minWidth: "8rem", nowrap: true },
+              cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.last_sent_at} />,
             },
             {
+              id: COLUMN_ID.actions,
               header: t("label-actions"),
-              minWidth: "5rem",
-              cell: (row) => (
+              meta: { minWidth: "5rem" },
+              cell: ({ row: { original: row } }) => (
                 <StaleAddressActions row={row} canResend={stats.account_linking_enabled} />
               ),
             },
           ]}
         />
-        <Row>
+        <div className={rowCss}>
           <AdminManualLinkButton />
-        </Row>
-      </Stack>
+        </div>
+      </div>
     </Disclosure>
   )
 }
@@ -1095,40 +1120,50 @@ const StudyRegistryConflictBlock: React.FC<{ stats: AccountLinkingStats }> = ({ 
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <Card title={t("credit-registration-heading-study-registry-conflicts")} headingId={headingId}>
+    <SectionCard
+      title={t("credit-registration-heading-study-registry-conflicts")}
+      titleId={headingId}
+    >
       <p className={cx(metaCss, proseCss)}>
         {t("credit-registration-admin-study-registry-conflicts-note")}
       </p>
       <Table<StudyRegistryStudentNumberConflict>
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         responsive={TABLE_STACK}
         rowKey={(row) => row.id}
         rows={stats.study_registry_conflicts}
         emptyState={t("credit-registration-admin-no-study-registry-conflicts")}
         columns={[
           {
+            id: COLUMN_ID.student,
             header: t("label-student"),
-            minWidth: STUDENT_COLUMN_MIN_WIDTH,
-            cell: (row) => <StudentCell row={{ ...row, email: row.user_email ?? null }} />,
+            meta: { minWidth: STUDENT_COLUMN_MIN_WIDTH },
+            cell: ({ row: { original: row } }) => (
+              <StudentCell row={{ ...row, email: row.user_email ?? null }} />
+            ),
           },
           {
+            id: COLUMN_ID.creditRegistrationReportedStudentNumber,
             header: t("label-credit-registration-reported-student-number"),
-            minWidth: "8rem",
-            nowrap: true,
-            cell: (row) => <span className={codeValueCss}>{row.reported_student_number}</span>,
+            meta: { minWidth: "8rem", nowrap: true },
+            cell: ({ row: { original: row } }) => (
+              <span className={codeValueCss}>{row.reported_student_number}</span>
+            ),
           },
           {
+            id: COLUMN_ID.course,
             header: t("label-course"),
-            grow: true,
-            minWidth: "10rem",
-            cell: (row) => <span className={breakAnywhereCss}>{row.course_name}</span>,
+            meta: { grow: true, minWidth: "10rem" },
+            cell: ({ row: { original: row } }) => (
+              <span className={breakAnywhereCss}>{row.course_name}</span>
+            ),
           },
           {
+            id: COLUMN_ID.creditRegistrationConflictingLink,
             header: t("label-credit-registration-conflicting-link"),
-            minWidth: "12rem",
-            cell: (row) => (
-              <Stack gap="none">
+            meta: { minWidth: "12rem" },
+            cell: ({ row: { original: row } }) => (
+              <div className={stackedCellCss}>
                 <span className={codeValueCss}>{row.conflicting_link_student_number}</span>
                 <InlineParts
                   className={metaCss}
@@ -1139,55 +1174,24 @@ const StudyRegistryConflictBlock: React.FC<{ stats: AccountLinkingStats }> = ({ 
                     verificationMethodLabel(t, row.conflicting_link_verified_via),
                   ]}
                 />
-              </Stack>
+              </div>
             ),
           },
           {
+            id: COLUMN_ID.creditRegistrationReportedAt,
             header: t("label-credit-registration-reported-at"),
-            minWidth: "8rem",
-            nowrap: true,
-            cell: (row) => <ZonedTimestamp at={row.created_at} />,
+            meta: { minWidth: "8rem", nowrap: true },
+            cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.created_at} />,
           },
           {
+            id: COLUMN_ID.actions,
             header: t("label-actions"),
-            minWidth: "5rem",
-            cell: (row) => <DismissConflictAction row={row} />,
+            meta: { minWidth: "5rem" },
+            cell: ({ row: { original: row } }) => <DismissConflictAction row={row} />,
           },
         ]}
       />
-    </Card>
-  )
-}
-
-const UnlinkAction: React.FC<{ verifiedStudentNumberId: string; number: string }> = ({
-  verifiedStudentNumberId,
-  number,
-}) => {
-  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
-  const invalidateAfterLinkingChange = useInvalidateAfterLinkingChange()
-  const { item, dialog } = useReasonConfirmAction({
-    auditAction: AUDIT_ACTION.UNLINK_STUDENT_NUMBER,
-    mutationFn: (fields) =>
-      adminUnlinkStudentNumber({
-        path: { verified_student_number_id: verifiedStudentNumberId },
-        body: { reason: fields.reason },
-      }),
-    // Unlinking recomputes preconditions synchronously, so registration state moves too.
-    invalidate: () => void invalidateAfterLinkingChange(),
-    buttonLabel: t("button-text-unlink"),
-    dialogTitle: t("button-text-unlink"),
-    dialogMessage: t("credit-registration-admin-unlink-warning", { number }),
-    isDestructive: true,
-  })
-
-  return (
-    <>
-      <Menu
-        aria-label={t("credit-registration-admin-row-actions", { student: number })}
-        items={[item]}
-      />
-      {dialog}
-    </>
+    </SectionCard>
   )
 }
 
@@ -1203,22 +1207,23 @@ const RecentClaimsBlock: React.FC<{
     verified_via: verifiedVia,
   })
   return (
-    <Stack gap="sm">
+    <div className={subsectionCss}>
       <QueryResult
         query={numbersQuery}
         refreshIndicator={QUIET_REFRESH}
-        contentClassName={stackClassName("sm")}
+        contentClassName={subsectionCss}
       >
         {(page) => {
           // A link made by hand rests on no address.
-          const sentToColumn: TableColumn<(typeof page.data)[number]>[] =
+          const sentToColumn: TableColumnDef<(typeof page.data)[number]>[] =
             verifiedVia === ADMIN_MANUAL
               ? []
               : [
                   {
+                    id: COLUMN_ID.sentTo,
                     header: t("credit-registration-admin-column-sent-to"),
-                    minWidth: "14rem",
-                    cell: (row) =>
+                    meta: { minWidth: "14rem" },
+                    cell: ({ row: { original: row } }) =>
                       row.verified_via_email ? (
                         <EmailAddress address={row.verified_via_email} />
                       ) : (
@@ -1227,16 +1232,15 @@ const RecentClaimsBlock: React.FC<{
                   },
                 ]
           // Only manual links carry one, so on most pages the column would be empty end to end.
-          const reasonColumn: TableColumn<(typeof page.data)[number]>[] = page.data.some(
+          const reasonColumn: TableColumnDef<(typeof page.data)[number]>[] = page.data.some(
             (row) => row.link_reason,
           )
             ? [
                 {
+                  id: COLUMN_ID.reason,
                   header: t("label-reason"),
-                  grow: true,
-                  minWidth: "14rem",
-                  nowrap: false,
-                  cell: (row) => row.link_reason ?? <EmptyValue />,
+                  meta: { grow: true, minWidth: "14rem", nowrap: false },
+                  cell: ({ row: { original: row } }) => row.link_reason ?? <EmptyValue />,
                 },
               ]
             : []
@@ -1244,37 +1248,45 @@ const RecentClaimsBlock: React.FC<{
             <>
               <Table
                 labelledBy={labelledBy}
-                density={DENSITY_COMPACT}
                 responsive={TABLE_STACK}
                 rowKey={(row) => row.id}
                 rows={page.data}
                 emptyState={t("credit-registration-admin-no-links-yet")}
                 columns={[
                   {
+                    id: COLUMN_ID.studentNumber,
                     header: t("label-student-number"),
-                    minWidth: "7rem",
-                    nowrap: true,
-                    cell: (row) => <span className={codeValueCss}>{row.student_number}</span>,
+                    meta: { minWidth: "7rem", nowrap: true },
+                    cell: ({ row: { original: row } }) => (
+                      <span className={codeValueCss}>{row.student_number}</span>
+                    ),
                   },
                   {
+                    id: COLUMN_ID.student,
                     header: t("label-student"),
-                    grow: reasonColumn.length === 0,
-                    minWidth: STUDENT_COLUMN_MIN_WIDTH,
-                    cell: (row) => <StudentCell row={{ ...row, email: row.user_email ?? null }} />,
+                    meta: { grow: reasonColumn.length === 0, minWidth: STUDENT_COLUMN_MIN_WIDTH },
+                    cell: ({ row: { original: row } }) => (
+                      <StudentCell row={{ ...row, email: row.user_email ?? null }} />
+                    ),
                   },
                   ...sentToColumn,
                   {
+                    id: COLUMN_ID.time,
                     header: t("label-time"),
-                    minWidth: "8rem",
-                    nowrap: true,
-                    cell: (row) => <ZonedTimestamp at={row.verified_at} />,
+                    meta: { minWidth: "8rem", nowrap: true },
+                    cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.verified_at} />,
                   },
                   ...reasonColumn,
                   {
+                    id: COLUMN_ID.actions,
                     header: t("label-actions"),
-                    minWidth: "5rem",
-                    cell: (row) => (
-                      <UnlinkAction verifiedStudentNumberId={row.id} number={row.student_number} />
+                    meta: { minWidth: "5rem" },
+                    cell: ({ row: { original: row } }) => (
+                      <UnlinkStudentNumberAction
+                        verifiedStudentNumberId={row.id}
+                        number={row.student_number}
+                        presentation={UNLINK_PRESENTATION.menu}
+                      />
                     ),
                   },
                 ]}
@@ -1292,7 +1304,7 @@ const RecentClaimsBlock: React.FC<{
           )
         }}
       </QueryResult>
-    </Stack>
+    </div>
   )
 }
 
@@ -1304,25 +1316,27 @@ const RecentLinksSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats })
   const totalOf = (via: StudentNumberVerificationMethod) =>
     stats.links_total_by_method.find((row) => row.verified_via === via)?.count ?? 0
   return (
-    <Card title={t("credit-registration-heading-recent-claims")} headingId={headingId}>
-      <Row>
-        {RECENT_LINK_METHODS.map((via) => (
-          <FacetChip
-            key={via}
-            label={verificationMethodLabel(t, via) ?? via}
-            count={totalOf(via)}
-            isSelected={method === via}
-            onToggle={() => setMethod(via)}
-          />
-        ))}
-      </Row>
+    <SectionCard title={t("credit-registration-heading-recent-claims")} titleId={headingId}>
+      <FilterChipGroup
+        label={t("credit-registration-heading-recent-claims")}
+        selectionMode={SINGLE_SELECTION}
+        value={method}
+        onChange={(value) =>
+          setMethod(RECENT_LINK_METHODS.find((via) => via === value) ?? RECENT_LINK_METHODS[0])
+        }
+        options={RECENT_LINK_METHODS.map((via) => ({
+          id: via,
+          label: verificationMethodLabel(t, via) ?? via,
+          count: totalOf(via),
+        }))}
+      />
       <p className={metaCss}>
         {t("credit-registration-admin-study-registry-links-total", {
           count: totalOf(STUDY_REGISTRY),
         })}
       </p>
       <RecentClaimsBlock verifiedVia={method} labelledBy={headingId} />
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -1338,7 +1352,7 @@ const AccountLinkingSection: React.FC = () => {
     <QueryResult
       query={statsQuery}
       refreshIndicator={QUIET_REFRESH}
-      contentClassName={stackClassName("2xl")}
+      contentClassName={sectionCardsCss}
     >
       {(stats) => {
         // From the response, not the request: the endpoint decides what window it measured.
@@ -1347,7 +1361,7 @@ const AccountLinkingSection: React.FC = () => {
           <>
             <HealthBanner stats={stats} />
             {stats.account_linking_since && (
-              <Row justify="between">
+              <div className={spacedRowCss}>
                 <p className={cx(metaCss, proseCss)}>
                   <Trans
                     t={t}
@@ -1356,9 +1370,16 @@ const AccountLinkingSection: React.FC = () => {
                   />
                 </p>
                 <AdminSendLinkingEmailButton />
-              </Row>
+              </div>
             )}
             <WaitingCounts stats={stats} />
+            {stats.waiting_on_old_account_count > 0 && (
+              <p className={metaCss}>
+                {t("credit-registration-admin-waiting-on-old-account", {
+                  count: stats.waiting_on_old_account_count,
+                })}
+              </p>
+            )}
             <PressersSection stats={stats} />
             <LinkingEmailsSection stats={stats} windowDays={windowDays} />
             <CourseCodesSection stats={stats} />

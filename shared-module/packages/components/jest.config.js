@@ -18,6 +18,7 @@ const customJestConfig = {
   moduleNameMapper: {
     "^@emotion/react/jsx-runtime$": "react/jsx-runtime",
     "^@emotion/react/jsx-dev-runtime$": "react/jsx-dev-runtime",
+    "^.+\\.(svg)$": "<rootDir>/__mocks__/svgComponent.tsx",
   },
 }
 

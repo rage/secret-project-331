@@ -9,6 +9,10 @@ import { Spinner } from "@/shared-module/components/components/Spinner"
 
 import { stateHintCss } from "../styles"
 
+const PRIMARY = "primary" as const
+const SECONDARY = "secondary" as const
+type TestButtonVariant = typeof PRIMARY | typeof SECONDARY
+
 /** Below this iframe width, Reset takes its own line so Run and Test never wrap. */
 const NARROW_MAX_WIDTH_PX = 479.98
 
@@ -30,12 +34,17 @@ const resetSlotCss = css`
   }
 `
 
-/** Running tests is not being unavailable: the busy Test button keeps its full contrast. */
-const busyCss = css`
-  &[aria-disabled="true"] {
-    opacity: 1;
-  }
-`
+/** Running tests is not being unavailable: the busy Test button keeps its variant's colors. */
+function busyCss(variant: TestButtonVariant) {
+  return css`
+    &[aria-disabled="true"] {
+      opacity: 1;
+      background: var(--btn-${variant}-bg);
+      border-color: var(--btn-${variant}-border);
+      color: var(--btn-${variant}-fg);
+    }
+  `
+}
 
 const afterRowCss = css`
   margin-bottom: var(--space-4);
@@ -60,7 +69,6 @@ interface ActionButtonsProps {
   onReset?: (() => void) | undefined
   resetDisabled: boolean
   testButtonRef: React.Ref<HTMLButtonElement>
-  resetButtonRef: React.Ref<HTMLButtonElement>
 }
 
 /**
@@ -76,6 +84,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = (p) => {
     : p.isRunning
       ? t("test-unavailable-while-running")
       : undefined
+  const testButtonVariant = testUnavailableReason === undefined ? PRIMARY : SECONDARY
   return (
     <div className={afterRowCss}>
       <div className={rowCss}>
@@ -94,8 +103,8 @@ export const ActionButtons: React.FC<ActionButtonsProps> = (p) => {
         {p.canTest && (
           <Button
             ref={p.testButtonRef}
-            className={cx(p.testInProgress && busyCss)}
-            variant={testUnavailableReason === undefined ? "primary" : "secondary"}
+            className={cx(p.testInProgress && busyCss(testButtonVariant))}
+            variant={testButtonVariant}
             size="medium"
             // oxlint-disable-next-line i18next/no-literal-string -- spinner tone
             icon={p.testInProgress ? <Spinner size="sm" tone="current" /> : undefined}
@@ -109,7 +118,6 @@ export const ActionButtons: React.FC<ActionButtonsProps> = (p) => {
         {p.onReset !== undefined && (
           <span className={resetSlotCss}>
             <Button
-              ref={p.resetButtonRef}
               variant="tertiary"
               size="medium"
               disabled={p.resetDisabled}

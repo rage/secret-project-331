@@ -78,6 +78,7 @@
             "kind": {
               "Enum": [
                 "pending",
+                "likely_ignoring_linking_emails",
                 "ready_to_submit",
                 "resolving_enrolment",
                 "checking_enrolment",
@@ -853,6 +854,17 @@
             "name": "credit_unit_id"
           }
         }
+      },
+      {
+        "ordinal": 70,
+        "name": "likely_ignoring_linking_email_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registrations",
+            "name": "likely_ignoring_linking_email_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -930,7 +942,8 @@
       true,
       false,
       true,
-      false
+      false,
+      true
     ]
   },
   "hash": "3675e4b59d93bd3d5ffee2dd57296b5cbc5090eaa6c5e936ed9a4880c2e25aac"

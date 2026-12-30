@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import type { ExternalGrading } from "@/generated/api/types.generated"
 import {
   Button,
+  Checkbox,
   Chip,
   NumberField,
   Select,
@@ -257,6 +258,12 @@ const ExternalCreditTargetCodeRows: React.FC = () => {
                 </div>
               </div>
             </div>
+            <Checkbox
+              name={`codes.${index}.completes_as_partial_attainment`}
+              control={control}
+              label={t("credit-registration-admin-code-partial-attainment")}
+              description={t("credit-registration-admin-code-partial-attainment-description")}
+            />
           </div>
         )
       })}

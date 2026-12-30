@@ -192,6 +192,7 @@
   "exercise-max-points": "الحد الأقصى للنقاط",
   "exercise-name": "اسم التمرين",
   "exercise-title": "التمرين",
+  "exercise-title-with-number": "تمرين {{number}}",
   "exercises-in-chapter-placeholder": "عنصر نائب للتمارين في الفصل",
   "exercises-in-chapter-placeholder-explanation": "تُوضع هذه الكتلة في الصفحة الأمامية لكل فصل، مثل /chapter-1/ لعرض والتنقل بين التمارين المختلفة داخل الفصل.",
   "expandable-content-explanation": "يحتوي هذا الجزء على عنوان أو عناوين متعددة ولكل منها محتوى يمكن توسيعه/طيه",

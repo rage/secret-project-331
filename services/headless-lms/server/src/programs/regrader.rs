@@ -46,11 +46,21 @@ pub async fn main() -> anyhow::Result<()> {
         },
         async || {
             let exercise_services_by_type =
-                models::exercise_service_info::get_upsert_all_exercise_services_by_type(
+                match models::exercise_service_info::get_upsert_all_exercise_services_by_type(
                     &mut conn,
                     models_requests::fetch_service_info,
                 )
-                .await?;
+                .await
+                {
+                    Ok(services) => services,
+                    Err(err) => {
+                        tracing::error!("Error loading exercise services: {}", err);
+                        if is_db_disconnect(&err) {
+                            conn = db_pool.acquire().await?;
+                        }
+                        return Ok(());
+                    }
+                };
             if let Err(err) = models::library::grading::fail_stale_pending_gradings(
                 &mut conn,
                 STALE_GRADING_AFTER,

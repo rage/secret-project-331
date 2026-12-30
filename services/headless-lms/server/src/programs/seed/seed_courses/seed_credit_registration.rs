@@ -12,10 +12,16 @@ use headless_lms_base::config::{
     ApplicationConfiguration, SuotarConfiguration, bool_env_false_by_default,
 };
 use headless_lms_models::library::credit_registration::enrolment_check_schedule::EnrolmentCheckSource;
+use headless_lms_models::library::credit_registration::materialize::{
+    MATERIALIZE_LIMIT, ensure_registration_rows_for_eligible_completions,
+};
+use headless_lms_models::library::credit_registration::preconditions::{
+    PRECONDITIONS_LIMIT, recompute_preconditions,
+};
 use headless_lms_models::{
     PKeyPolicy,
     course_module_completions::{self, NewCourseModuleCompletionSeed},
-    course_module_suotar_configurations::SuotarPause,
+    course_module_suotar_configurations::{self, SuotarPause},
     course_modules,
     credit_registration_account_linking_emails::{self, LinkingMailSource, NewAccountLinkingEmail},
     credit_registration_admin_actions::{
@@ -23,9 +29,13 @@ use headless_lms_models::{
         CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE, NewCreditRegistrationAdminAction,
     },
     credit_registration_enrolment_check_signals,
+    credit_registration_enrolment_routes::{
+        self, CreditRegistrationEnrolmentRoute, EnrolmentAnswers,
+    },
+    credit_registration_roster_schedules::{self, UnitScope},
     credit_registrations::{
         self, CreditRegistrationErrorCode, CreditRegistrationState, NewCreditRegistration,
-        NewRegistrationSubject, PayloadSnapshot, SubjectId, Transition,
+        NewRegistrationSubject, PayloadSnapshot, RegistrationScope, SubjectId, Transition,
     },
     external_completions::{self, ExternalCompletionFacts},
     external_credit_target_codes::{self, ExternalCreditTargetCodeConfiguration, ExternalGrading},
@@ -44,7 +54,7 @@ use headless_lms_utils::http::REQWEST_CLIENT;
 use secrecy::SecretString;
 use sqlx::{Connection, PgConnection};
 use tracing::info;
-use uuid::Uuid;
+use uuid::{Uuid, uuid};
 
 use crate::mock_suotar::fixtures::*;
 use crate::programs::seed::builder::{
@@ -59,22 +69,25 @@ use crate::programs::seed::builder::{
 use crate::programs::seed::seed_courses::CommonCourseData;
 use crate::programs::seed::seed_helpers::enroll;
 use crate::programs::seed::seed_helpers::paragraph;
+use headless_lms_models::library::sisu_catalog::fixtures::{
+    FIXTURES, HEALTHY_CODE, SHARED_ITEM_CODE,
+};
+use headless_lms_models::sisu_tracked_realisations::{self, ListedRealisation};
 
 /// The certificate detour's own course. Not in `mock_suotar::fixtures` with the others: this one
 /// never reaches Suotar, so the mock registry knows nothing about it.
-pub const CERTIFICATE_DETOUR_COURSE_ID: Uuid =
-    Uuid::from_u128(0xc5ed17ea_0010_4a5e_9e6e_c0de00000010);
+pub const CERTIFICATE_DETOUR_COURSE_ID: Uuid = uuid!("c5ed17ea-0010-4a5e-9e6e-c0de00000010");
 pub const CERTIFICATE_DETOUR_COURSE_SLUG: &str = "credit-registration-certificate-detour";
 pub const CRS_DETOUR_101: &str = "CRS-DETOUR-101";
 
 /// A study registry registrar whose key a spec can present, so the legacy pull stream is readable
 /// from a test. Every other registrar's key is random by design.
-pub const PULL_REGISTRAR_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0008_4a5e_9e6e_c0de00000008);
+pub const PULL_REGISTRAR_ID: Uuid = uuid!("c5ed17ea-0008-4a5e-9e6e-c0de00000008");
 pub const PULL_REGISTRAR_SECRET_KEY: &str = "credit-registration-system-tests-pull-registrar";
 
 /// The seeded attempt chain, by fixed id so a spec can open the detail page without searching.
-pub const SUPERSEDED_ATTEMPT_1_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0901_4a5e_9e6e_c0de00000901);
-pub const SUPERSEDED_ATTEMPT_2_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0902_4a5e_9e6e_c0de00000902);
+pub const SUPERSEDED_ATTEMPT_1_ID: Uuid = uuid!("c5ed17ea-0901-4a5e-9e6e-c0de00000901");
+pub const SUPERSEDED_ATTEMPT_2_ID: Uuid = uuid!("c5ed17ea-0902-4a5e-9e6e-c0de00000902");
 
 /// Linking tokens for `suotar-account-linking.spec.ts`, seeded rather than mailed.
 ///
@@ -109,31 +122,29 @@ pub const LINKING_TOKEN_CONFLICT: &str = concat!(
 
 /// The mooc.fi handler courses the seeded external credit targets register, as the mock mooc.fi
 /// keys its completions on them.
-pub const MOOCFI_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0011_4a5e_9e6e_c0de00000011);
+pub const MOOCFI_COURSE_ID: Uuid = uuid!("c5ed17ea-0011-4a5e-9e6e-c0de00000011");
 /// Tier 2 earns the intermediate code, tier 3 the advanced one as well; tier 1 earns none.
-pub const MOOCFI_TIERED_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0012_4a5e_9e6e_c0de00000012);
-pub const MOOCFI_PAUSED_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0013_4a5e_9e6e_c0de00000013);
+pub const MOOCFI_TIERED_COURSE_ID: Uuid = uuid!("c5ed17ea-0012-4a5e-9e6e-c0de00000012");
+pub const MOOCFI_PAUSED_COURSE_ID: Uuid = uuid!("c5ed17ea-0013-4a5e-9e6e-c0de00000013");
 /// Graded numerically, unlike the other pass/fail targets.
-pub const MOOCFI_GRADED_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0014_4a5e_9e6e_c0de00000014);
+pub const MOOCFI_GRADED_COURSE_ID: Uuid = uuid!("c5ed17ea-0014-4a5e-9e6e-c0de00000014");
 
-pub const MOOCFI_TARGET_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0a01_4a5e_9e6e_c0de00000a01);
-pub const MOOCFI_TIERED_TARGET_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0a02_4a5e_9e6e_c0de00000a02);
+pub const MOOCFI_TARGET_ID: Uuid = uuid!("c5ed17ea-0a01-4a5e-9e6e-c0de00000a01");
+pub const MOOCFI_TIERED_TARGET_ID: Uuid = uuid!("c5ed17ea-0a02-4a5e-9e6e-c0de00000a02");
 /// Enabled but paused, with one completion and ledger row nothing may move, which also makes its
 /// cutoff fixed.
-pub const MOOCFI_PAUSED_TARGET_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0a04_4a5e_9e6e_c0de00000a04);
-pub const MOOCFI_GRADED_TARGET_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0a05_4a5e_9e6e_c0de00000a05);
-pub const MOOCFI_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b01_4a5e_9e6e_c0de00000b01);
-pub const MOOCFI_TIER_2_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b02_4a5e_9e6e_c0de00000b02);
+pub const MOOCFI_PAUSED_TARGET_ID: Uuid = uuid!("c5ed17ea-0a04-4a5e-9e6e-c0de00000a04");
+pub const MOOCFI_GRADED_TARGET_ID: Uuid = uuid!("c5ed17ea-0a05-4a5e-9e6e-c0de00000a05");
+pub const MOOCFI_CODE_ID: Uuid = uuid!("c5ed17ea-0b01-4a5e-9e6e-c0de00000b01");
+pub const MOOCFI_TIER_2_CODE_ID: Uuid = uuid!("c5ed17ea-0b02-4a5e-9e6e-c0de00000b02");
 /// Waits for [`MOOCFI_TIER_2_CODE_ID`] in Sisu, which [`CRS_MOOCFI_TIER_2_OLD`] also counts as.
-pub const MOOCFI_TIER_3_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b03_4a5e_9e6e_c0de00000b03);
-pub const MOOCFI_PAUSED_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b04_4a5e_9e6e_c0de00000b04);
-pub const MOOCFI_GRADED_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b05_4a5e_9e6e_c0de00000b05);
+pub const MOOCFI_TIER_3_CODE_ID: Uuid = uuid!("c5ed17ea-0b03-4a5e-9e6e-c0de00000b03");
+pub const MOOCFI_PAUSED_CODE_ID: Uuid = uuid!("c5ed17ea-0b04-4a5e-9e6e-c0de00000b04");
+pub const MOOCFI_GRADED_CODE_ID: Uuid = uuid!("c5ed17ea-0b05-4a5e-9e6e-c0de00000b05");
 /// The paused target's completion on mooc.fi. A spec must seed the mock with it before syncing, or
 /// the sync marks the row removed upstream.
-pub const MOOCFI_PAUSED_COMPLETION_ID: Uuid =
-    Uuid::from_u128(0xc5ed17ea_0a11_4a5e_9e6e_c0de00000a11);
-pub const MOOCFI_PAUSED_REGISTRATION_ID: Uuid =
-    Uuid::from_u128(0xc5ed17ea_0a21_4a5e_9e6e_c0de00000a21);
+pub const MOOCFI_PAUSED_COMPLETION_ID: Uuid = uuid!("c5ed17ea-0a11-4a5e-9e6e-c0de00000a11");
+pub const MOOCFI_PAUSED_REGISTRATION_ID: Uuid = uuid!("c5ed17ea-0a21-4a5e-9e6e-c0de00000a21");
 
 /// Every seeded target's cutoff. Fixed rather than relative to the seed, so a spec's dates fall on
 /// the side of it they mean to whenever the database was seeded.
@@ -274,6 +285,8 @@ pub async fn seed_credit_registration(
     .await?;
     seed_states_course(&mut conn, app_config, org, teacher_user_id, &students).await?;
     seed_retry_course(&mut conn, app_config, org, teacher_user_id, &students).await?;
+    seed_sisu_setup_course(&mut conn, app_config, org, teacher_user_id).await?;
+    seed_look_into_courses(&mut conn, app_config, org, teacher_user_id).await?;
 
     info!("inserting credit registration completions");
     for lane in &LANE_COMPLETIONS {
@@ -749,6 +762,164 @@ async fn seed_admin_course(
     Ok(())
 }
 
+/// One of the look-into courses, and the accounts on it stuck waiting for a student number.
+struct LookIntoCourse {
+    name: &'static str,
+    slug: &'static str,
+    course_id: Uuid,
+    course_code: &'static str,
+    /// The people the course's enrollment list holds in the mock registry.
+    listed_person_count: i32,
+    /// Address, first name and last name of each stuck account.
+    stuck_accounts: &'static [(&'static str, &'static str, &'static str)],
+}
+
+const LOOK_INTO_COURSES: [LookIntoCourse; 3] = [
+    LookIntoCourse {
+        name: "Credit registration look into",
+        slug: LOOK_INTO_COURSE_SLUG,
+        course_id: LOOK_INTO_COURSE_ID,
+        course_code: CRS_LOOK_101,
+        listed_person_count: 1,
+        stuck_accounts: &[
+            (
+                "look-into-not-enrolled@example.com",
+                "Zzyzx",
+                "Lookintonotenrolled",
+            ),
+            ("look-into-old-account@example.com", "Zzyzx", "Lookintoold"),
+        ],
+    },
+    LookIntoCourse {
+        name: "Credit registration look into linking",
+        slug: LOOK_INTO_LINKING_COURSE_SLUG,
+        course_id: LOOK_INTO_LINKING_COURSE_ID,
+        course_code: CRS_LOOK_LINK_101,
+        listed_person_count: 1,
+        stuck_accounts: &[("look-into-linking@example.com", "Zzyzx", "Lookintolinking")],
+    },
+    LookIntoCourse {
+        name: "Credit registration look into bulk",
+        slug: LOOK_INTO_BULK_COURSE_SLUG,
+        course_id: LOOK_INTO_BULK_COURSE_ID,
+        course_code: CRS_LOOK_BULK_101,
+        listed_person_count: 0,
+        stuck_accounts: &[
+            ("look-into-bulk-1@example.com", "Zzyzx", "Lookintobulkone"),
+            ("look-into-bulk-2@example.com", "Zzyzx", "Lookintobulktwo"),
+        ],
+    },
+];
+
+/// Owned by `look-into.spec.ts`: accounts without a student number that pressed "I have enrolled"
+/// two hours ago, on codes whose enrollment list was fetched since, so each row is stuck in Needs
+/// attention. The fetch stamped now keeps the workers from fetching the lists again, and mailing
+/// the people on them, for days.
+async fn seed_look_into_courses(
+    conn: &mut PgConnection,
+    app_config: &ApplicationConfiguration,
+    org: Uuid,
+    teacher_user_id: Uuid,
+) -> Result<()> {
+    for look_into in &LOOK_INTO_COURSES {
+        let cx = SeedContext {
+            teacher: teacher_user_id,
+            org,
+            base_course_ns: look_into.course_id,
+        };
+        let (course, instance, module) = CourseBuilder::new(look_into.name, look_into.slug)
+            .desc("Fixture course for the Look into this dialog and the bulk changes.")
+            .course_id(look_into.course_id)
+            .role(teacher_user_id, UserRole::Teacher)
+            .instance(instance_config(cx.v5(b"instance:look-into")))
+            .module(
+                ModuleBuilder::new()
+                    .order(0)
+                    .ects(5.0)
+                    .uh_course_code(look_into.course_code.to_string())
+                    .credit_registration(credit_registration_config(look_into.course_code)),
+            )
+            .seed(conn, app_config, &cx)
+            .await?;
+
+        for (email, first_name, last_name) in look_into.stuck_accounts {
+            let student =
+                insert_student(conn, cx.v5(email.as_bytes()), email, first_name, last_name).await?;
+            enroll(conn, student.user_id, course.id, instance.id).await?;
+            let completion_id =
+                seed_eligible_completion(conn, &student, module.id, course.id, None).await?;
+            let subject = SubjectId::CourseModuleCompletion(completion_id);
+            credit_registration_enrolment_routes::set_answers(
+                conn,
+                subject,
+                student.user_id,
+                &EnrolmentAnswers {
+                    route: CreditRegistrationEnrolmentRoute::UniversityOfHelsinki,
+                    has_finnish_personal_identity_code: None,
+                    need: None,
+                    identification: None,
+                    need_after_reconsider: None,
+                },
+            )
+            .await?;
+            credit_registration_enrolment_routes::set_enrolment_confirmed(
+                conn,
+                subject,
+                Some(Utc::now() - Duration::hours(2)),
+            )
+            .await?;
+        }
+
+        let scope = RegistrationScope::for_course(course.id);
+        ensure_registration_rows_for_eligible_completions(conn, &scope, MATERIALIZE_LIMIT).await?;
+        recompute_preconditions(conn, &scope, PRECONDITIONS_LIMIT).await?;
+
+        let codes = [look_into.course_code.to_string()];
+        credit_registration_roster_schedules::ensure_rows(
+            conn,
+            UnitScope {
+                course_id: Some(course.id),
+                external_credit_target_id: None,
+            },
+        )
+        .await?;
+        let started_at = credit_registration_roster_schedules::mark_attempted(conn, &codes).await?;
+        credit_registration_roster_schedules::mark_fetched(
+            conn,
+            look_into.course_code,
+            started_at,
+            true,
+            look_into.listed_person_count,
+            0,
+        )
+        .await?;
+    }
+
+    let cx = SeedContext {
+        teacher: teacher_user_id,
+        org,
+        base_course_ns: LOOK_INTO_COURSE_ID,
+    };
+    let older_email = account_email(&LOOK_INTO_OLD_ACCOUNT)?;
+    let older = insert_student(
+        conn,
+        cx.v5(older_email.as_bytes()),
+        older_email,
+        LOOK_INTO_OLD_ACCOUNT.first_names,
+        LOOK_INTO_OLD_ACCOUNT.last_name,
+    )
+    .await?;
+    link_student_number(
+        conn,
+        &cx,
+        &LOOK_INTO_OLD_ACCOUNT,
+        older.user_id,
+        StudentNumberVerificationMethod::EmailedLink,
+    )
+    .await?;
+    Ok(())
+}
+
 /// Every registration state, and every error code, as a frozen row.
 ///
 /// An account holds one completion per module, so the rows are spread over a grid of holders and
@@ -958,6 +1129,63 @@ async fn seed_frozen_registration(
     Ok(())
 }
 
+/// A sound Sisu code, one whose open university method is manual, and one whose assessment item
+/// another course unit also uses, set to end in partial attainments, each with the realisations
+/// enrolment discovery would have recorded, so a `sisu-catalog` tick has something to find.
+async fn seed_sisu_setup_course(
+    conn: &mut PgConnection,
+    app_config: &ApplicationConfiguration,
+    org: Uuid,
+    teacher_user_id: Uuid,
+) -> Result<()> {
+    let cx = SeedContext {
+        teacher: teacher_user_id,
+        org,
+        base_course_ns: SISU_SETUP_COURSE_ID,
+    };
+    let codes = [HEALTHY_CODE, "MOCK101", SHARED_ITEM_CODE];
+    let mut course = CourseBuilder::new("Credit registration Sisu setup", SISU_SETUP_COURSE_SLUG)
+        .desc("Fixture course whose modules use the mock Sisu catalog's codes.")
+        .course_id(SISU_SETUP_COURSE_ID)
+        .role(cx.teacher, UserRole::Teacher)
+        .instance(instance_config(cx.v5(b"instance:sisu-setup")));
+    for (order, course_code) in codes.iter().enumerate() {
+        let mut module = ModuleBuilder::new()
+            .order(order as i32)
+            .ects(5.0)
+            .uh_course_code(course_code.to_string())
+            .credit_registration(credit_registration_config(course_code));
+        if order > 0 {
+            module = module.name(format!("Module {course_code}"));
+        }
+        course = course.module(module);
+    }
+    let (course, _, _) = course.seed(conn, app_config, &cx).await?;
+    for module in course_modules::get_by_course_id(conn, course.id).await? {
+        if module.uh_course_code.as_deref() == Some(SHARED_ITEM_CODE) {
+            course_module_suotar_configurations::set_completes_as_partial_attainment(
+                conn, module.id, true,
+            )
+            .await?;
+        }
+    }
+    for course_code in codes {
+        let fixture = FIXTURES
+            .code(course_code)
+            .ok_or_else(|| anyhow::anyhow!("the mock Sisu catalog has no code {course_code}"))?;
+        let listed: Vec<ListedRealisation> = fixture
+            .tracked_realisation_ids
+            .iter()
+            .map(|id| ListedRealisation {
+                realisation_id: id.clone(),
+                enrolment_count: 1,
+            })
+            .collect();
+        sisu_tracked_realisations::record_listing(conn, course_code, &listed).await?;
+    }
+    Ok(())
+}
+
 /// One module per failing import shape, so the spec picks its error by picking a module rather than
 /// by flipping something every other spec on the course can see.
 async fn seed_import_outcomes_course(
@@ -995,6 +1223,15 @@ async fn seed_import_outcomes_course(
     for module in course_modules::get_by_course_id(conn, course.id).await? {
         seed_eligible_completion(conn, student, module.id, course.id, None).await?;
     }
+    // These enrolment checks are due at once, so without the hold the live worker imports the
+    // refused course code before suotar-import-outcomes has its configuration check stamp it.
+    credit_registrations::testing::set_test_exclusive_hold_for_testing(
+        conn,
+        student.user_id,
+        Some(course.id),
+        Utc::now() + Duration::hours(1),
+    )
+    .await?;
     Ok(())
 }
 
@@ -1170,6 +1407,7 @@ async fn seed_moocfi(
         enrolment_link: Some(seeded_enrolment_link(uh_course_code)),
         prerequisite_code_id: None,
         equivalent_course_codes: Vec::new(),
+        completes_as_partial_attainment: false,
     };
     for (id, configuration) in [
         (

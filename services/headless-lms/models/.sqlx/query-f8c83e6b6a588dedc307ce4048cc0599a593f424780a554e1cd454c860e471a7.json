@@ -1,0 +1,122 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT c.id,\n  c.created_at,\n  c.credit_registration_id,\n  c.user_id,\n  c.old_user_id,\n  c.course_code,\n  c.confidence AS \"confidence: _\",\n  c.sent_by_user_id\nFROM credit_registration_old_account_cases c\nWHERE c.user_id = ANY($1)\n  AND c.deleted_at IS NULL\n  AND NOT EXISTS (\n    SELECT 1\n    FROM verified_student_numbers vsn\n    WHERE vsn.user_id = c.user_id\n      AND vsn.deleted_at IS NULL\n  )\nORDER BY c.created_at DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_old_account_cases",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_old_account_cases",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "credit_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_old_account_cases",
+            "name": "credit_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_old_account_cases",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "old_user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_old_account_cases",
+            "name": "old_user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "course_code",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_old_account_cases",
+            "name": "course_code"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "confidence: _",
+        "type_info": {
+          "Custom": {
+            "name": "credit_registration_same_person_confidence",
+            "kind": {
+              "Enum": [
+                "confirmed",
+                "staff_judgment"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "credit_registration_old_account_cases",
+            "name": "confidence"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "sent_by_user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_old_account_cases",
+            "name": "sent_by_user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f8c83e6b6a588dedc307ce4048cc0599a593f424780a554e1cd454c860e471a7"
+}

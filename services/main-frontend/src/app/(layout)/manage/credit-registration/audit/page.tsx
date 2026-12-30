@@ -28,12 +28,12 @@ import {
   selectFilterField,
   useFilteredAdminQuery,
 } from "@/components/credit-registration/admin/useFilteredAdminQuery"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   ADMIN_PAGE_SIZE_OPTIONS,
   BADGE_COMPACT,
   BUTTON_TERTIARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   ID_PREFIX_LENGTH,
   LINK_QUIET,
   QUIET_REFRESH,
@@ -42,7 +42,14 @@ import {
 } from "@/components/credit-registration/constants"
 import { actionSentence } from "@/components/credit-registration/creditRegistrationRetry"
 import { EmailAddress } from "@/components/credit-registration/EmailAddress"
-import { controlCss, controlsCss, stateChangeToCss } from "@/components/credit-registration/styles"
+import {
+  controlCss,
+  controlsCss,
+  rowCss,
+  sectionCss,
+  stackedCellCss,
+  stateChangeToCss,
+} from "@/components/credit-registration/styles"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type {
   CreditRegistrationAdminAction,
@@ -54,7 +61,6 @@ import { includeIf } from "@/shared-module/common/utils/nullability"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
 import { formatDateForDateInputs } from "@/shared-module/common/utils/time"
 import {
-  Card,
   Badge,
   Button,
   Chip,
@@ -64,15 +70,13 @@ import {
   Link,
   Pagination,
   QueryResult,
+  SectionCard,
   Select,
   Table,
   TextField,
-  Stack,
-  Row,
   breakAnywhereCss,
   metaCss,
   EmptyValue,
-  stackClassName,
 } from "@/shared-module/components"
 
 const ROWS_PER_PAGE = 50
@@ -206,7 +210,7 @@ const actorName = (row: CreditRegistrationAdminActionRow): string =>
 const ActorCell: React.FC<{ row: CreditRegistrationAdminActionRow }> = ({ row }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <Stack as="span" gap="none">
+    <span className={stackedCellCss}>
       <span className={breakAnywhereCss}>{actorName(row)}</span>
       <span className={metaCss}>{actorRoleLabel(t, row.actor_role)}</span>
       {row.actor_email && (
@@ -214,7 +218,7 @@ const ActorCell: React.FC<{ row: CreditRegistrationAdminActionRow }> = ({ row })
           <EmailAddress address={row.actor_email} />
         </span>
       )}
-    </Stack>
+    </span>
   )
 }
 
@@ -231,11 +235,11 @@ const TargetCell: React.FC<{ row: CreditRegistrationAdminActionRow }> = ({ row }
     row.course_name ??
     (row.target_id ? row.target_id.slice(0, ID_PREFIX_LENGTH) : null)
   const body = (
-    <Stack as="span" gap="none" className={breakAnywhereCss}>
+    <span className={cx(stackedCellCss, breakAnywhereCss)}>
       <span>{name ?? <EmptyValue />}</span>
       <span className={metaCss}>{adminActionTargetLabel(t, row.target_kind)}</span>
       {student && row.course_name && <span className={metaCss}>{row.course_name}</span>}
-    </Stack>
+    </span>
   )
   return row.target_kind === REGISTRATION_TARGET && row.target_id ? (
     <Link
@@ -256,22 +260,22 @@ const StateChangeCell: React.FC<{ row: CreditRegistrationAdminActionRow }> = ({ 
     return null
   }
   return (
-    <Stack as="span" gap="none">
+    <span className={stackedCellCss}>
       {row.before_state && <AdminStateLabel state={row.before_state} />}
       <span className={stateChangeToCss}>
         {row.before_state && <ArrowRight size={STATE_ICON_SIZE} aria-hidden />}
         {row.after_state ? <AdminStateLabel state={row.after_state} /> : <EmptyValue />}
       </span>
-    </Stack>
+    </span>
   )
 }
 
 /** What the action touched, and where it left it: one cell, because they name the same thing. */
 const OnCell: React.FC<{ row: CreditRegistrationAdminActionRow }> = ({ row }) => (
-  <Stack as="span" gap="none">
+  <span className={stackedCellCss}>
     <TargetCell row={row} />
     <StateChangeCell row={row} />
-  </Stack>
+  </span>
 )
 
 /** The target of a `target_id` filter, named from the rows it matched. */
@@ -391,7 +395,7 @@ const AuditPage: React.FC = () => {
   }
 
   return (
-    <Card title={t("credit-registration-heading-audit")}>
+    <SectionCard title={t("credit-registration-heading-audit")}>
       <form
         className={filterRowsCss}
         onSubmit={handleSubmit((fields) =>
@@ -489,19 +493,19 @@ const AuditPage: React.FC = () => {
         </div>
       </form>
       {activeFilterCount > 0 && (
-        <Row>
+        <div className={rowCss}>
           <span className={metaCss}>
             {t("credit-registration-admin-active-filters", { count: activeFilterCount })}
           </span>
           <Button variant={BUTTON_TERTIARY} size="small" onClick={clearAllFilters}>
             {t("button-text-clear-filters")}
           </Button>
-        </Row>
+        </div>
       )}
       <QueryResult
         query={actionsQuery}
         refreshIndicator={QUIET_REFRESH}
-        contentClassName={stackClassName()}
+        contentClassName={sectionCss}
       >
         {(page) => {
           const beyondRoleCount = page.data.filter(isBeyondActorsRole).length
@@ -512,7 +516,7 @@ const AuditPage: React.FC = () => {
                   {t("credit-registration-admin-beyond-role-count", { count: beyondRoleCount })}
                 </Infobox>
               )}
-              <Row>
+              <div className={rowCss}>
                 {/* `Pagination` renders nothing below 2 pages, and repeats this total at 2 or
                     more: show it only where `Pagination` won't. An empty table says so itself. */}
                 {page.total_pages < 2 && page.total_count > 0 && (
@@ -546,10 +550,9 @@ const AuditPage: React.FC = () => {
                     })}
                   </Chip>
                 )}
-              </Row>
+              </div>
               <Table
                 caption={t("credit-registration-heading-audit")}
-                density={DENSITY_COMPACT}
                 responsive={TABLE_STACK}
                 rowKey={(row) => row.id}
                 rows={page.data}
@@ -573,40 +576,41 @@ const AuditPage: React.FC = () => {
                 }
                 columns={[
                   {
+                    id: COLUMN_ID.time,
                     header: t("label-time"),
-                    minWidth: "7rem",
-                    nowrap: true,
-                    cell: (row) => <ZonedTimestamp at={row.created_at} />,
+                    meta: { minWidth: "7rem", nowrap: true },
+                    cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.created_at} />,
                   },
                   {
+                    id: COLUMN_ID.actor,
                     header: t("label-actor"),
-                    minWidth: "11rem",
-                    cell: (row) => <ActorCell row={row} />,
+                    meta: { minWidth: "11rem" },
+                    cell: ({ row: { original: row } }) => <ActorCell row={row} />,
                   },
                   {
+                    id: COLUMN_ID.action,
                     header: t("credit-registration-admin-column-action"),
-                    minWidth: "12rem",
-                    cell: (row) => (
-                      <Stack as="span" gap="none">
+                    meta: { minWidth: "12rem" },
+                    cell: ({ row: { original: row } }) => (
+                      <span className={stackedCellCss}>
                         <span>{actionSentence(t, row.action, row.affected_row_count)}</span>
                         {isBeyondActorsRole(row) && (
-                          <Row as="span">
+                          <span className={rowCss}>
                             <Badge tone={TONE.DANGER} size={BADGE_COMPACT}>
                               {t("credit-registration-admin-impossible-action")}
                             </Badge>
-                          </Row>
+                          </span>
                         )}
-                      </Stack>
+                      </span>
                     ),
                   },
                   {
                     // The widest column and the point of the log: it must never be the one that
                     // runs off the edge, so it takes twice the slack of the one beside it.
+                    id: COLUMN_ID.reason,
                     header: t("label-reason"),
-                    grow: 2,
-                    minWidth: "16rem",
-                    nowrap: false,
-                    cell: (row) =>
+                    meta: { grow: 2, minWidth: "16rem", nowrap: false },
+                    cell: ({ row: { original: row } }) =>
                       row.reason ? (
                         <span className={breakAnywhereCss}>{row.reason}</span>
                       ) : (
@@ -614,10 +618,10 @@ const AuditPage: React.FC = () => {
                       ),
                   },
                   {
+                    id: COLUMN_ID.on,
                     header: t("credit-registration-admin-column-on"),
-                    grow: 1,
-                    minWidth: "18rem",
-                    cell: (row) => <OnCell row={row} />,
+                    meta: { grow: 1, minWidth: "18rem" },
+                    cell: ({ row: { original: row } }) => <OnCell row={row} />,
                   },
                 ]}
               />
@@ -634,7 +638,7 @@ const AuditPage: React.FC = () => {
           )
         }}
       </QueryResult>
-    </Card>
+    </SectionCard>
   )
 }
 

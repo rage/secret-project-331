@@ -3,12 +3,19 @@ Handlers for HTTP requests to `/api/v0/files`.
 
 */
 use super::helpers::file_uploading;
-use crate::domain::models_requests::{DownloadClaim, JwtKey};
+use crate::domain::answer_proof::{self, AnswerGate, GateLimit, HardLimit, UploadProof};
+use crate::domain::models_requests::{
+    AnswerArchiveFile, AnswerArchiveFormat, AnswerArchiveRequest, DownloadClaim, JwtKey,
+};
+use crate::domain::rate_limit_middleware_builder::{EndpointLimiters, RateLimitConfig};
 pub use crate::domain::{authorization::AuthorizationToken, models_requests::UploadClaim};
 use crate::prelude::*;
 use actix_files::NamedFile;
+use headless_lms_base::jwt::claimed_file_url;
 use headless_lms_utils::file_store::attachment_content_disposition;
 use std::path::{Component, Path};
+use std::sync::LazyLock;
+use std::time::Duration;
 use tokio::fs::read;
 use utoipa::{IntoParams, OpenApi, PartialSchema, ToSchema};
 
@@ -365,6 +372,10 @@ Refused once the student could no longer submit, past the deadline or out of tri
 `?for=snapshot`: files only a paste will name, which needs the course material open and an
 enrollment that once existed, but no deadline or try left.
 
+Needs a solved answer challenge in `X-Answer-Proof`, from
+`GET /api/v0/course-material/exercises/:exercise_id/answer-challenge`. The files can be named only
+by the answer that spends that challenge, or by any answer once it has been spent or has expired.
+
 # Returns
 An ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.
 */
@@ -376,7 +387,8 @@ An ordered list of `file_uploads` ids and stored URLs, in the order the parts we
     tag = "files",
     params(
         ("exercise_task_id" = Uuid, Path, description = "Exercise task the files are attached to"),
-        AnswerUploadQuery
+        AnswerUploadQuery,
+        ("X-Answer-Proof" = Option<String>, Header, description = "A solved answer challenge for the task's exercise; required outside test mode")
     ),
     request_body(
         content = inline(std::collections::HashMap<String, ExerciseUploadBinary>),
@@ -387,11 +399,14 @@ An ordered list of `file_uploads` ids and stored URLs, in the order the parts we
         (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The exercise is not open to the user", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No such exercise task, or `?for=snapshot` for an exam exercise", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user is not enrolled (`not_enrolled`), or without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`)", body = crate::domain::error::ApiErrorResponse)
+        (status = 422, description = format!("The user is not enrolled (`not_enrolled`), without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`), or {}", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = "The user has uploaded too many files recently (message_key `rate_limited`)", body = crate::domain::error::ApiErrorResponse)
     )
 )]
+#[allow(clippy::too_many_arguments)]
 async fn upload_answer_files(
     pool: web::Data<PgPool>,
+    gate: AnswerGate<AnswerUploadLimit>,
     exercise_task_id: web::Path<Uuid>,
     query: web::Query<AnswerUploadQuery>,
     payload: Multipart,
@@ -427,6 +442,7 @@ async fn upload_answer_files(
         )
         .await?;
     }
+    let upload_proof = gate.verify_upload(&mut conn, user.id, exercise.id).await?;
 
     let mut cleanup = file_uploading::UploadCleanup::new(file_store.clone());
     let stored = store_answer_uploads(
@@ -436,6 +452,7 @@ async fn upload_answer_files(
             exercise_id: slide.exercise_id,
             user_id: user.id,
         },
+        upload_proof.as_ref(),
         payload,
         file_store.as_ref(),
         &mut cleanup.uploaded_paths,
@@ -482,8 +499,10 @@ struct DownloadClaimQuery {
 GET `/api/v0/files/claimed/:file_upload_id?download-claim=:jwt`
 Redirects to one host-stored file, authorized by a claim naming that file.
 
-Used by exercise services grading a file-typed answer: the claim, not a session, is the
-authorization, and it names a single file so a service cannot reach any other one.
+Used by exercise services grading a file-typed answer and by plugin iframes reading one: the claim,
+not a session, is the authorization, and it names a single file so a service cannot reach any other
+one. Links people are shown use `/answers` instead, as the claim expires within the hour. The stored
+name is not sent: peer reviewers get these URLs, and the name often identifies the submitter.
 */
 #[instrument(skip_all, fields(file_upload_id = ?file_upload_id))]
 async fn redirect_claimed_file(
@@ -522,8 +541,273 @@ async fn redirect_claimed_file(
     )
 }
 
-/// Stores the multipart parts and binds them to the exercise and user, so that a failure to record
-/// the binding cannot leave uploads the reaper is unable to find.
+/// How the viewer asks for an answer file beyond their own session.
+#[derive(Debug, Deserialize)]
+struct AnswerFileQuery {
+    /// The token of a share link that shows the answer.
+    share: Option<Uuid>,
+    /// The archive format to download in; the stored file's own when absent.
+    format: Option<AnswerArchiveFormat>,
+    #[serde(default, deserialize_with = "deserialize_flag")]
+    include_template: bool,
+}
+
+/// A query flag: `1` or `true` sets it, `0` or `false` clears it.
+fn deserialize_flag<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    match String::deserialize(deserializer)?.as_str() {
+        "1" | "true" => Ok(true),
+        "0" | "false" => Ok(false),
+        other => Err(serde::de::Error::invalid_value(
+            serde::de::Unexpected::Str(other),
+            &"1, true, 0 or false",
+        )),
+    }
+}
+
+/// Answer uploads per user; a challenge stays usable for uploads until an answer spends it, so the
+/// proof alone does not bound them. The course material uploads only when it submits or pastes.
+const ANSWER_UPLOAD_LIMIT: HardLimit = HardLimit {
+    name: "answer-upload",
+    windows: &[
+        (Duration::from_secs(60), 20),
+        (Duration::from_secs(60 * 60), 300),
+    ],
+};
+
+struct AnswerUploadLimit;
+
+impl GateLimit for AnswerUploadLimit {
+    const LIMIT: Option<&'static HardLimit> = Some(&ANSWER_UPLOAD_LIMIT);
+}
+
+/// Repacked answer downloads per user. Each holds one of the exercise service's few repacking
+/// slots for up to its timeout.
+static ANSWER_ARCHIVE_LIMITS: LazyLock<EndpointLimiters> = LazyLock::new(|| {
+    EndpointLimiters::from_config(&RateLimitConfig {
+        per_minute: Some(10),
+        ..Default::default()
+    })
+});
+
+/**
+GET `/api/v0/files/answers/:file_upload_id[?share=:token][&format=zip|tar.zst][&include_template=1]`
+Redirects to one answer file as an attachment under its stored name.
+
+The lasting link people are shown: unlike `/claimed`, nothing in it expires, so access is checked on
+every request. The student who sent the answer and the exercise's staff may download it, and so may
+anyone a share link of the answer lets see it.
+
+Asking for another archive format than the stored one, or for the exercise template merged in, has
+the answer's exercise service repack the file, and serves the result instead of redirecting. Those
+requests are rate limited per user and 404 when the service offers no repacking.
+*/
+#[instrument(skip_all, fields(file_upload_id = ?file_upload_id))]
+async fn redirect_answer_file(
+    file_upload_id: web::Path<Uuid>,
+    query: web::Query<AnswerFileQuery>,
+    user: Option<AuthUser>,
+    pool: web::Data<PgPool>,
+    file_store: web::Data<dyn FileStore>,
+    app_conf: web::Data<ApplicationConfiguration>,
+    jwt_key: web::Data<JwtKey>,
+) -> ControllerResult<HttpResponse> {
+    let mut conn = pool.acquire().await?;
+    let viewer = user.map(|u| u.id);
+    let (token, holder) =
+        authorize_answer_file_download(&mut conn, viewer, *file_upload_id, query.share).await?;
+    let file = models::file_uploads::get_many(&mut conn, &[*file_upload_id])
+        .await?
+        .pop()
+        .ok_or_else(|| controller_err!(NotFound, "File not found".to_string()))?;
+    let stored_format = AnswerArchiveFormat::of_file_name(&file.name);
+    let format = query.format.or(stored_format);
+    if query.include_template || format != stored_format {
+        let (Some(viewer), Some(format)) = (viewer, format) else {
+            return Err(controller_err!(
+                BadRequest,
+                "Name the archive format to download the answer in.".to_string()
+            ));
+        };
+        if let Err(retry_after) = ANSWER_ARCHIVE_LIMITS.check_key(viewer.to_string()) {
+            return Err(ControllerError::too_many_requests(
+                retry_after,
+                "Too many repacked downloads, try again in a minute.",
+            ));
+        }
+        let (url, request) = answer_archive_request(
+            &mut conn,
+            &file,
+            holder.exercise_task_id,
+            format,
+            query.include_template,
+            &app_conf.base_url,
+            &jwt_key,
+        )
+        .await?;
+        // Repacking can take half a minute; the pool needs the connection back meanwhile.
+        drop(conn);
+        let repacked = crate::domain::models_requests::fetch_answer_archive(url, &request)
+            .await
+            .map_err(|err| match err.error_type() {
+                models::ModelErrorType::HttpRequest { status_code, .. }
+                    if (400..500).contains(status_code) =>
+                {
+                    controller_err!(
+                        BadRequest,
+                        "The answer could not be repacked.".to_string(),
+                        err
+                    )
+                }
+                _ => err.into(),
+            })?;
+        return token.authorized_ok(
+            HttpResponse::Ok()
+                .content_type(format.mime())
+                .append_header((
+                    "content-disposition",
+                    attachment_content_disposition(&format.rename(&file.name)),
+                ))
+                .append_header(("cache-control", "no-store"))
+                .body(repacked),
+        );
+    }
+    let path = Path::new(&file.path);
+    let url = file_store
+        .get_direct_attachment_download_url(path, &download_file_name(None, Some(&file.name), path))
+        .await
+        .map_err(|err| controller_err!(NotFound, "File not found".to_string(), err))?;
+    token.authorized_ok(
+        HttpResponse::Found()
+            .append_header(("location", url))
+            .append_header(("cache-control", "no-store"))
+            .finish(),
+    )
+}
+
+/// The repacking service's URL and the request asking it to repack `file`. 404s when the
+/// answer's service offers no repacking.
+async fn answer_archive_request(
+    conn: &mut PgConnection,
+    file: &models::file_uploads::FileUploadRef,
+    exercise_task_id: Uuid,
+    format: AnswerArchiveFormat,
+    include_template: bool,
+    base_url: &str,
+    jwt_key: &JwtKey,
+) -> Result<(Url, AnswerArchiveRequest), ControllerError> {
+    let task = models::exercise_tasks::get_exercise_task_by_id(conn, exercise_task_id).await?;
+    let service =
+        models::exercise_services::get_exercise_service_by_exercise_type(conn, &task.exercise_type)
+            .await?;
+    let not_offered = || {
+        controller_err!(
+            NotFound,
+            "This answer cannot be downloaded in that form.".to_string()
+        )
+    };
+    let info = models::exercise_service_info::get_service_info_by_exercise_service(conn, &service)
+        .await?
+        .ok_or_else(not_offered)?;
+    let url = models::exercise_services::get_internal_answer_archive_url(&service, &info)?
+        .ok_or_else(not_offered)?;
+    let download_url = claimed_file_url(
+        base_url,
+        jwt_key,
+        DownloadClaim::expiring_in_1_hour(file.id),
+    )
+    .map_err(|err| {
+        controller_err!(
+            InternalServerError,
+            "Failed to sign the download claim".to_string(),
+            err
+        )
+    })?;
+    let mime = models::file_uploads::get_details_by_path(conn, &file.path)
+        .await?
+        .mime;
+    let request = AnswerArchiveRequest {
+        answer: AnswerArchiveFile {
+            name: file.name.clone(),
+            mime,
+            download_url,
+        },
+        public_spec: task.public_spec,
+        format,
+        include_template,
+    };
+    Ok((url, request))
+}
+
+/// Lets the viewer download an answer file if they may see an answer it belongs to: as its
+/// student, as staff of its exercise, or through `share`, by the share view's own rules. Returns
+/// the answer that grants the access.
+async fn authorize_answer_file_download(
+    conn: &mut PgConnection,
+    viewer: Option<Uuid>,
+    file_upload_id: Uuid,
+    share: Option<Uuid>,
+) -> Result<
+    (
+        AuthorizationToken,
+        models::exercise_task_submission_files::AnswerFileHolder,
+    ),
+    ControllerError,
+> {
+    let holders =
+        models::exercise_task_submission_files::get_answer_file_holders(conn, file_upload_id)
+            .await?;
+    if holders.is_empty() {
+        return Err(controller_err!(NotFound, "File not found".to_string()));
+    }
+    let Some(viewer) = viewer else {
+        return Err(controller_err!(
+            Unauthorized,
+            "Log in to download the answer.".to_string()
+        ));
+    };
+    if let Some(holder) = holders.iter().find(|holder| holder.user_id == viewer) {
+        return Ok((skip_authorize(), holder.clone()));
+    }
+    for holder in &holders {
+        if let Ok(token) = authorize(
+            conn,
+            Act::Teach,
+            Some(viewer),
+            Res::Exercise(holder.exercise_id),
+        )
+        .await
+        {
+            return Ok((token, holder.clone()));
+        }
+    }
+    let Some(share) = share else {
+        return Err(controller_err!(
+            Forbidden,
+            "Only the student who sent the answer and course staff can download it.".to_string()
+        ));
+    };
+    let share = models::exercise_slide_submission_shares::get_by_id(conn, share).await?;
+    let shared_holder = holders.into_iter().find(|holder| {
+        (holder.exercise_slide_submission_id.is_some()
+            && holder.exercise_slide_submission_id == share.exercise_slide_submission_id)
+            || (holder.exercise_answer_snapshot_id.is_some()
+                && holder.exercise_answer_snapshot_id == share.exercise_answer_snapshot_id)
+    });
+    let Some(holder) = shared_holder else {
+        return Err(controller_err!(
+            NotFound,
+            "The share does not show this file".to_string()
+        ));
+    };
+    let token = crate::controllers::main_frontend::shared_submissions::authorize_share_view(
+        conn, viewer, &share,
+    )
+    .await?;
+    Ok((token, holder))
+}
+
+/// Stores the multipart parts and binds them to the exercise and user, and to `proof` if any, so
+/// that a failure to record the binding cannot leave uploads the reaper is unable to find.
 ///
 /// The transaction opens only after the last byte has been streamed: the multipart body has no time
 /// limit, so opening it first would pin a pool connection `idle in transaction` for the whole
@@ -531,6 +815,7 @@ async fn redirect_claimed_file(
 async fn store_answer_uploads(
     conn: &mut PgConnection,
     destination: &file_uploading::AnswerUploadDestination,
+    proof: Option<&UploadProof>,
     payload: Multipart,
     file_store: &dyn FileStore,
     uploaded_paths: &mut Vec<file_uploading::ExerciseServiceUploadCleanup>,
@@ -561,6 +846,9 @@ async fn store_answer_uploads(
         models::exercise_answer_uploads::AnswerUploadOrigin::Iframe,
     )
     .await?;
+    if let Some(proof) = proof {
+        proof.bind(&mut tx, &file_upload_ids).await?;
+    }
     tx.commit().await?;
     Ok(uploads)
 }
@@ -581,6 +869,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .route(
             "/claimed/{file_upload_id}",
             web::get().to(redirect_claimed_file),
+        )
+        .route(
+            "/answers/{file_upload_id}",
+            web::get().to(redirect_answer_file),
         )
         .route(
             "/{exercise_service_slug}",
@@ -656,6 +948,9 @@ mod answer_upload_tests {
                     .app_data(web::Data::from(file_store))
                     .app_data(web::Data::new(init_app_conf().expect("app conf")))
                     .app_data(web::Data::new(JwtKey::test_key()))
+                    .app_data(web::Data::new(
+                        crate::domain::answer_proof::test_support::proofs(true),
+                    ))
                     .service(
                         web::resource("/test-login/{user_id}").route(web::post().to(test_login)),
                     )
@@ -1020,29 +1315,30 @@ mod claimed_file_tests {
 
     /// A stored object with a `file_uploads` row pointing at it.
     async fn stored_file(store: &Arc<dyn FileStore>) -> (String, Uuid) {
-        let path = format!("claimed-file-tests/{}.txt", Uuid::new_v4());
+        stored_file_at(
+            store,
+            &format!("claimed-file-tests/{}.txt", Uuid::new_v4()),
+            "answer.txt",
+        )
+        .await
+    }
+
+    async fn stored_file_at(store: &Arc<dyn FileStore>, path: &str, name: &str) -> (String, Uuid) {
         store
-            .upload(Path::new(&path), b"contents".to_vec(), "text/plain")
+            .upload(Path::new(path), b"contents".to_vec(), "text/plain")
             .await
             .expect("the stored object");
-        let id = insert_file_upload(&path).await;
-        (path, id)
+        let id = insert_file_upload(path, name).await;
+        (path.to_string(), id)
     }
 
     /// Records a stored object, committing so the handler's own connection can see it.
-    async fn insert_file_upload(path: &str) -> Uuid {
+    async fn insert_file_upload(path: &str, name: &str) -> Uuid {
         let mut conn = IsolatedConn::init().await;
         let mut tx = conn.begin().await;
-        let id = models::file_uploads::insert(
-            tx.as_mut(),
-            "answer.txt",
-            path,
-            "text/plain",
-            None,
-            Some(8),
-        )
-        .await
-        .expect("the file upload row");
+        let id = models::file_uploads::insert(tx.as_mut(), name, path, "text/plain", None, Some(8))
+            .await
+            .expect("the file upload row");
         tx.commit().await;
         id
     }
@@ -1056,16 +1352,8 @@ mod claimed_file_tests {
         tx.commit().await;
     }
 
-    #[actix_web::test]
-    async fn a_claimed_file_redirects_to_the_store_url() {
-        let store: Arc<dyn FileStore> = Arc::new(temp_file_store());
-        let (path, id) = stored_file(&store).await;
-        let expected_url = store
-            .get_direct_download_url(Path::new(&path))
-            .await
-            .expect("the store url");
-        let app = claimed_files_app!(Arc::clone(&store));
-
+    async fn claimed_redirect_location(store: &Arc<dyn FileStore>, id: Uuid) -> String {
+        let app = claimed_files_app!(Arc::clone(store));
         let response = test::call_service(
             &app,
             test::TestRequest::get()
@@ -1073,15 +1361,33 @@ mod claimed_file_tests {
                 .to_request(),
         )
         .await;
-
         assert_eq!(response.status(), StatusCode::FOUND);
-        assert_eq!(
-            response
-                .headers()
-                .get("location")
-                .expect("a location header"),
-            expected_url.as_str()
-        );
+        response
+            .headers()
+            .get("location")
+            .expect("a location header")
+            .to_str()
+            .expect("an ascii location")
+            .to_string()
+    }
+
+    #[actix_web::test]
+    async fn a_claimed_file_redirects_without_its_stored_name() {
+        let store: Arc<dyn FileStore> = Arc::new(temp_file_store());
+        let (path, id) = stored_file_at(
+            &store,
+            &format!("claimed-file-tests/{}.tar.zst", Uuid::new_v4()),
+            "kaisa-virtanen.tar.zst",
+        )
+        .await;
+        let expected_url = store
+            .get_direct_download_url(Path::new(&path))
+            .await
+            .expect("the store url");
+
+        let location = claimed_redirect_location(&store, id).await;
+        assert_eq!(location, expected_url);
+        assert!(!location.contains("kaisa-virtanen"));
     }
 
     /// Naming a single file is what keeps a service from reaching any other one, so a claim must

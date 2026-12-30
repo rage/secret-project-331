@@ -1,0 +1,1 @@
+ALTER TABLE exercise_service_info DROP COLUMN answer_archive_endpoint_path;

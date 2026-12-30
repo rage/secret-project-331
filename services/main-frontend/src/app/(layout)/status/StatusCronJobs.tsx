@@ -5,11 +5,16 @@ import { CheckCircle, Clock } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import { useStatusCronJobs } from "@/hooks/useStatusCronJobs"
 import { baseTheme } from "@/shared-module/common/styles"
 import { dateToString } from "@/shared-module/common/utils/time"
 import { QueryResult, Table } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  NAME: "name",
+  SCHEDULE: "schedule",
+  LAST_SCHEDULE_TIME: "lastScheduleTime",
+} as const
 
 const iconRowCss = css`
   display: flex;
@@ -30,34 +35,34 @@ const StatusCronJobs: React.FC = () => {
       {(cronJobs) => (
         <Table
           caption={t("status-cronjobs")}
-          density={DENSITY_COMPACT}
-          rowHover
           rows={cronJobs}
           rowKey={(cronJob) => cronJob.name}
           className={css`
             margin-top: 1rem;
           `}
           columns={[
-            { header: t("status-name"), cell: (cronJob) => cronJob.name },
+            { id: COLUMN_ID.NAME, header: t("status-name"), cell: ({ row }) => row.original.name },
             {
+              id: COLUMN_ID.SCHEDULE,
               header: t("status-schedule"),
-              cell: (cronJob) => (
+              cell: ({ row }) => (
                 <div className={iconRowCss}>
                   <Clock size={16} color={baseTheme.colors.blue[600]} />
-                  <span>{cronJob.schedule}</span>
+                  <span>{row.original.schedule}</span>
                 </div>
               ),
             },
             {
+              id: COLUMN_ID.LAST_SCHEDULE_TIME,
               header: t("status-last-schedule-time"),
-              cell: (cronJob) => (
+              cell: ({ row }) => (
                 <div className={iconRowCss}>
-                  {cronJob.last_schedule_time && (
+                  {row.original.last_schedule_time && (
                     <CheckCircle size={16} color={baseTheme.colors.green[600]} />
                   )}
                   <span className={nowrapCss}>
-                    {cronJob.last_schedule_time
-                      ? dateToString(cronJob.last_schedule_time)
+                    {row.original.last_schedule_time
+                      ? dateToString(row.original.last_schedule_time)
                       : t("status-never")}
                   </span>
                 </div>

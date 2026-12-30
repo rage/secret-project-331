@@ -27,6 +27,12 @@ import {
   ErrorNotice,
 } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  MODULE: "module",
+  DURATION: "duration",
+  ACTIONS: "actions",
+} as const
+
 interface CheatersThresholdConfigProps {
   courseId: string
 }
@@ -311,22 +317,31 @@ export default function CheatersThresholdConfig({ courseId }: CheatersThresholdC
           rowKey={(row) => row.module.id}
           columns={[
             {
+              id: COLUMN_ID.MODULE,
               header: t("module"),
-              width: "30%",
-              cell: ({ isDefault, moduleName }) =>
-                isDefault ? <strong>{moduleName}</strong> : moduleName,
+              meta: { width: "30%" },
+              cell: ({
+                row: {
+                  original: { isDefault, moduleName },
+                },
+              }) => (isDefault ? <strong>{moduleName}</strong> : moduleName),
             },
             {
+              id: COLUMN_ID.DURATION,
               header: t("duration-in-hours"),
-              width: "30%",
+              meta: { width: "30%" },
               cell: ({
-                module,
-                moduleName,
-                errorMessage,
-                showsImplicitDefault,
-                disablesCheck,
-                minHours,
-                inputId,
+                row: {
+                  original: {
+                    module,
+                    moduleName,
+                    errorMessage,
+                    showsImplicitDefault,
+                    disablesCheck,
+                    minHours,
+                    inputId,
+                  },
+                },
               }) => (
                 <div
                   className={css`
@@ -378,16 +393,21 @@ export default function CheatersThresholdConfig({ courseId }: CheatersThresholdC
               ),
             },
             {
+              id: COLUMN_ID.ACTIONS,
               header: t("actions"),
-              minWidth: 150,
+              meta: { minWidth: 150 },
               cell: ({
-                module,
-                durationSeconds,
-                isInvalid,
-                isRemoving,
-                isSaved,
-                hasValue,
-                hasConfiguredValue,
+                row: {
+                  original: {
+                    module,
+                    durationSeconds,
+                    isInvalid,
+                    isRemoving,
+                    isSaved,
+                    hasValue,
+                    hasConfiguredValue,
+                  },
+                },
               }) => (
                 <Button
                   variant={isSaved ? "secondary" : isRemoving ? "danger" : "primary"}

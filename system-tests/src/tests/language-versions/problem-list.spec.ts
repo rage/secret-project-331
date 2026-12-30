@@ -26,7 +26,7 @@ test("The problem list groups the problems of the language versions by severity"
 }, testInfo) => {
   await page.goto(languageVersionsTabUrl(PROBLEMS_SET.finnishCourseId))
 
-  const courses = page.getByRole("table", { name: "Courses" })
+  const courses = page.getByRole("grid", { name: "Courses" })
   await expect(courses.getByRole("link", { name: PROBLEMS_SET.finnishName })).toBeVisible()
   await expect(courses.getByRole("link", { name: PROBLEMS_SET.swedishName })).toBeVisible()
   await expect(courses.getByRole("link", { name: PROBLEMS_SET.englishName })).toHaveCount(0)

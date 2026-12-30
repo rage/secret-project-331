@@ -3,6 +3,7 @@
 import { renderHook } from "@testing-library/react"
 
 import type {
+  DownloadAnswerFileMessage,
   DownloadFileMessage,
   OpenLinkMessage,
 } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
@@ -52,6 +53,26 @@ describe("useParentLinks", () => {
         url: "https://files.example/a",
         filename: "answer.pdf",
       } satisfies DownloadFileMessage,
+    ])
+  })
+
+  it("asks the parent to download an answer file", () => {
+    const fake = createFakePort()
+    const { result } = renderHook(() => useParentLinks(fake.port))
+
+    result.current.downloadAnswerFile({
+      fileId: "file-1",
+      formats: ["zip"],
+      canIncludeTemplate: true,
+    })
+
+    expect(fake.posted).toEqual([
+      {
+        message: "download-answer-file",
+        fileId: "file-1",
+        formats: ["zip"],
+        canIncludeTemplate: true,
+      } satisfies DownloadAnswerFileMessage,
     ])
   })
 

@@ -27,6 +27,12 @@ import {
   TONE,
 } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  UPDATED: "updated",
+  STATUS: "status",
+  CHANGES: "changes",
+} as const
+
 function AgentChangesetsPage() {
   const params = useParams<{ id: string }>()
   const { t } = useTranslation()
@@ -64,25 +70,27 @@ function AgentChangesetsPage() {
             rowKey={(summary) => summary.changeset.id}
             columns={[
               {
+                id: COLUMN_ID.UPDATED,
                 header: t("agent-changesets-column-updated"),
-                nowrap: true,
-                cell: (summary) => (
+                cell: ({ row }) => (
                   <Link
-                    href={manageCourseAgentChangesetRoute(params.id, summary.changeset.id)}
+                    href={manageCourseAgentChangesetRoute(params.id, row.original.changeset.id)}
                     data-testid="agent-changeset-link"
                   >
-                    <RelativeTime at={summary.changeset.updated_at} />
+                    <RelativeTime at={row.original.changeset.updated_at} />
                   </Link>
                 ),
+                meta: { nowrap: true },
               },
               {
+                id: COLUMN_ID.STATUS,
                 header: t("agent-changesets-column-status"),
-                cell: (summary) => <ChangesetStatusBadge status={summary.changeset.status} />,
+                cell: ({ row }) => <ChangesetStatusBadge status={row.original.changeset.status} />,
               },
               {
+                id: COLUMN_ID.CHANGES,
                 header: t("agent-changesets-column-changes"),
-                grow: true,
-                cell: (summary) => (
+                cell: ({ row }) => (
                   <span
                     className={css`
                       display: inline-flex;
@@ -91,19 +99,20 @@ function AgentChangesetsPage() {
                       align-items: center;
                     `}
                   >
-                    {t("agent-changes-count", { count: summary.entities.length })}
-                    {summary.has_risky_changes && (
+                    {t("agent-changes-count", { count: row.original.entities.length })}
+                    {row.original.has_risky_changes && (
                       <Badge tone={TONE.WARNING}>{t("agent-affects-students")}</Badge>
                     )}
-                    {summary.is_expiring_soon && (
+                    {row.original.is_expiring_soon && (
                       <Badge tone={TONE.WARNING}>
                         {t("agent-expires-at", {
-                          time: dateToString(summary.changeset.expires_at),
+                          time: dateToString(row.original.changeset.expires_at),
                         })}
                       </Badge>
                     )}
                   </span>
                 ),
+                meta: { grow: true },
               },
             ]}
           />

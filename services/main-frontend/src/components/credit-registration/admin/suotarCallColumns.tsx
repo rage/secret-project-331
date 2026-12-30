@@ -5,12 +5,14 @@ import { ExclamationTriangle } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import type { SuotarApiCallRow, SuotarEndpoint } from "@/generated/api/types.generated"
-import type { TableColumn } from "@/shared-module/components"
-import { Stack, codeValueCss, metaCss, EmptyValue } from "@/shared-module/components"
+import type { TableColumnDef } from "@/shared-module/components"
+import { codeValueCss, metaCss, EmptyValue } from "@/shared-module/components"
 
 import { ALIGN_END, CREDIT_REGISTRATION_NS } from "../constants"
 import type { CreditRegistrationTFunction } from "../constants"
+import { stackedCellCss } from "../styles"
 import { suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { TONE_INK } from "./AdminStateLabel"
 import HttpStatusBadge from "./HttpStatusBadge"
@@ -37,54 +39,54 @@ const failedCountCss = css`
 export const SuotarEndpointCell: React.FC<{ endpoint: SuotarEndpoint }> = ({ endpoint }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <Stack as="span" gap="none">
+    <span className={stackedCellCss}>
       <span>{suotarEndpointLabel(t, endpoint)}</span>
       <code className={cx(metaCss, codeValueCss)}>{endpoint}</code>
-    </Stack>
+    </span>
   )
 }
 
 /** Whether the request itself went through, with the registry's request-level code under it. */
 export const CallStatusCell: React.FC<{ call: CallOutcome }> = ({ call }) => (
-  <Stack as="span" gap="none">
+  <span className={stackedCellCss}>
     <HttpStatusBadge httpStatus={call.http_status} succeeded={call.succeeded} />
     {call.request_level_error_code && (
       <code className={cx(metaCss, codeValueCss)}>{call.request_level_error_code}</code>
     )}
-  </Stack>
+  </span>
 )
 
 /** How long the call took, in milliseconds. */
 export const tookColumn = <T extends CallOutcome>(
   t: CreditRegistrationTFunction,
-): TableColumn<T> => ({
+): TableColumnDef<T> => ({
+  id: COLUMN_ID.duration,
   header: t("credit-registration-admin-column-duration-ms"),
-  align: ALIGN_END,
-  nowrap: true,
-  cell: (call) => call.duration_ms ?? <EmptyValue />,
+  meta: { align: ALIGN_END, nowrap: true },
+  cell: ({ row: { original: call } }) => call.duration_ms ?? <EmptyValue />,
 })
 
 /** The batch's OK / Waiting / Failed item counts; Failed is tinted only when there are any. */
 export const itemCountColumns = <T extends ItemCounts>(
   t: CreditRegistrationTFunction,
-): TableColumn<T>[] => [
+): TableColumnDef<T>[] => [
   {
+    id: COLUMN_ID.ok,
     header: t("credit-registration-admin-column-ok"),
-    align: ALIGN_END,
-    nowrap: true,
-    cell: (call) => call.ok_item_count,
+    meta: { align: ALIGN_END, nowrap: true },
+    cell: ({ row: { original: call } }) => call.ok_item_count,
   },
   {
+    id: COLUMN_ID.waiting,
     header: t("credit-registration-admin-column-waiting"),
-    align: ALIGN_END,
-    nowrap: true,
-    cell: (call) => call.pending_item_count,
+    meta: { align: ALIGN_END, nowrap: true },
+    cell: ({ row: { original: call } }) => call.pending_item_count,
   },
   {
+    id: COLUMN_ID.failed,
     header: t("credit-registration-admin-column-failed"),
-    align: ALIGN_END,
-    nowrap: true,
-    cell: (call) =>
+    meta: { align: ALIGN_END, nowrap: true },
+    cell: ({ row: { original: call } }) =>
       call.error_item_count > 0 ? (
         <span className={failedCountCss}>
           <ExclamationTriangle size={FAILED_ICON_SIZE} className={TONE_INK.failed} aria-hidden />

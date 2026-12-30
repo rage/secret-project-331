@@ -19,7 +19,7 @@ pub enum GradeScaleFamily {
     Numeric,
 }
 
-fn grade_scale_family(grade_scale_id: &str) -> Option<GradeScaleFamily> {
+pub fn grade_scale_family(grade_scale_id: &str) -> Option<GradeScaleFamily> {
     match grade_scale_id {
         PASS_FAIL_GRADE_SCALE_ID | PASS_FAIL_GRADE_SCALE_ID_ALT => Some(GradeScaleFamily::PassFail),
         NUMERIC_GRADE_SCALE_ID => Some(GradeScaleFamily::Numeric),

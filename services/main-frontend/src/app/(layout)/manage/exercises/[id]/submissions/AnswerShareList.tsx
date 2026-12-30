@@ -11,6 +11,13 @@ import { formatUserName, useUserDetailsLookup } from "@/hooks/useUserDetails"
 import { dateToString } from "@/shared-module/common/utils/time"
 import { EmptyState, Link, QueryResult, Table } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  LINK: "link",
+  CREATED_AT: "createdAt",
+  NAME: "name",
+  EMAIL: "email",
+} as const
+
 interface Props {
   exerciseId: string
   courseId: string
@@ -52,24 +59,28 @@ const AnswerShareTable: React.FC<{
       rowKey={(share) => share.share_id}
       columns={[
         {
+          id: COLUMN_ID.LINK,
           header: t("label-link"),
-          cell: (share) => (
+          cell: ({ row: { original: share } }) => (
             <Link href={`/shared-submissions/${share.share_id}`}>
               {share.is_graded ? t("label-shared-submission") : t("label-paste")}
             </Link>
           ),
         },
         {
+          id: COLUMN_ID.CREATED_AT,
           header: t("label-created-at"),
-          cell: (share) => dateToString(share.created_at),
+          cell: ({ row: { original: share } }) => dateToString(share.created_at),
         },
         {
+          id: COLUMN_ID.NAME,
           header: t("label-name"),
-          cell: (share) => formatUserName(userOf(share)) || "",
+          cell: ({ row: { original: share } }) => formatUserName(userOf(share)) || "",
         },
         {
+          id: COLUMN_ID.EMAIL,
           header: t("label-email"),
-          cell: (share) => userOf(share)?.email || share.user_id,
+          cell: ({ row: { original: share } }) => userOf(share)?.email || share.user_id,
         },
       ]}
     />

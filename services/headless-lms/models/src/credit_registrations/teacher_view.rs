@@ -1,6 +1,9 @@
 //! The ledger as a course's teacher surfaces show it, and what a teacher's bulk retry may move.
 
 use super::state::{CreditRegistrationErrorCode, CreditRegistrationState, ResubmissionFacts};
+use crate::library::credit_registration::sisu_rejection::{
+    SisuRejectionReason, rejection_reasons_of,
+};
 use crate::library::credit_registration::{
     PendingPreconditions, StageMatch, StudentFacingCreditRegistrationStatus,
 };
@@ -156,10 +159,15 @@ pub struct TeacherCreditRegistration {
     pub state: CreditRegistrationState,
     pub state_entered_at: DateTime<Utc>,
     pub error_code: Option<CreditRegistrationErrorCode>,
+    /// See [`AdminCreditRegistration::error_message`](crate::credit_registrations::AdminCreditRegistration::error_message).
+    pub error_message: Option<String>,
     pub needs_admin_attention: bool,
     pub next_attempt_at: DateTime<Utc>,
     pub registered_at: Option<DateTime<Utc>>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
+    pub is_partial_attainment: bool,
     pub grade_id: Option<String>,
     pub credits: Option<f32>,
     pub attempt_number: i32,
@@ -184,6 +192,11 @@ pub struct TeacherCreditRegistration {
 }
 
 impl TeacherCreditRegistration {
+    /// What Sisu objected to; see [`rejection_reasons_of`].
+    pub fn sisu_rejection_reasons(&self) -> Vec<SisuRejectionReason> {
+        rejection_reasons_of(self.error_code, self.error_message.as_deref())
+    }
+
     /// What decides whether a human may move this row; see [`ResubmissionFacts`].
     pub fn resubmission_facts(&self) -> ResubmissionFacts {
         ResubmissionFacts {
@@ -252,10 +265,16 @@ SELECT cr.id,
   cr.state,
   cr.state_entered_at,
   cr.error_code AS "error_code?",
+  cr.error_message,
   cr.needs_admin_attention,
   cr.next_attempt_at,
   cr.registered_at,
   cr.sisu_attainment_id,
+  COALESCE(
+    cr.state = 'registered'
+    AND cr.sisu_attainment_type <> 'CourseUnitAttainment',
+    FALSE
+  ) AS "is_partial_attainment!",
   cr.grade_id,
   cr.credits,
   cr.attempt_number,

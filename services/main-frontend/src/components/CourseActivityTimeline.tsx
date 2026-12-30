@@ -7,7 +7,6 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import Echarts from "@/components/charts/Echarts"
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import { moduleTimingColumns, moduleTimingLegendCss } from "@/components/ModuleTimingTable"
 import {
   getUserCourseEnrollmentsOptions,
@@ -16,7 +15,7 @@ import {
 import { baseTheme } from "@/shared-module/common/styles"
 import { dateToString } from "@/shared-module/common/utils/time"
 import { Disclosure, ErrorNotice, LoadingRegion, Table } from "@/shared-module/components"
-import { computeModuleRows, formatDuration } from "@/utils/moduleTimeline"
+import { computeModuleRows, formatDuration, type ModuleRow } from "@/utils/moduleTimeline"
 import {
   colorAt,
   ECHARTS,
@@ -258,8 +257,7 @@ const CourseActivityTimeline: React.FC<CourseActivityTimelineProps> = ({ courseI
         <Table
           caption={t("completion-timeline-caption")}
           showCaption
-          density={DENSITY_COMPACT}
-          columns={moduleTimingColumns(t)}
+          columns={moduleTimingColumns<ModuleRow>(t, (row) => row)}
           rows={moduleRows}
           rowKey={(row) => row.moduleId}
         />

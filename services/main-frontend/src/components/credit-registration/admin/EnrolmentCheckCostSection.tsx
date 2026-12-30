@@ -3,6 +3,7 @@
 import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import ScheduledTime from "@/components/credit-registration/ScheduledTime"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type {
@@ -10,32 +11,31 @@ import type {
   SuotarEndpointDailyCost,
   SuotarEndpointRateLimit,
 } from "@/generated/api/types.generated"
-import type { TableColumn } from "@/shared-module/components"
+import type { TableColumnDef } from "@/shared-module/components"
 import {
-  Card,
   Badge,
   Disclosure,
   Link,
   RelativeTime,
+  SectionCard,
   Table,
-  Stack,
-  formatPercent,
   codeValueCss,
   metaCss,
   subheadingCss,
   EmptyValue,
+  formatPercent,
 } from "@/shared-module/components"
 
 import {
   ALIGN_END,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   LINK_QUIET,
   PLAIN_DISCLOSURE,
   TABLE_STACK,
   TIME_DATE,
   TONE,
 } from "../constants"
+import { stackedCellCss, subsectionCss } from "../styles"
 import { listingErrorLabel, suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { courseCodeHref } from "./adminLinks"
 
@@ -45,74 +45,70 @@ const DailyCostsTable: React.FC<{ rows: SuotarEndpointDailyCost[] }> = ({ rows }
   const headingId = useId()
 
   return (
-    <Stack gap="sm">
+    <div className={subsectionCss}>
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-enrolment-check-daily-costs")}
       </h3>
       <Table
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         responsive={TABLE_STACK}
         rowKey={(row) => `${row.endpoint}-${row.day}`}
         rows={rows}
         emptyState={t("credit-registration-admin-no-calls-in-window")}
         columns={[
           {
+            id: COLUMN_ID.day,
             header: t("credit-registration-admin-column-day"),
-            minWidth: "7rem",
-            nowrap: true,
-            cell: (row) => <RelativeTime at={row.day} absoluteTime={TIME_DATE} />,
+            meta: { minWidth: "7rem", nowrap: true },
+            cell: ({ row: { original: row } }) => (
+              <RelativeTime at={row.day} absoluteTime={TIME_DATE} />
+            ),
           },
           {
+            id: COLUMN_ID.endpoint,
             header: t("label-endpoint"),
-            minWidth: "12rem",
-            cell: (row) => suotarEndpointLabel(t, row.endpoint),
+            meta: { minWidth: "12rem" },
+            cell: ({ row: { original: row } }) => suotarEndpointLabel(t, row.endpoint),
           },
           {
+            id: COLUMN_ID.calls,
             header: t("credit-registration-admin-column-calls"),
-            align: ALIGN_END,
-            minWidth: "5rem",
-            nowrap: true,
-            cell: (row) => row.call_count,
+            meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.call_count,
           },
           {
+            id: COLUMN_ID.failedCalls,
             header: t("credit-registration-admin-column-failed-calls"),
-            align: ALIGN_END,
-            minWidth: "6rem",
-            nowrap: true,
-            cell: (row) => row.failed_call_count,
+            meta: { align: ALIGN_END, minWidth: "6rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.failed_call_count,
           },
           {
+            id: COLUMN_ID.items,
             header: t("credit-registration-admin-column-items"),
-            align: ALIGN_END,
-            minWidth: "5rem",
-            nowrap: true,
-            cell: (row) => row.item_count,
+            meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.item_count,
           },
           {
+            id: COLUMN_ID.maxItemsPerCall,
             header: t("credit-registration-admin-column-max-items-per-call"),
-            align: ALIGN_END,
-            minWidth: "7rem",
-            nowrap: true,
-            cell: (row) => row.max_items_per_call,
+            meta: { align: ALIGN_END, minWidth: "7rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.max_items_per_call,
           },
           {
+            id: COLUMN_ID.creditRegistrationP50Ms,
             header: t("label-credit-registration-p50-ms"),
-            align: ALIGN_END,
-            minWidth: "5rem",
-            nowrap: true,
-            cell: (row) => row.p50_duration_ms ?? <EmptyValue />,
+            meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.p50_duration_ms ?? <EmptyValue />,
           },
           {
+            id: COLUMN_ID.creditRegistrationP95Ms,
             header: t("label-credit-registration-p95-ms"),
-            align: ALIGN_END,
-            minWidth: "5rem",
-            nowrap: true,
-            cell: (row) => row.p95_duration_ms ?? <EmptyValue />,
+            meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.p95_duration_ms ?? <EmptyValue />,
           },
         ]}
       />
-    </Stack>
+    </div>
   )
 }
 
@@ -129,7 +125,7 @@ const FailuresCell: React.FC<{ row: EnrolmentCheckRosterCode }> = ({ row }) => {
     return null
   }
   return (
-    <Stack as="span" gap="none">
+    <span className={stackedCellCss}>
       <Badge tone={TONE.DANGER} size="compact">
         {row.consecutive_failures}
       </Badge>
@@ -140,7 +136,7 @@ const FailuresCell: React.FC<{ row: EnrolmentCheckRosterCode }> = ({ row }) => {
           <ScheduledTime at={row.retry_not_before} />
         </span>
       )}
-    </Stack>
+    </span>
   )
 }
 
@@ -149,32 +145,32 @@ const RosterCodesTable: React.FC<{ rows: EnrolmentCheckRosterCode[]; labelledBy:
   labelledBy,
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
-  const failuresColumn: TableColumn<EnrolmentCheckRosterCode>[] = rows.some(
+  const failuresColumn: TableColumnDef<EnrolmentCheckRosterCode>[] = rows.some(
     (row) => row.consecutive_failures > 0,
   )
     ? [
         {
+          id: COLUMN_ID.failures,
           header: t("credit-registration-admin-column-failures"),
-          align: ALIGN_END,
-          minWidth: "10rem",
-          cell: (row) => <FailuresCell row={row} />,
+          meta: { align: ALIGN_END, minWidth: "10rem" },
+          cell: ({ row: { original: row } }) => <FailuresCell row={row} />,
         },
       ]
     : []
   return (
     <Table
       labelledBy={labelledBy}
-      density={DENSITY_COMPACT}
       responsive={TABLE_STACK}
       rowKey={(row) => row.course_code}
       rows={rows}
       emptyState={t("credit-registration-admin-no-roster-codes")}
       columns={[
         {
+          id: COLUMN_ID.courseCode,
           header: t("credit-registration-admin-column-course-code"),
-          minWidth: "10rem",
-          cell: (row) => (
-            <Stack as="span" gap="none">
+          meta: { minWidth: "10rem" },
+          cell: ({ row: { original: row } }) => (
+            <span className={stackedCellCss}>
               <Link href={courseCodeHref(row.course_code)} appearance={LINK_QUIET}>
                 <code className={codeValueCss}>{row.course_code}</code>
               </Link>
@@ -183,20 +179,21 @@ const RosterCodesTable: React.FC<{ rows: EnrolmentCheckRosterCode[]; labelledBy:
                   count: row.module_count,
                 })}
               </span>
-            </Stack>
+            </span>
           ),
         },
         {
+          id: COLUMN_ID.speedingUpFetches,
           header: t("credit-registration-admin-column-speeding-up-fetches"),
-          align: ALIGN_END,
-          minWidth: "8rem",
-          cell: (row) => row.waiting_count,
+          meta: { align: ALIGN_END, minWidth: "8rem" },
+          cell: ({ row: { original: row } }) => row.waiting_count,
         },
         {
+          id: COLUMN_ID.lastFetched,
           header: t("credit-registration-admin-column-last-fetched"),
-          minWidth: "10rem",
-          cell: (row) => (
-            <Stack as="span" gap="none">
+          meta: { minWidth: "10rem" },
+          cell: ({ row: { original: row } }) => (
+            <span className={stackedCellCss}>
               <ZonedTimestamp at={row.last_fetched_at} />
               {row.is_fetched_alone && (
                 <span className={metaCss}>
@@ -211,13 +208,14 @@ const RosterCodesTable: React.FC<{ rows: EnrolmentCheckRosterCode[]; labelledBy:
                   })}
                 </span>
               )}
-            </Stack>
+            </span>
           ),
         },
         {
+          id: COLUMN_ID.nextFetch,
           header: t("credit-registration-admin-column-next-fetch"),
-          minWidth: "8rem",
-          cell: (row) => <ScheduledTime at={row.next_fetch_at} />,
+          meta: { minWidth: "8rem" },
+          cell: ({ row: { original: row } }) => <ScheduledTime at={row.next_fetch_at} />,
         },
         ...failuresColumn,
       ]}
@@ -235,7 +233,7 @@ const RosterCodesBlock: React.FC<{ rows: EnrolmentCheckRosterCode[] }> = ({ rows
   const others = sorted.filter((row) => !isWorthALook(row))
 
   return (
-    <Stack gap="sm">
+    <div className={subsectionCss}>
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-enrolment-check-roster-codes")}
       </h3>
@@ -254,7 +252,7 @@ const RosterCodesBlock: React.FC<{ rows: EnrolmentCheckRosterCode[] }> = ({ rows
           <RosterCodesTable rows={others} labelledBy={othersHeadingId} />
         </Disclosure>
       )}
-    </Stack>
+    </div>
   )
 }
 
@@ -264,53 +262,50 @@ const RateLimitsTable: React.FC<{ rows: SuotarEndpointRateLimit[] }> = ({ rows }
   const headingId = useId()
 
   return (
-    <Stack gap="sm">
+    <div className={subsectionCss}>
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-enrolment-check-rate-limits")}
       </h3>
       <Table
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         responsive={TABLE_STACK}
         rowKey={(row) => row.endpoint}
         rows={rows}
         emptyState={t("credit-registration-admin-enrolment-checks-rate-limits-empty")}
         columns={[
           {
+            id: COLUMN_ID.endpoint,
             header: t("label-endpoint"),
-            minWidth: "12rem",
-            cell: (row) => suotarEndpointLabel(t, row.endpoint),
+            meta: { minWidth: "12rem" },
+            cell: ({ row: { original: row } }) => suotarEndpointLabel(t, row.endpoint),
           },
           {
+            id: COLUMN_ID.rateShare,
             header: t("credit-registration-admin-column-rate-share"),
-            align: ALIGN_END,
-            minWidth: "6rem",
-            nowrap: true,
-            cell: (row) => formatPercent(row.rate_share * 100),
+            meta: { align: ALIGN_END, minWidth: "6rem", nowrap: true },
+            cell: ({ row: { original: row } }) => formatPercent(row.rate_share * 100),
           },
           {
+            id: COLUMN_ID.fullRate,
             header: t("credit-registration-admin-column-full-rate"),
-            align: ALIGN_END,
-            minWidth: "7rem",
-            nowrap: true,
-            cell: (row) => row.full_rate_per_minute,
+            meta: { align: ALIGN_END, minWidth: "7rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.full_rate_per_minute,
           },
           {
+            id: COLUMN_ID.available,
             header: t("credit-registration-admin-column-available"),
-            align: ALIGN_END,
-            minWidth: "7rem",
-            nowrap: true,
-            cell: (row) => row.available,
+            meta: { align: ALIGN_END, minWidth: "7rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.available,
           },
           {
+            id: COLUMN_ID.recordedAt,
             header: t("credit-registration-admin-column-recorded-at"),
-            minWidth: "8rem",
-            nowrap: true,
-            cell: (row) => <ZonedTimestamp at={row.updated_at} />,
+            meta: { minWidth: "8rem", nowrap: true },
+            cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.updated_at} />,
           },
         ]}
       />
-    </Stack>
+    </div>
   )
 }
 
@@ -324,11 +319,11 @@ const EnrolmentCheckCostSection: React.FC<{
   const headingId = useId()
 
   return (
-    <Card title={t("credit-registration-heading-enrolment-check-cost")} headingId={headingId}>
+    <SectionCard title={t("credit-registration-heading-enrolment-check-cost")} titleId={headingId}>
       <DailyCostsTable rows={dailyCosts} />
       <RosterCodesBlock rows={rosterCodes} />
       <RateLimitsTable rows={rateLimits} />
-    </Card>
+    </SectionCard>
   )
 }
 

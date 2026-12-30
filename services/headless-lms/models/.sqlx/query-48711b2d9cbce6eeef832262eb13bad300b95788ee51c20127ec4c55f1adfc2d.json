@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO sisu_catalog_findings (\n    course_code,\n    check_id,\n    subject_id,\n    evidence,\n    first_seen_at,\n    last_seen_at\n  )\nSELECT $1,\n  found.check_id,\n  found.subject_id,\n  found.evidence,\n  now(),\n  now()\nFROM UNNEST(\n    $2::sisu_catalog_check [],\n    $3::text [],\n    $4::jsonb []\n  ) AS found(check_id, subject_id, evidence) ON CONFLICT (course_code, check_id, subject_id)\nWHERE resolved_at IS NULL\n  AND deleted_at IS NULL DO\nUPDATE\nSET evidence = EXCLUDED.evidence,\n  last_seen_at = EXCLUDED.last_seen_at\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        {
+          "Custom": {
+            "name": "sisu_catalog_check[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "sisu_catalog_check",
+                  "kind": {
+                    "Enum": [
+                      "open_university_method_not_automatic",
+                      "degree_method_not_automatic",
+                      "no_responsible_teacher",
+                      "course_unit_not_active",
+                      "assessment_item_not_active",
+                      "no_live_realisation",
+                      "tracked_realisation_ended",
+                      "product_on_other_version",
+                      "module_grade_scale_mismatch",
+                      "method_credits_mismatch",
+                      "open_university_method_without_product",
+                      "product_excludes_live_realisation",
+                      "product_validity_ends_soon",
+                      "course_unit_not_approved",
+                      "borrowed_assessment_item",
+                      "grade_scale_differs",
+                      "study_field_count",
+                      "no_responsible_organisation",
+                      "assessment_item_in_several_versions",
+                      "live_versions_differ",
+                      "realisation_on_old_version",
+                      "several_course_unit_groups",
+                      "realisation_coverage_gap",
+                      "no_continuous_enrolment",
+                      "enrolment_ends_early",
+                      "realisation_without_teacher",
+                      "realisation_shared",
+                      "course_unit_in_cooperation_network",
+                      "realisation_in_cooperation_network",
+                      "study_group_required",
+                      "unexpected_realisation",
+                      "module_credits_outside_assessment_item",
+                      "attainment_language_not_allowed",
+                      "assessment_item_used_by_other_course_unit",
+                      "method_needs_other_assessment_items"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "TextArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48711b2d9cbce6eeef832262eb13bad300b95788ee51c20127ec4c55f1adfc2d"
+}

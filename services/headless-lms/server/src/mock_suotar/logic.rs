@@ -5,6 +5,9 @@
 use chrono::{Duration, Months, NaiveDate};
 
 use crate::prelude::*;
+use headless_lms_models::library::credit_registration::sisu_rejection::{
+    MESSAGE_PREFIX, VIOLATION_SEPARATOR,
+};
 
 use super::ids;
 use super::wire::{
@@ -350,8 +353,8 @@ pub fn import_outcome(submission: &MockSubmission) -> ResponseItem {
                 "Sisu rejected the attainment.".to_string()
             } else {
                 format!(
-                    "Sisu rejected the attainment: {}",
-                    submission.violations.join("; ")
+                    "{MESSAGE_PREFIX} {}",
+                    submission.violations.join(VIOLATION_SEPARATOR)
                 )
             };
             ResponseItem::error_with_message(id, "sisuValidationFailed", message)

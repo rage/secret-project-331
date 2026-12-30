@@ -11,6 +11,7 @@ import {
   ExerciseCardWrapper,
 } from "@/components/exercise-card"
 import type { ExerciseSlideSubmissionInfo } from "@/generated/api/types.generated"
+import { useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { headingFont } from "@/shared-module/common/styles"
 import { narrowContainerWidthRem } from "@/shared-module/common/styles/constants"
 
@@ -27,6 +28,9 @@ const MainFrontedViewSubmission: React.FC<MainFrontedViewSubmissionProps> = ({
   isGraded = true,
 }) => {
   const { t } = useTranslation()
+  const exerciseNumber = useExerciseNumbers(submissionData.exercise.course_id)(
+    submissionData.exercise.id,
+  )
 
   return (
     <div
@@ -57,6 +61,7 @@ const MainFrontedViewSubmission: React.FC<MainFrontedViewSubmissionProps> = ({
                 `}
               >
                 {t(isGraded ? "submission" : "saved-copy")}:
+                {exerciseNumber && ` ${t("exercise-with-number", { number: exerciseNumber })}`}
               </div>
               <div
                 className={css`

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO sisu_catalog_codes (\n    course_code,\n    course_unit_group_id,\n    course_unit_group_count,\n    group_resolved_at,\n    course_unit_ids\n  )\nVALUES ($1, $2, $3, now(), $4) ON CONFLICT (course_code, deleted_at) DO\nUPDATE\nSET course_unit_group_id = EXCLUDED.course_unit_group_id,\n  course_unit_group_count = EXCLUDED.course_unit_group_count,\n  group_resolved_at = EXCLUDED.group_resolved_at,\n  course_unit_ids = EXCLUDED.course_unit_ids\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Int4",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d8048d66a9a1572e80a317f8a765099b1caa9b6331a52228e6f78fdd4d5125e9"
+}

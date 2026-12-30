@@ -185,9 +185,8 @@ describe("<TestResultsContent />", () => {
       create: vi.fn(),
       remove: vi.fn(),
     }
-    const pasteHelp: PasteHelpProps = { answerSaveStatus: "saved", pasteLink: controls }
+    const pasteHelp: PasteHelpProps = { pasteLink: controls }
     const withLink: PasteHelpProps = {
-      answerSaveStatus: "saved",
       pasteLink: { ...controls, link: { url: "https://courses.example/s/abc", pasteId: "abc" } },
     }
 

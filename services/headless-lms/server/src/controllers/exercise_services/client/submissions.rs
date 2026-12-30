@@ -1,4 +1,5 @@
 use super::*;
+use crate::domain::authorization::AuthorizationToken;
 
 /**
  * POST /api/v0/exercise-services/client/exercises/:id/files
@@ -13,6 +14,9 @@ use super::*;
  * whole exercise here, because this route is bound to an exercise rather than a slide. Files for a
  * paste or backup (`?for=snapshot`) skip the deadline, try-limit and chapter-lock checks, as
  * those routes do.
+ *
+ * Needs a solved challenge of either kind in `X-Answer-Proof`. The files can be named only by the
+ * answer that spends that challenge, or by any answer once it has been spent or has expired.
  */
 #[utoipa::path(
     post,
@@ -23,7 +27,8 @@ use super::*;
     params(
         ("id" = Uuid, Path, description = "Exercise id"),
         UploadQuery,
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Answer-Proof" = Option<String>, Header, description = "A solved challenge from `answer-challenge`; required outside test mode"),
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     request_body(
         content = String,
@@ -35,7 +40,7 @@ use super::*;
         (status = 401, description = "The bearer token is missing or was rejected", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), its chapter has not opened yet (`chapter_not_open_yet`), chapter locking keeps it closed (`chapter_not_unlocked_yet`, `chapter_completed_and_locked`), or the exercise is locked for the user (`exercise_locked`); neither lock is checked for `?for=snapshot`", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No exercise with the given id exists", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user is not enrolled to this exercise's course, or for `?for=snapshot` never was (message_key `not_enrolled`), the exercise can no longer be answered because its deadline has passed (`deadline_passed`) or every slide is out of tries (`out_of_tries`) (neither checked for `?for=snapshot`), or the multipart body violates the field-name, file-count or size rules", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = format!("The user is not enrolled to this exercise's course, or for `?for=snapshot` never was (message_key `not_enrolled`), the exercise can no longer be answered because its deadline has passed (`deadline_passed`) or every slide is out of tries (`out_of_tries`) (neither checked for `?for=snapshot`), {}, or the multipart body violates the field-name, file-count or size rules", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse),
         (status = 429, description = "The user has uploaded too many files recently (message_key `rate_limited`)", body = crate::domain::error::ApiErrorResponse)
     )
@@ -50,25 +55,18 @@ pub(super) async fn upload_exercise_files(
     payload: Multipart,
     user: UserFromOAuthToken,
     app_conf: web::Data<ApplicationConfiguration>,
+    gate: AnswerGate<UploadLimit>,
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::UploadedFiles>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
     let is_for_snapshot = query.r#for == Some(UploadFor::Snapshot);
-    let owner = verify_can_answer(&mut conn, user.id, &exercise, is_for_snapshot).await?;
+    let (token, owner) =
+        authorize_answering(&mut conn, user.id, &exercise, is_for_snapshot).await?;
     if !is_for_snapshot {
         domain::exercises::verify_user_can_answer_exercise(&mut conn, user.id, &exercise).await?;
     }
-    check_user_quota(&UPLOAD_LIMITS, user.id)?;
+    let upload_proof = gate.verify_upload(&mut conn, user.id, exercise.id).await?;
 
     let mut cleanup = file_uploading::UploadCleanup::new(file_store.clone());
     let stored = store_client_uploads(
@@ -78,6 +76,7 @@ pub(super) async fn upload_exercise_files(
             exercise_id: exercise.id,
             user_id: user.id,
         },
+        upload_proof.as_ref(),
         payload,
         file_store.as_ref(),
         &mut cleanup.uploaded_paths,
@@ -126,8 +125,8 @@ pub(super) struct UploadQuery {
     r#for: Option<UploadFor>,
 }
 
-/// Stores the multipart parts and binds them to the exercise and user, so that a failure to
-/// record the binding cannot leave uploads the reaper is unable to find.
+/// Stores the multipart parts and binds them to the exercise and user, and to `proof` if any, so
+/// that a failure to record the binding cannot leave uploads the reaper is unable to find.
 ///
 /// The transaction opens only after the last byte has been streamed: the multipart body has no
 /// time limit, so opening it first would pin a pool connection `idle in transaction` for the whole
@@ -135,6 +134,7 @@ pub(super) struct UploadQuery {
 pub(super) async fn store_client_uploads(
     conn: &mut PgConnection,
     destination: &file_uploading::AnswerUploadDestination,
+    proof: Option<&UploadProof>,
     payload: Multipart,
     file_store: &dyn FileStore,
     uploaded_paths: &mut Vec<file_uploading::ExerciseServiceUploadCleanup>,
@@ -165,6 +165,9 @@ pub(super) async fn store_client_uploads(
         models::exercise_answer_uploads::AnswerUploadOrigin::NativeClient,
     )
     .await?;
+    if let Some(proof) = proof {
+        proof.bind(&mut tx, &file_upload_ids).await?;
+    }
     tx.commit().await?;
     Ok(uploads)
 }
@@ -184,7 +187,8 @@ pub(super) async fn store_client_uploads(
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Exercise id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Answer-Proof" = Option<String>, Header, description = "A solved challenge from `answer-challenge`; required outside test mode"),
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     request_body(content = api::ExerciseSlideSubmission, description = "The slide and task being answered, and the answer: its JSON, the ids of the files it consists of, or both"),
     responses(
@@ -192,9 +196,10 @@ pub(super) async fn store_client_uploads(
         (status = 401, description = "The bearer token is missing or was rejected", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), its chapter has not opened yet (`chapter_not_open_yet`), chapter locking keeps it closed (`chapter_not_unlocked_yet`, `chapter_completed_and_locked`), or the exercise is locked for the user (`exercise_locked`, see `ExerciseProgress.exercise_locked`)", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No exercise with the given id exists, or the referenced slide/task does not exist", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user is not enrolled to this exercise's course (message_key `not_enrolled`), its deadline has passed (`deadline_passed`), the slide is out of tries (`out_of_tries`), the referenced slide/task belongs to another exercise, the task's exercise service or another task's on the slide cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = format!("The user is not enrolled to this exercise's course (message_key `not_enrolled`), its deadline has passed (`deadline_passed`), the slide is out of tries (`out_of_tries`), the referenced slide/task belongs to another exercise, the task's exercise service or another task's on the slide cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or {}", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
+        (status = 409, description = answer_proof::stale_proof_409("submitting", "submit"), body = crate::domain::error::ApiErrorResponse),
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse),
-        (status = 429, description = "The user has submitted too many times recently (message_key `rate_limited`)", body = crate::domain::error::ApiErrorResponse)
+        (status = 429, description = format!("The user has submitted too many times recently (message_key `rate_limited`), or {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[allow(clippy::too_many_arguments)]
@@ -206,21 +211,13 @@ pub(super) async fn submit_exercise(
     submission: web::Json<api::ExerciseSlideSubmission>,
     user: UserFromOAuthToken,
     app_conf: web::Data<ApplicationConfiguration>,
+    gate: AnswerGate<SubmitLimit>,
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::ExerciseTaskSubmissionResult>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-
     let submission = submission.into_inner();
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
-    verify_can_answer(&mut conn, user.id, &exercise, false).await?;
+    let (token, _) = authorize_answering(&mut conn, user.id, &exercise, false).await?;
     let exercise_slide =
         models::exercise_slides::get_exercise_slide(&mut conn, submission.exercise_slide_id)
             .await?;
@@ -242,7 +239,6 @@ pub(super) async fn submit_exercise(
         &capable_slugs,
     )?;
     verify_slide_is_client_answerable(&mut conn, exercise_slide.id, &capable_slugs).await?;
-    check_user_quota(&SUBMIT_LIMITS, user.id)?;
 
     let result = domain::exercises::process_submission(
         &mut conn,
@@ -257,6 +253,7 @@ pub(super) async fn submit_exercise(
                 data_files: submission.data_files,
             }],
         },
+        &gate,
         jwt_key.into_inner(),
         file_store.as_ref(),
         app_conf.as_ref(),
@@ -291,6 +288,7 @@ async fn verify_client_snapshot(
     answer: api::ExerciseSlideSubmission,
 ) -> Result<
     (
+        AuthorizationToken,
         domain::exercise_services::answer_snapshots::SnapshotOwner,
         domain::exercise_services::answer_snapshots::VerifiedSlideAnswer,
     ),
@@ -304,7 +302,8 @@ async fn verify_client_snapshot(
         ));
     };
     verify_was_enrolled(conn, user_id, course_id).await?;
-    authorize_access_to_exercise_chapter(conn, user_id, course_id, exercise.chapter_id).await?;
+    let token =
+        authorize_access_to_exercise_chapter(conn, user_id, course_id, exercise.chapter_id).await?;
     let exercise_slide =
         models::exercise_slides::get_exercise_slide(conn, answer.exercise_slide_id).await?;
     let exercise_task =
@@ -335,6 +334,7 @@ async fn verify_client_snapshot(
     )
     .await?;
     Ok((
+        token,
         domain::exercise_services::answer_snapshots::SnapshotOwner {
             user_id,
             course_id,
@@ -359,17 +359,19 @@ async fn verify_client_snapshot(
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Exercise id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Answer-Proof" = Option<String>, Header, description = "A solved challenge from `answer-challenge`; required outside test mode"),
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     request_body(content = api::ExerciseSlideSubmission, description = "The slide and task the answer is for, and the answer: its JSON, the ids of the files it consists of, or both"),
     responses(
         (status = 200, description = "The link to the paste", body = api::PasteResult),
+        (status = 409, description = answer_proof::stale_proof_409("pasting", "paste"), body = crate::domain::error::ApiErrorResponse),
         (status = 401, description = "The bearer token is missing or was rejected", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), or its chapter has not opened yet (`chapter_not_open_yet`)", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No exercise with the given id exists, the exercise belongs to an exam, or the referenced slide/task does not exist", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = format!("The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or {}", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse),
-        (status = 429, description = "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
+        (status = 429, description = format!("The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`), the latter two with `Retry-After`; or {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[instrument(skip_all, fields(exercise_id = ?exercise_id))]
@@ -379,22 +381,16 @@ pub(super) async fn create_answer_paste(
     answer: web::Json<api::ExerciseSlideSubmission>,
     user: UserFromOAuthToken,
     app_conf: web::Data<ApplicationConfiguration>,
+    gate: AnswerGate,
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::PasteResult>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-    let (owner, verified) =
+    let (token, owner, verified) =
         verify_client_snapshot(&mut conn, user.id, *exercise_id, answer.into_inner()).await?;
-    let share =
-        domain::exercise_services::answer_snapshots::create_paste(&mut conn, owner, verified)
-            .await?;
+    let share = domain::exercise_services::answer_snapshots::create_paste(
+        &mut conn, owner, verified, &gate,
+    )
+    .await?;
     token.authorized_ok(web::Json(api::PasteResult {
         paste_url: domain::exercise_services::submission_sharing::shared_submission_url(
             &app_conf, share.id,
@@ -417,16 +413,19 @@ pub(super) async fn create_answer_paste(
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Exercise id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Answer-Proof" = Option<String>, Header, description = "A solved `backup` challenge from `answer-challenge`; required outside test mode"),
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     request_body(content = api::ExerciseSlideSubmission, description = "The slide and task the answer is for, and the answer: its JSON, the ids of the files it consists of, or both"),
     responses(
         (status = 200, description = "The stored backup's id", body = api::AnswerBackupResult),
+        (status = 409, description = answer_proof::stale_proof_409("backing up", "back up"), body = crate::domain::error::ApiErrorResponse),
         (status = 401, description = "The bearer token is missing or was rejected", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), or its chapter has not opened yet (`chapter_not_open_yet`)", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No exercise with the given id exists, the exercise belongs to an exam, or the referenced slide/task does not exist", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)", body = crate::domain::error::ApiErrorResponse),
-        (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
+        (status = 422, description = format!("The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or {}", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
+        (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = format!("Refused because {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[instrument(skip_all, fields(exercise_id = ?exercise_id))]
@@ -435,22 +434,16 @@ pub(super) async fn create_answer_backup(
     exercise_id: web::Path<Uuid>,
     answer: web::Json<api::ExerciseSlideSubmission>,
     user: UserFromOAuthToken,
+    gate: AnswerGate,
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::AnswerBackupResult>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-    let (owner, verified) =
+    let (token, owner, verified) =
         verify_client_snapshot(&mut conn, user.id, *exercise_id, answer.into_inner()).await?;
-    let stored =
-        domain::exercise_services::answer_snapshots::store_backup(&mut conn, owner, verified)
-            .await?;
+    let stored = domain::exercise_services::answer_snapshots::store_backup(
+        &mut conn, owner, verified, &gate,
+    )
+    .await?;
     token.authorized_ok(web::Json(api::AnswerBackupResult {
         backup_id: stored.id,
     }))
@@ -469,7 +462,7 @@ pub(super) async fn create_answer_backup(
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Submission id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The grading status of the submission; `GradingHidden` while the submission's exam can still be answered, and always in a manually graded exam", body = api::ExerciseTaskSubmissionStatus),
@@ -592,7 +585,7 @@ fn map_grading_progress(progress: GradingProgress) -> api::GradingProgress {
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Exercise id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The current user's submissions and snapshots of the exercise, newest first; without scores while the exercise's exam can still be answered, and always in a manually graded exam", body = Vec<api::ExerciseSlideSubmissionListItem>),
@@ -708,7 +701,7 @@ pub(super) fn submission_list_items(
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Exercise-slide-submission or snapshot id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The files the submission or snapshot was made from, in the order they were recorded; the same shape whether the submission came from a native client or the service's IFrame", body = api::SubmissionFiles),
@@ -859,7 +852,7 @@ pub(super) fn submission_files_response(
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Exercise-slide-submission id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The shareable URL for the submission", body = api::PasteResult),
@@ -891,4 +884,61 @@ pub(super) async fn share_submission(
         domain::exercise_services::submission_sharing::shared_submission_url(&app_conf, share.id);
 
     token.authorized_ok(web::Json(api::PasteResult { paste_url }))
+}
+
+/// Which challenge `answer-challenge` issues.
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(super) struct AnswerChallengeQuery {
+    /// `backup` for a backup and its uploads; absent means a submit or paste and theirs.
+    #[serde(default)]
+    #[param(inline)]
+    kind: api::AnswerChallengeKind,
+}
+
+/**
+ * GET /api/v0/exercise-services/client/exercises/:id/answer-challenge
+ *
+ * Issues a proof-of-work challenge for the user's next answer to the exercise. Solve it and send
+ * the solution in `X-Answer-Proof` with the submit, paste or backup, and with the uploads it names.
+ * A solution is accepted once. On 409 `answer_proof_stale`, fetch a new challenge and retry once.
+ */
+#[utoipa::path(
+    get,
+    path = "/exercises/{id}/answer-challenge",
+    operation_id = "getClientAnswerChallenge",
+    tag = "exercise-services-client",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = Uuid, Path, description = "Exercise id"),
+        AnswerChallengeQuery,
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
+    ),
+    responses(
+        (status = 200, description = "A challenge bound to the user and the exercise", body = api::AnswerChallenge),
+        (status = 401, description = "The bearer token is missing or was rejected", body = crate::domain::error::ApiErrorResponse),
+        (status = 403, description = "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), or its chapter has not opened yet (`chapter_not_open_yet`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 404, description = "No exercise with the given id exists, or it belongs to an exam the user has not started or can no longer answer", body = crate::domain::error::ApiErrorResponse),
+        (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = format!("The user has fetched too many challenges recently or holds too many unspent ones (with `Retry-After`), or {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
+    )
+)]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
+pub(super) async fn get_answer_challenge(
+    pool: web::Data<PgPool>,
+    proofs: web::Data<AnswerProofs>,
+    exercise_id: web::Path<Uuid>,
+    query: web::Query<AnswerChallengeQuery>,
+    user: UserFromOAuthToken,
+    _client: SupportedClient,
+) -> ControllerResult<web::Json<api::AnswerChallenge>> {
+    let mut conn = pool.acquire().await?;
+    let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
+    let token = authorize_exercise_access(&mut conn, user.id, &exercise).await?;
+    let services = proofs.answered_services(&mut conn, exercise.id).await?;
+    drop(conn);
+    let challenge = proofs
+        .issue(user.id, &exercise, query.kind, &services)
+        .await?;
+    token.authorized_ok(web::Json(challenge))
 }

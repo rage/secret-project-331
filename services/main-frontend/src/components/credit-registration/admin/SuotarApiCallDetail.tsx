@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import { getSuotarApiCallOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
@@ -19,15 +20,14 @@ import {
   Link,
   QueryResult,
   Table,
-  Stack,
   breakAnywhereCss,
   codeValueCss,
   subheadingCss,
   EmptyValue,
 } from "@/shared-module/components"
 
-import { CREDIT_REGISTRATION_NS, DENSITY_COMPACT } from "../constants"
-import { emptyStateCss } from "../styles"
+import { CREDIT_REGISTRATION_NS } from "../constants"
+import { emptyStateCss, sectionCss, stackedCellCss, subsectionCss } from "../styles"
 import AdminStateLabel from "./AdminStateLabel"
 import ErrorCodeCell from "./ErrorCodeCell"
 import PayloadBlock from "./PayloadBlock"
@@ -46,10 +46,10 @@ const exchangeCss = css`
 `
 
 const Body: React.FC<{ title: string; body: unknown }> = ({ title, body }) => (
-  <Stack gap="sm">
+  <div className={subsectionCss}>
     <h3 className={subheadingCss}>{title}</h3>
     <PayloadBlock body={body} />
-  </Stack>
+  </div>
 )
 
 const REQUEST = "request"
@@ -69,7 +69,7 @@ export const RegistrationCallItem: React.FC<Props & { exchange: unknown }> = ({
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <Stack>
+    <div className={sectionCss}>
       {exchange === null || exchange === undefined ? (
         <p className={emptyStateCss}>{t("credit-registration-admin-no-registration-item")}</p>
       ) : (
@@ -87,7 +87,7 @@ export const RegistrationCallItem: React.FC<Props & { exchange: unknown }> = ({
       <Link href={creditRegistrationSuotarApiCallRoute(suotarApiCallId)} prefetch={false}>
         {t("credit-registration-admin-show-whole-call")}
       </Link>
-    </Stack>
+    </div>
   )
 }
 
@@ -105,7 +105,7 @@ export const SuotarApiCallBodies: React.FC<Props> = ({ suotarApiCallId }) => {
   return (
     <QueryResult query={detailQuery}>
       {(detail) => (
-        <Stack>
+        <div className={sectionCss}>
           {detail.error_message && (
             <p>
               <strong>{t("credit-registration-admin-call-error-message")}:</strong>{" "}
@@ -120,20 +120,20 @@ export const SuotarApiCallBodies: React.FC<Props> = ({ suotarApiCallId }) => {
             title={t("credit-registration-admin-stored-response")}
             body={detail.response_body_sample}
           />
-          <Stack gap="sm">
+          <div className={subsectionCss}>
             <h3 className={subheadingCss}>{t("credit-registration-heading-ledger-references")}</h3>
             {detail.ledger_references.length === 0 ? (
               <p className={emptyStateCss}>{t("credit-registration-admin-no-ledger-references")}</p>
             ) : (
               <Table
                 caption={t("credit-registration-heading-ledger-references")}
-                density={DENSITY_COMPACT}
                 rowKey={(row) => row.credit_registration_id}
                 rows={detail.ledger_references}
                 columns={[
                   {
+                    id: COLUMN_ID.requestItemId,
                     header: t("credit-registration-admin-column-request-item-id"),
-                    cell: (row) => (
+                    cell: ({ row: { original: row } }) => (
                       <Link
                         href={creditRegistrationItemRoute(row.credit_registration_id)}
                         prefetch={false}
@@ -145,26 +145,33 @@ export const SuotarApiCallBodies: React.FC<Props> = ({ suotarApiCallId }) => {
                     ),
                   },
                   {
+                    id: COLUMN_ID.student,
                     header: t("label-student"),
-                    cell: (row) => formatUserName(row),
+                    cell: ({ row: { original: row } }) => formatUserName(row),
                   },
                   {
+                    id: COLUMN_ID.email,
                     header: t("label-email"),
-                    cell: (row) => row.email ?? <EmptyValue />,
+                    cell: ({ row: { original: row } }) => row.email ?? <EmptyValue />,
                   },
                   {
+                    id: COLUMN_ID.studentNumber,
                     header: t("label-student-number"),
-                    cell: (row) => (
+                    cell: ({ row: { original: row } }) => (
                       <span className={codeValueCss}>{row.student_number ?? <EmptyValue />}</span>
                     ),
                   },
                   {
+                    id: COLUMN_ID.course,
                     header: t("label-course"),
-                    cell: (row) => <span className={breakAnywhereCss}>{row.course_name}</span>,
+                    cell: ({ row: { original: row } }) => (
+                      <span className={breakAnywhereCss}>{row.course_name}</span>
+                    ),
                   },
                   {
+                    id: COLUMN_ID.effectOfCall,
                     header: t("credit-registration-admin-column-effect-of-call"),
-                    cell: (row) => {
+                    cell: ({ row: { original: row } }) => {
                       const effects = detail.events.filter(
                         (event) => event.credit_registration_id === row.credit_registration_id,
                       )
@@ -172,7 +179,7 @@ export const SuotarApiCallBodies: React.FC<Props> = ({ suotarApiCallId }) => {
                         return t("credit-registration-admin-no-change")
                       }
                       return (
-                        <Stack gap="none">
+                        <div className={stackedCellCss}>
                           {effects.map((event) => (
                             <div key={event.id}>
                               {event.to_state ? <AdminStateLabel state={event.to_state} /> : null}
@@ -182,15 +189,15 @@ export const SuotarApiCallBodies: React.FC<Props> = ({ suotarApiCallId }) => {
                               {event.message ? <div>{event.message}</div> : null}
                             </div>
                           ))}
-                        </Stack>
+                        </div>
                       )
                     },
                   },
                 ]}
               />
             )}
-          </Stack>
-        </Stack>
+          </div>
+        </div>
       )}
     </QueryResult>
   )

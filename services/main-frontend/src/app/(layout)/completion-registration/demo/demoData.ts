@@ -124,6 +124,9 @@ const registrationFor = (
     grade_scale_id: null,
     id: DEMO_REGISTRATION_ID,
     is_processing_in_sisu: false,
+    is_handled_another_way: false,
+    is_partial_attainment: false,
+    is_student_number_on_other_account: false,
     linking_email: null,
     next_attempt_at: iso(nowMs + HOUR_MS),
     notification_email: null,
@@ -283,7 +286,7 @@ export const buildDemoState = (variants: DemoVariants, nowMs: number): DemoState
       credit_justification: null,
       enrolment_link: DEMO_ENROLMENT_LINK,
     },
-    registration: registration ? { registration, earlier_attempts: [] } : null,
+    registration: registration ? { registration, earlier_attempts: [], notices: [] } : null,
     enrolmentRoute: enrolmentRouteFor(variants.stage, nowMs),
     studentNumber: isLinked
       ? {

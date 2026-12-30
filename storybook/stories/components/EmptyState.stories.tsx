@@ -57,8 +57,13 @@ export const EmptyValueInsteadOfEmptyState = {
         rows={COURSES}
         rowKey={(row) => row.name}
         columns={[
-          { header: "Course", cell: (row) => row.name },
-          { header: "Grade", cell: (row) => row.grade, emptyLabel: "No grade" },
+          { id: "course", header: "Course", cell: ({ row }) => row.original.name },
+          {
+            id: "grade",
+            header: "Grade",
+            cell: ({ row }) => row.original.grade,
+            meta: { emptyLabel: "No grade" },
+          },
         ]}
       />
     </>

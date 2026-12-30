@@ -57,7 +57,7 @@ this; a plugin never hand-rolls it.
   `MessageToIframe` (parent → iframe: `set-state`, `set-language`, `upload-result`,
   `dialog-response`, `focus-first-invalid`, `repository-exercises`, `test-results`) and
   `MessageFromIframe` (iframe → parent: `current-state`, `height-changed`, `open-link`,
-  `download-file`, `open-dialog`, `file-upload`, `request-iframe-reload`,
+  `download-file`, `download-answer-file`, `open-dialog`, `file-upload`, `request-iframe-reload`,
   `request-repository-exercises`).
 - The mandatory four for any plugin: `set-state`, `current-state`, `height-changed`, `set-language`.
   `current-state`'s **`valid`** flag gates whether the host allows save/submit. `height-changed` is
@@ -122,6 +122,21 @@ name.
 
 Both messages are fire-and-forget: there is no reply, so the plugin never learns what the user chose
 and must not put any UI into a pending state waiting for it.
+
+To download one of the answer's own files, send `download-answer-file` instead
+(`useParentLinks(port).downloadAnswerFile` or `requestAnswerFileDownload`):
+
+```ts
+interface DownloadAnswerFileMessage {
+  message: "download-answer-file"
+  fileId: string // AnswerFileRef.id of a file the host sent with a download_url
+  formats?: ("tar.zst" | "zip")[] // formats your answer archive endpoint repacks to; first preselected
+  canIncludeTemplate?: boolean // whether that endpoint can merge the exercise template in
+}
+```
+
+The host asks how in its own dialog when there is anything to choose, downloads the file from its own
+lasting link and reports a failure itself.
 
 ## The three IFrame views (served at one URL, switched by `set-state`)
 

@@ -30,6 +30,7 @@ jest.mock("@/generated/api/sdk.generated", () => ({
 const COURSE: Course = {
   ai_policy: "NotSet",
   ask_marketing_consent: false,
+  exercise_numbering: "per_chapter",
   base_module_completion_requires_n_submodule_completions: 1,
   can_add_chatbot: false,
   chapter_locking_enabled: false,

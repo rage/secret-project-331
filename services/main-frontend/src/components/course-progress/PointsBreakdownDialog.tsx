@@ -13,6 +13,7 @@ import type {
   ExercisePointsStatus,
   PagePointsBreakdown,
 } from "@/generated/course-material-api/types.generated"
+import { useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { baseTheme, headingFont, secondaryFont } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { Dialog, Link, type LinkAppearance, QueryResult } from "@/shared-module/components"
@@ -24,6 +25,7 @@ import { INLINE_ELEMENT, progressColors } from "./progressTheme"
 
 /** Which course instance a module's points breakdown is for, and where its exercise links lead. */
 export interface CourseInstanceLocation {
+  courseId: string
   courseInstanceId: string
   organizationSlug: string
   courseSlug: string
@@ -166,6 +168,7 @@ const PointsBreakdownList: React.FC<PointsBreakdownListProps> = ({
   onNavigate,
 }) => {
   const { t } = useTranslation()
+  const exerciseNumber = useExerciseNumbers(location.courseId)
   return (
     <div className={rootCss}>
       {chapters.map((chapter) => (
@@ -191,6 +194,7 @@ const PointsBreakdownList: React.FC<PointsBreakdownListProps> = ({
               key={page.page_id}
               page={page}
               location={location}
+              exerciseNumber={exerciseNumber}
               onNavigate={onNavigate}
             />
           ))}
@@ -203,8 +207,9 @@ const PointsBreakdownList: React.FC<PointsBreakdownListProps> = ({
 const PageSection: React.FC<{
   page: PagePointsBreakdown
   location: CourseInstanceLocation
+  exerciseNumber: (exerciseId: string) => string | null
   onNavigate: () => void
-}> = ({ page, location, onNavigate }) => (
+}> = ({ page, location, exerciseNumber, onNavigate }) => (
   <div className={pageCss}>
     <div className={pageHeadCss}>
       <h4 className={pageHeadingCss}>
@@ -217,7 +222,7 @@ const PageSection: React.FC<{
         <ExerciseRow
           key={exercise.exercise_id}
           exercise={exercise}
-          position={index + 1}
+          position={exerciseNumber(exercise.exercise_id) ?? index + 1}
           href={coursePageSectionRoute(
             location.organizationSlug,
             location.courseSlug,
@@ -233,8 +238,8 @@ const PageSection: React.FC<{
 
 const ExerciseRow: React.FC<{
   exercise: ExercisePointsBreakdown
-  /** 1-based place on its page, as the page's own exercise list numbers it. */
-  position: number
+  /** The exercise's number, or without one its 1-based place on the page, as the page's own exercise list shows it. */
+  position: number | string
   href: string
   onNavigate: () => void
 }> = ({ exercise, position, href, onNavigate }) => {
@@ -534,9 +539,12 @@ const positionCss = css`
   align-self: flex-start;
   display: grid;
   place-items: center;
-  width: 1.5rem;
+  box-sizing: border-box;
+  min-width: 1.5rem;
   height: 1.5rem;
-  border-radius: 50%;
+  padding: 0 0.3rem;
+  border-radius: 0.75rem;
+  white-space: nowrap;
   background: ${baseTheme.colors.blue[100]};
   font-size: 0.75rem;
   font-weight: 600;

@@ -3,10 +3,11 @@
 import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import type { EnrolmentCheckFindings } from "@/generated/api/types.generated"
-import { Card, Table, EmptyValue } from "@/shared-module/components"
+import { SectionCard, Table, EmptyValue } from "@/shared-module/components"
 
-import { ALIGN_END, CREDIT_REGISTRATION_NS, DENSITY_COMPACT, TABLE_STACK } from "../constants"
+import { ALIGN_END, CREDIT_REGISTRATION_NS, TABLE_STACK } from "../constants"
 import { formatIntervalInWords } from "../durationWords"
 import {
   enrolmentCheckGroupLabel,
@@ -20,51 +21,54 @@ const EnrolmentCheckOutcomesSection: React.FC<{ rows: EnrolmentCheckFindings[] }
   const headingId = useId()
 
   return (
-    <Card title={t("credit-registration-heading-enrolment-check-outcomes")} headingId={headingId}>
+    <SectionCard
+      title={t("credit-registration-heading-enrolment-check-outcomes")}
+      titleId={headingId}
+    >
       <Table
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         responsive={TABLE_STACK}
         rowKey={(row) => `${row.enrolment_check_group}-${row.enrolment_check_step}-${row.source}`}
         rows={rows}
         emptyState={t("credit-registration-admin-no-enrolment-check-findings")}
         columns={[
           {
+            id: COLUMN_ID.checkSchedule,
             header: t("credit-registration-admin-column-check-schedule"),
-            minWidth: "10rem",
-            cell: (row) => enrolmentCheckGroupLabel(t, row.enrolment_check_group),
+            meta: { minWidth: "10rem" },
+            cell: ({ row: { original: row } }) =>
+              enrolmentCheckGroupLabel(t, row.enrolment_check_group),
           },
           {
+            id: COLUMN_ID.check,
             header: t("credit-registration-admin-column-check"),
-            minWidth: "6rem",
-            nowrap: true,
-            cell: (row) => enrolmentCheckStepLabel(t, row.enrolment_check_step),
+            meta: { minWidth: "6rem", nowrap: true },
+            cell: ({ row: { original: row } }) =>
+              enrolmentCheckStepLabel(t, row.enrolment_check_step),
           },
           {
+            id: COLUMN_ID.source,
             header: t("credit-registration-admin-column-source"),
-            minWidth: "9rem",
-            cell: (row) => enrolmentCheckSourceLabel(t, row.source),
+            meta: { minWidth: "9rem" },
+            cell: ({ row: { original: row } }) => enrolmentCheckSourceLabel(t, row.source),
           },
           {
+            id: COLUMN_ID.checks,
             header: t("credit-registration-admin-column-checks"),
-            align: ALIGN_END,
-            minWidth: "5rem",
-            nowrap: true,
-            cell: (row) => row.check_count,
+            meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.check_count,
           },
           {
+            id: COLUMN_ID.found,
             header: t("credit-registration-admin-column-found"),
-            align: ALIGN_END,
-            minWidth: "5rem",
-            nowrap: true,
-            cell: (row) => row.found_count,
+            meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.found_count,
           },
           {
+            id: COLUMN_ID.p50Detection,
             header: t("credit-registration-admin-column-p50-detection"),
-            align: ALIGN_END,
-            minWidth: "7rem",
-            nowrap: true,
-            cell: (row) =>
+            meta: { align: ALIGN_END, minWidth: "7rem", nowrap: true },
+            cell: ({ row: { original: row } }) =>
               row.p50_detection_secs === null || row.p50_detection_secs === undefined ? (
                 <EmptyValue />
               ) : (
@@ -72,11 +76,10 @@ const EnrolmentCheckOutcomesSection: React.FC<{ rows: EnrolmentCheckFindings[] }
               ),
           },
           {
+            id: COLUMN_ID.p95Detection,
             header: t("credit-registration-admin-column-p95-detection"),
-            align: ALIGN_END,
-            minWidth: "7rem",
-            nowrap: true,
-            cell: (row) =>
+            meta: { align: ALIGN_END, minWidth: "7rem", nowrap: true },
+            cell: ({ row: { original: row } }) =>
               row.p95_detection_secs === null || row.p95_detection_secs === undefined ? (
                 <EmptyValue />
               ) : (
@@ -85,7 +88,7 @@ const EnrolmentCheckOutcomesSection: React.FC<{ rows: EnrolmentCheckFindings[] }
           },
         ]}
       />
-    </Card>
+    </SectionCard>
   )
 }
 

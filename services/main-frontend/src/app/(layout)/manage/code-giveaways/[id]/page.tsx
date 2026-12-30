@@ -18,6 +18,12 @@ import { codeGiveawayCodesCsvHref } from "@/utils/exportDownloadUrls"
 import CodeGiveawayCode from "./CodeGiveawayCode"
 import ImportCodesForm from "./ImportCodesForm"
 
+const COLUMN_ID = {
+  CODE: "code",
+  USER_ID: "userId",
+  ADDED_BY_USER: "addedByUser",
+} as const
+
 const CodeGiveawayPage = () => {
   const { id } = useParams<{ id: string }>()
   const { t } = useTranslation()
@@ -82,14 +88,20 @@ const CodeGiveawayPage = () => {
         rowKey={(code) => code.id}
         columns={[
           {
+            id: COLUMN_ID.CODE,
             header: t("code"),
-            cell: (code) => <CodeGiveawayCode code={code.code} revealed={revealCodes} />,
+            cell: ({ row }) => <CodeGiveawayCode code={row.original.code} revealed={revealCodes} />,
           },
           {
+            id: COLUMN_ID.USER_ID,
             header: t("user-id"),
-            cell: (code) => code.code_given_to_user_id ?? t("not-given"),
+            cell: ({ row }) => row.original.code_given_to_user_id ?? t("not-given"),
           },
-          { header: t("added-by-user"), cell: (code) => code.added_by_user_id },
+          {
+            id: COLUMN_ID.ADDED_BY_USER,
+            header: t("added-by-user"),
+            cell: ({ row }) => row.original.added_by_user_id,
+          },
         ]}
       />
       <Button size="medium" variant="primary" onClick={() => setImportDialogOpen(true)}>

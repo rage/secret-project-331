@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO altcha_spent_challenges (signature_digest, expires_at)\nSELECT $1::bytea, $2::timestamptz\nWHERE $2 > clock_timestamp()\nON CONFLICT (signature_digest) DO NOTHING\nRETURNING expires_at > clock_timestamp() AS \"in_time!\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "in_time!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1d66d56290421812b9ae5ac39be2d0e7fc670166a976c7e0fa8aa94712ad1f91"
+}

@@ -4,7 +4,8 @@ import { css } from "@emotion/css"
 import { Trans } from "react-i18next"
 
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
-import { timeZoneOffsetString } from "@/shared-module/common/utils/time"
+import useShouldHideStuffFromSystemTestScreenshots from "@/shared-module/common/hooks/useShouldHideStuffForSystemTestScreenshots"
+import { maskedTimestamp, timeZoneOffsetString } from "@/shared-module/common/utils/time"
 import { EmptyValue } from "@/shared-module/components"
 import { formatTimestamp } from "@/shared-module/components/lib/utils/relativeTimeFormat"
 
@@ -90,12 +91,13 @@ export const ZonedTimeRange: React.FC<{ from: string; to: string }> = ({ from, t
 
 /** A `<time>` showing an absolute timestamp with its zone; a muted mark when there is none. */
 export const ZonedTimestamp: React.FC<{ at: string | null | undefined }> = ({ at }) => {
+  const shouldHide = useShouldHideStuffFromSystemTestScreenshots()
   if (!at) {
     return <EmptyValue />
   }
   return (
     <time className={nowrapCss} dateTime={at}>
-      {formatZonedTimestamp(new Date(at))}
+      {formatZonedTimestamp(new Date(maskedTimestamp(at, shouldHide)))}
     </time>
   )
 }
@@ -111,6 +113,7 @@ type TimestampSentenceKey =
   | "credit-registration-admin-status-next-enrolment-list-fetch"
   | "credit-registration-admin-status-next-sisu-check"
   | "credit-registration-admin-status-registered"
+  | "credit-registration-look-into-linking-history-created-at"
 
 /** The `i18nKey` sentence with its `<time/>` tag rendered as a `ZonedTimestamp` of `at`. */
 export const sentenceWithTimestamp = (

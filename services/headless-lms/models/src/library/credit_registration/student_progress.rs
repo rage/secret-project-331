@@ -75,8 +75,10 @@ fn position(facts: &ProgressFacts) -> Position {
     use CreditRegistrationState as S;
     use StudentRegistrationProgressStep as Step;
     match facts.state {
-        // With a usable enrolment, `pending` is a precondition lost after the enrolment was found.
+        // With a usable enrolment, `pending` is a precondition lost after the enrolment was found,
+        // and `likely_ignoring_linking_emails` a student number unlinked after it.
         S::Pending
+        | S::LikelyIgnoringLinkingEmails
         | S::ReadyToSubmit
         | S::ResolvingEnrolment
         | S::CheckingEnrolment

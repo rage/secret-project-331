@@ -7,7 +7,7 @@ use utoipa::ToSchema;
 use super::{ContentEntity, ContentEntityType, EntityKey};
 use crate::{
     course_modules::{self, CompletionPolicy, CreditRegistrationRoute, ExamRequirement},
-    courses::{ChapterUnlockRule, CourseAiPolicy},
+    courses::{ChapterUnlockRule, CourseAiPolicy, ExerciseNumbering},
     pages::{
         CmsPageExercise, CmsPageExerciseSlide, CmsPageExerciseTask, CmsPageUpdate,
         fork_peer_or_self_review_config,
@@ -306,6 +306,13 @@ pub struct CourseSettingsSnapshot {
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
     pub base_module_completion_requires_n_submodule_completions: i32,
+    /// Absent from snapshots stored before the setting existed, which read as `Off`: every course
+    /// then was migrated to `Off`, so reverting to such a snapshot must not turn numbering on.
+    #[serde(
+        default = "ExerciseNumbering::snapshot_default",
+        skip_serializing_if = "ExerciseNumbering::is_off"
+    )]
+    pub exercise_numbering: ExerciseNumbering,
     /// Sorted by id.
     pub audiences: Vec<CourseAudienceSnapshot>,
 }
@@ -586,6 +593,7 @@ mod tests {
             ai_policy: CourseAiPolicy::NotSet,
             course_material_ai_instructions: None,
             base_module_completion_requires_n_submodule_completions: 0,
+            exercise_numbering: ExerciseNumbering::Off,
             audiences: vec![],
         };
         let json = r#"{"course_id":"00000000-0000-0000-0000-000000000002","name":"Course","description":null,"is_draft":false,"is_test_mode":false,"is_unlisted":false,"can_add_chatbot":false,"is_joinable_by_code_only":false,"ask_marketing_consent":false,"flagged_answers_threshold":null,"flagged_answers_skip_manual_review_and_allow_retry":false,"closed_at":null,"closed_additional_message":null,"closed_course_successor_id":null,"chapter_locking_enabled":true,"ai_policy":"NotSet","course_material_ai_instructions":null,"base_module_completion_requires_n_submodule_completions":0,"audiences":[]}"#;
@@ -593,6 +601,17 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<CourseSettingsSnapshot>(json).unwrap(),
             settings
+        );
+
+        let numbered = CourseSettingsSnapshot {
+            exercise_numbering: ExerciseNumbering::PerChapter,
+            ..settings
+        };
+        let numbered_json = serde_json::to_string(&numbered).unwrap();
+        assert!(numbered_json.contains(r#""exercise_numbering":"per_chapter""#));
+        assert_eq!(
+            serde_json::from_str::<CourseSettingsSnapshot>(&numbered_json).unwrap(),
+            numbered
         );
     }
 }

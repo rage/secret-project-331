@@ -3,8 +3,7 @@
 
 use super::registration::CreditRegistration;
 use super::state::{
-    ADMIN_ONLY_TARGETS, CreditRegistrationErrorCode, CreditRegistrationState,
-    PendingSupersessionEffect,
+    CreditRegistrationErrorCode, CreditRegistrationState, PendingSupersessionEffect,
 };
 use crate::credit_registration_events::{
     CreditRegistrationEventKind, NewCreditRegistrationEvent, SuotarAnswer,
@@ -71,8 +70,8 @@ pub enum TransitionPolicy {
     /// [`CreditRegistrationState::allowed_targets`] only: what the phases and the precondition
     /// recompute may take.
     Pipeline,
-    /// Also [`ADMIN_ONLY_TARGETS`], for a teacher's retry or an admin's hand transition. Whether
-    /// this particular row may take the edge is
+    /// Also [`CreditRegistrationState::admin_only_targets`], for a teacher's retry or an admin's
+    /// hand transition. Whether this row may take the edge is
     /// [`ResubmissionFacts::admin_transition_refusal`](super::ResubmissionFacts::admin_transition_refusal)'s
     /// question.
     Admin,
@@ -85,7 +84,9 @@ impl TransitionPolicy {
     fn allows(self, from: CreditRegistrationState, to: CreditRegistrationState) -> bool {
         match self {
             Self::Pipeline => from.allowed_targets().contains(&to),
-            Self::Admin => from.allowed_targets().contains(&to) || ADMIN_ONLY_TARGETS.contains(&to),
+            Self::Admin => {
+                from.allowed_targets().contains(&to) || from.admin_only_targets().contains(&to)
+            }
             Self::Planted => true,
         }
     }
@@ -115,7 +116,8 @@ impl Transition {
         }
     }
 
-    /// A move a human asked for, which may also take the [`ADMIN_ONLY_TARGETS`] edges.
+    /// A move a human asked for, which may also take the
+    /// [`admin_only_targets`](CreditRegistrationState::admin_only_targets) edges.
     pub fn by_hand(to_state: CreditRegistrationState) -> Self {
         Self {
             policy: TransitionPolicy::Admin,
@@ -567,8 +569,9 @@ pub async fn transition_batch(conn: &mut PgConnection, moves: &[BatchMove]) -> M
 
 /// States of a row with nothing sent to Sisu, provided it has no submitted attainment: a
 /// `failed_retryable` row with one resumes at verification.
-const UNSENT_STATES: [CreditRegistrationState; 7] = [
+const UNSENT_STATES: [CreditRegistrationState; 8] = [
     CreditRegistrationState::Pending,
+    CreditRegistrationState::LikelyIgnoringLinkingEmails,
     CreditRegistrationState::ReadyToSubmit,
     CreditRegistrationState::ResolvingEnrolment,
     CreditRegistrationState::CheckingEnrolment,

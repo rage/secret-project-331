@@ -10,6 +10,7 @@ import {
 } from "@/utils/iframeLocators"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { tableCell, tableCells, tableRowByCell } from "@/utils/tableRows"
 
 test.use({
   storageState: "src/states/admin@example.com.json",
@@ -50,7 +51,7 @@ test("Grade exams manually", async ({}) => {
     .getByRole("button", { name: "cargo" })
     .click()
   await student1Page
-    .getByLabel("Exercise:Multiple choice with")
+    .getByRole("region", { name: "Multiple choice with" })
     .getByRole("button", { name: "Submit" })
     .click()
   await student1Page.getByRole("button", { name: "Try again" }).waitFor()
@@ -84,7 +85,7 @@ test("Grade exams manually", async ({}) => {
     .getByRole("button", { name: "npm" })
     .click()
   await student2Page
-    .getByLabel("Exercise:Multiple choice with")
+    .getByRole("region", { name: "Multiple choice with" })
     .getByRole("button", { name: "Submit" })
     .click()
   await student2Page.getByRole("button", { name: "Try again" }).waitFor()
@@ -118,18 +119,17 @@ test("Grade exams manually", async ({}) => {
 
   // Check that there are both students submissions
   await teacherPage.getByRole("columnheader", { name: "Number of answered" }).waitFor()
-  await expect(teacherPage.getByRole("cell", { name: "2" }).first()).toBeVisible()
+  await expect(tableCell(teacherPage, "2").first()).toBeVisible()
 
-  await teacherPage.getByRole("row", { name: "Grade Question 1" }).getByRole("button").click()
+  await tableRowByCell(teacherPage, "Question 1").getByRole("button").click()
   await waitForMessageChannelIframesToBeReady(teacherPage)
 
   // Check the first submissions has 0 points and it's ungraded
-  await expect(teacherPage.getByRole("cell", { name: "Ungraded" }).first()).toBeVisible()
-  await expect(teacherPage.getByRole("cell", { name: "0 / 1", exact: true }).first()).toBeVisible()
+  await expect(tableCell(teacherPage, "Ungraded").first()).toBeVisible()
+  await expect(tableCell(teacherPage, "0 / 1", { exact: true }).first()).toBeVisible()
 
   // Grade both submissions
-  await teacherPage
-    .getByRole("row", { name: "Grade 02364d40-2aac-4763-8a06" })
+  await tableRowByCell(teacherPage, "02364d40-2aac-4763-8a06-2381fd298d79")
     .getByRole("button")
     .click()
   await teacherPage.getByRole("textbox", { name: "Justification / Feedback" }).fill("Ok")
@@ -148,9 +148,9 @@ test("Grade exams manually", async ({}) => {
   // Check both submissions are graded
   await teacherPage.getByRole("link", { name: "Submissions" }).click()
   await expect(teacherPage.getByText("Graded").first()).toBeVisible()
-  await expect(teacherPage.getByRole("cell", { name: "1 / 1", exact: true }).first()).toBeVisible()
+  await expect(tableCell(teacherPage, "1 / 1", { exact: true }).first()).toBeVisible()
   await expect(teacherPage.getByText("Graded").nth(1)).toBeVisible()
-  await expect(teacherPage.getByRole("cell", { name: "0.5 / 1", exact: true })).toBeVisible()
+  await expect(tableCell(teacherPage, "0.5 / 1", { exact: true })).toBeVisible()
 
   // Navigate back to the questions overview page
   await teacherPage.getByRole("link", { name: "Questions" }).click()
@@ -158,9 +158,15 @@ test("Grade exams manually", async ({}) => {
 
   // Check question 1 is fully graded and unpublished
   await expect(teacherPage.getByText("Graded", { exact: true })).toBeVisible()
-  await expect(
-    teacherPage.getByRole("row", { name: "Grade Question 1 Graded 2 2 2" }),
-  ).toBeVisible()
+  await expect(tableCells(tableRowByCell(teacherPage, "Question 1"))).toHaveText([
+    "Grade",
+    "Question 1",
+    "Graded",
+    "2",
+    "2",
+    "2",
+    "1",
+  ])
   await expect(teacherPage.getByText("You have 2 unpublished grading results")).toBeVisible()
 
   // Check students can't see grading results before they are published
@@ -184,9 +190,15 @@ test("Grade exams manually", async ({}) => {
     await respondToConfirmDialog(teacherPage, true)
   })
 
-  await expect(
-    teacherPage.getByRole("row", { name: "Grade Question 1 Graded 2 2 0" }),
-  ).toBeVisible()
+  await expect(tableCells(tableRowByCell(teacherPage, "Question 1"))).toHaveText([
+    "Grade",
+    "Question 1",
+    "Graded",
+    "2",
+    "2",
+    "0",
+    "1",
+  ])
 
   //Both students check that they can see grading results after the teacher published them
 

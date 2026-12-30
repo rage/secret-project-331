@@ -18,6 +18,7 @@ import {
   registrationStatusTeacherLabel,
 } from "./creditRegistrationCopy"
 import CreditRegistrationDetailsDialog from "./CreditRegistrationDetailsDialog"
+import { verdictStatusLine } from "./enrolmentVerdictCopy"
 import { linkingEmailShortLabel } from "./teacherCreditRegistrations"
 
 interface Props {
@@ -33,12 +34,20 @@ export const CREDIT_REGISTRATION_CELL_CHROME_PX = 46
  *
  * Each status has its own kind of reason, and only its own: an error code left over from an
  * earlier attempt would otherwise print a failure under a pill that says the row is still waiting.
+ * A hand check of the enrollment outranks them all, since it is why the row waits on the student.
  */
 const reasonLine = (
   t: CreditRegistrationTFunction,
   registration: CourseCreditRegistration,
   locale: string,
 ): string | null => {
+  const verdict = registration.enrolment_verdict
+  if (verdict && verdict.kind !== "handled_another_way") {
+    return verdictStatusLine(t, verdict.kind, verdict.checked_at, locale)
+  }
+  if (registration.is_handled_another_way) {
+    return t("credit-registration-handled-another-way-short")
+  }
   switch (registration.student_facing_status) {
     case "failed":
       return registrationErrorShortLabel(t, registration.error_code)
@@ -63,7 +72,7 @@ export const creditRegistrationCellText = (
   if (!registration) {
     return ""
   }
-  const label = registrationStatusTeacherLabel(t, registration.student_facing_status)
+  const label = registrationStatusTeacherLabel(t, registration)
   const reason = reasonLine(t, registration, locale)
   return reason && reason.length > label.length ? reason : label
 }
@@ -126,7 +135,7 @@ const CHEVRON_RIGHT = "right" as const
 const CreditRegistrationStatusCell: React.FC<Props> = ({ registration, isCourseWide }) => {
   const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
   const [open, setOpen] = useState(false)
-  const label = registrationStatusTeacherLabel(t, registration.student_facing_status)
+  const label = registrationStatusTeacherLabel(t, registration)
   const reason = reasonLine(t, registration, i18n.language)
 
   return (

@@ -65,14 +65,17 @@ const segmentedCheckedLabelCss = css`
   gap: var(--space-2);
 `
 
-/** Lines `nestedContent` up with the label text: the 20px indicator plus the row's gap. */
+/** How far a radio's label sits from the row's start: the 20px indicator plus the gap. */
+export const RADIO_LABEL_INSET = "calc(20px + var(--space-3))"
+
+/** Lines `nestedContent` up with the label text. */
 const nestedContentCss = css`
   margin-inline-start: var(--space-3-5);
   padding-top: var(--space-3-5);
   padding-bottom: var(--space-2);
 
   ${atLeast("sm")} {
-    margin-inline-start: calc(20px + var(--space-3));
+    margin-inline-start: ${RADIO_LABEL_INSET};
   }
 `
 

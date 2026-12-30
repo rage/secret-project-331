@@ -1,0 +1,117 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT kind AS \"kind: SisuDocumentKind\",\n  sisu_id,\n  document,\n  fetched_at,\n  linked_ids,\n  linked_ids_fetched_at\nFROM sisu_catalog_documents\nWHERE kind = $1\n  AND sisu_id = ANY($2)\n  AND deleted_at IS NULL\nORDER BY sisu_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind: SisuDocumentKind",
+        "type_info": {
+          "Custom": {
+            "name": "sisu_document_kind",
+            "kind": {
+              "Enum": [
+                "course_unit",
+                "assessment_item",
+                "course_unit_realisation",
+                "open_university_product",
+                "person",
+                "organisation"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_documents",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sisu_id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_documents",
+            "name": "sisu_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "document",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_documents",
+            "name": "document"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "fetched_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_documents",
+            "name": "fetched_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "linked_ids",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_documents",
+            "name": "linked_ids"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "linked_ids_fetched_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_documents",
+            "name": "linked_ids_fetched_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "sisu_document_kind",
+            "kind": {
+              "Enum": [
+                "course_unit",
+                "assessment_item",
+                "course_unit_realisation",
+                "open_university_product",
+                "person",
+                "organisation"
+              ]
+            }
+          }
+        },
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "e912c00fed2940888bc16325e4bf376615d8e9c80e5a3a057819ef8d95eebe9f"
+}

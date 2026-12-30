@@ -6,6 +6,7 @@ import {
   myRegistrationOnCourse,
   seededStudentStorageState,
   STUDENT_6,
+  SUOTAR_B_COURSE_ID,
   SUOTAR_B_COURSE_SLUG,
   waitForRegistrationState,
 } from "@/utils/creditRegistration"
@@ -16,7 +17,11 @@ import {
 } from "@/utils/creditRegistrationAdmin"
 import { transitionMockSuotarSubmissionsFor } from "@/utils/mockSuotar"
 import { expect, testThatCanFail as test } from "@/utils/nonBlockingTest"
-import { runPhasesUpToSubmission, runVerifyPollTick } from "@/utils/suotarControl"
+import {
+  runPhasesUpToSubmission,
+  runVerifyPollTick,
+  setTestExclusiveHold,
+} from "@/utils/suotarControl"
 
 /**
  * Needs the single-phase `verify` tick so verification runs twice without re-running the import.
@@ -28,6 +33,11 @@ const MISREGISTERED_EMAIL = CREDIT_REGISTRATION_STUDENT_1.email
 const MISREGISTERED_STUDENT_NUMBER = CREDIT_REGISTRATION_STUDENT_1.studentNumber
 const NOT_REGISTERED_EMAIL = CREDIT_REGISTRATION_STUDENT_2.email
 const NOT_REGISTERED_STUDENT_NUMBER = CREDIT_REGISTRATION_STUDENT_2.studentNumber
+/**
+ * Covers the whole per-test timeout: a verify poll the live worker claims first leaves this spec's
+ * own tick nothing to do, and its assertions on what that tick did fail.
+ */
+const HOLD_SECS = 120
 
 test.describe("A submission the study registry has not answered yet", () => {
   test.use({ storageState: seededStudentStorageState(POLLING_EMAIL) })
@@ -37,6 +47,7 @@ test.describe("A submission the study registry has not answered yet", () => {
     adminApi,
   }) => {
     const scope = { userEmail: POLLING_EMAIL, courseSlug: SUOTAR_B_COURSE_SLUG }
+    await setTestExclusiveHold(page.request, POLLING_EMAIL, HOLD_SECS, SUOTAR_B_COURSE_ID)
     await runPhasesUpToSubmission(page.request, scope)
     const submitted = await waitForRegistrationState(page.request, adminApi, SUOTAR_B_COURSE_SLUG, [
       "awaiting_verification",
@@ -120,6 +131,7 @@ test.describe("A submission the study registry reversed after accepting it", () 
     adminApi,
   }) => {
     const scope = { userEmail: MISREGISTERED_EMAIL, courseSlug: SUOTAR_B_COURSE_SLUG }
+    await setTestExclusiveHold(page.request, MISREGISTERED_EMAIL, HOLD_SECS, SUOTAR_B_COURSE_ID)
     await runPhasesUpToSubmission(page.request, scope)
     const submitted = await waitForRegistrationState(page.request, adminApi, SUOTAR_B_COURSE_SLUG, [
       "awaiting_verification",
@@ -196,6 +208,7 @@ test.describe("A submission the study registry lost", () => {
 
   test("A lost submission is retried and sent a second time", async ({ page, adminApi }) => {
     const scope = { userEmail: NOT_REGISTERED_EMAIL, courseSlug: SUOTAR_B_COURSE_SLUG }
+    await setTestExclusiveHold(page.request, NOT_REGISTERED_EMAIL, HOLD_SECS, SUOTAR_B_COURSE_ID)
     await runPhasesUpToSubmission(page.request, scope)
     const submitted = await waitForRegistrationState(page.request, adminApi, SUOTAR_B_COURSE_SLUG, [
       "awaiting_verification",

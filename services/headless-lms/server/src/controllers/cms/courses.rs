@@ -28,6 +28,7 @@ use models::research_forms::{NewResearchForm, ResearchForm};
     upsert_course_research_form,
     get_research_form_with_course_id,
     get_course_modules,
+    get_exercise_numbers,
     get_chapter_points_requirement,
     get_course_instances,
     post_partners_block,
@@ -342,6 +343,34 @@ async fn get_course_modules(
     token.authorized_ok(web::Json(course_modules))
 }
 
+/**
+GET `/api/v0/cms/courses/:course_id/exercise-numbers` - The course's exercise numbers as last saved.
+*/
+#[instrument(skip_all, fields(course_id = ?course_id))]
+#[utoipa::path(
+    get,
+    path = "/{course_id}/exercise-numbers",
+    operation_id = "getCmsCourseExerciseNumbers",
+    tag = "cms_courses",
+    params(
+        ("course_id" = Uuid, Path, description = "Course id")
+    ),
+    responses(
+        (status = 200, description = "The course's numbering mode and its exercises' numbers", body = models::exercise_numbers::CourseExerciseNumbers)
+    )
+)]
+async fn get_exercise_numbers(
+    course_id: web::Path<Uuid>,
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+) -> ControllerResult<web::Json<models::exercise_numbers::CourseExerciseNumbers>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize(&mut conn, Act::Edit, Some(user.id), Res::Course(*course_id)).await?;
+    let numbers =
+        models::exercise_numbers::get_course_exercise_numbers(&mut conn, *course_id).await?;
+    token.authorized_ok(web::Json(numbers))
+}
+
 /// Whether students need points to open the course's chapters or to mark them done.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ChapterPointsRequirement {
@@ -591,6 +620,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
             web::delete().to(delete_partners_block),
         )
         .route("/{course_id}/modules", web::get().to(get_course_modules))
+        .route(
+            "/{course_id}/exercise-numbers",
+            web::get().to(get_exercise_numbers),
+        )
         .route(
             "/{course_id}/chapter-points-requirement",
             web::get().to(get_chapter_points_requirement),

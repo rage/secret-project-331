@@ -16,7 +16,7 @@ import { useReasonConfirmAction } from "./useReasonConfirmAction"
  */
 const AdminDismissAttentionButton: React.FC<{ registrationId: string }> = ({ registrationId }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
-  const invalidateAttentionItems = useInvalidateAttentionItems()
+  const invalidateAttentionItems = useInvalidateAttentionItems({ registrationId })
   const { button, dialog } = useReasonConfirmAction({
     auditAction: AUDIT_ACTION.DISMISS_ATTENTION,
     mutationFn: ({ reason }) =>

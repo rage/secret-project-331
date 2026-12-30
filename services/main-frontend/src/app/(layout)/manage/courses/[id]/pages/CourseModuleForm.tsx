@@ -13,6 +13,7 @@ import CreditRegistrationConfigCallout, {
 } from "@/components/credit-registration/CreditRegistrationConfigCallout"
 import InlineParts from "@/components/credit-registration/InlineParts"
 import { registersCredits } from "@/components/credit-registration/registersCredits"
+import TeacherSisuSetupCallout from "@/components/credit-registration/sisu/TeacherSisuSetupCallout"
 import { getCourseExercisesOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   CompletionMethod,
@@ -20,6 +21,7 @@ import type {
   CourseModuleCreditRegistrationConfig,
   Exercise,
   LinkedExam,
+  SisuSetupProblem,
 } from "@/generated/api/types.generated"
 import {
   Stack,
@@ -40,6 +42,8 @@ import ModuleCompletionFields, { fieldRowCss } from "./ModuleCompletionFields"
 import type { CourseModuleFormFields, CourseModuleFormState } from "./moduleCompletionForm"
 import { formFieldsOf, formStateOf, lacksRequirement } from "./moduleCompletionForm"
 
+const NO_SISU_SETUP_PROBLEMS: readonly SisuSetupProblem[] = []
+
 const FIRST_CONTROL_SELECTOR = "input:not([type=hidden]), select, button"
 
 /** A card that is filling in a module that does not exist yet, or editing one that does. */
@@ -59,6 +63,8 @@ interface Props {
   links: ModuleCompletionLinks
   /** See `ModuleCompletionFields`. */
   canToggleCertificates: boolean
+  /** The module's course code's confirmed Sisu setup problems. */
+  sisuSetupProblems?: readonly SisuSetupProblem[] | undefined
   /** Whether the module carries edits that the page-level save has not sent yet. */
   hasUnsavedChanges?: boolean
   onSubmitForm: (id: string, fields: CourseModuleFormFields) => void
@@ -193,6 +199,7 @@ const CourseModuleForm: React.FC<Props> = ({
   chapterNumberById,
   links,
   canToggleCertificates,
+  sisuSetupProblems = NO_SISU_SETUP_PROBLEMS,
   hasUnsavedChanges = false,
   onSubmitForm,
   onDeleteModule,
@@ -297,6 +304,9 @@ const CourseModuleForm: React.FC<Props> = ({
                       {t("badge-credit-registration-config-problem")}
                     </Badge>
                   )}
+                  {sisuSetupProblems.length > 0 && (
+                    <Badge tone={TONE.WARNING}>{t("badge-sisu-setup-problem")}</Badge>
+                  )}
                 </>
               )}
             </div>
@@ -338,6 +348,10 @@ const CourseModuleForm: React.FC<Props> = ({
               <CollapsedSummary module={module} />
               {/* A course whose credits are failing has to say so without the editor being opened. */}
               {configCallout}
+              <TeacherSisuSetupCallout
+                problems={sisuSetupProblems}
+                onEdit={() => setEditing(true)}
+              />
               {children}
             </>
           )}

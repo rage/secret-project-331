@@ -5,9 +5,11 @@ import {
   SUOTAR_B_COURSE_SLUG,
 } from "@/utils/creditRegistration"
 import {
+  adminRegistrationDetails,
   errorsByCode,
   listAdminRegistrations,
   makeRegistrationDueNow,
+  requeueRetryable,
 } from "@/utils/creditRegistrationAdmin"
 import {
   applyMockSuotarScenario,
@@ -180,7 +182,11 @@ test("An outage backs off, surfaces on the errors tab, and recovers", async ({
 
   await test.step("The row registers once the study registry answers again", async () => {
     await disarmMockSuotarFault(page.request, IMPORT_OUTAGE_FAULT_ID)
-    await makeRegistrationDueNow(adminApi, materialized!.id)
+    // The button an admin presses once an outage is over, scoped to this row's module only.
+    const { registration } = await adminRegistrationDetails(adminApi, materialized!.id)
+    expect(await requeueRetryable(adminApi, registration.course_module_id)).toBeGreaterThan(0)
+    const requeued = await adminRegistrationDetails(adminApi, materialized!.id)
+    expect(requeued.actions.map((action) => action.action)).toContain("requeue_batch")
     // The payload is frozen, so `preconditions` resumes the row at `checking_enrolment` and
     // `import` sends it. Well under the circuit breaker's failure limit, so this runs cleanly on
     // the first attempt.

@@ -3,24 +3,24 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type { SuotarApiCallRow, SuotarEndpoint } from "@/generated/api/types.generated"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import {
-  Card,
   Dialog,
   Pagination,
   QueryResult,
+  SectionCard,
   Select,
   Table,
   TextField,
-  Stack,
   codeValueCss,
   metaCss,
 } from "@/shared-module/components"
 
-import { CREDIT_REGISTRATION_NS, DENSITY_COMPACT, QUIET_REFRESH, TABLE_STACK } from "../constants"
-import { controlCss, controlsCss } from "../styles"
+import { CREDIT_REGISTRATION_NS, QUIET_REFRESH, TABLE_STACK } from "../constants"
+import { controlCss, controlsCss, stackedCellCss } from "../styles"
 import { suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { useSuotarApiCalls } from "./adminCreditRegistrationHooks"
 import SuotarApiCallDetail, { SuotarApiCallBodies } from "./SuotarApiCallDetail"
@@ -134,7 +134,7 @@ const ApiLogSection: React.FC = () => {
   const linkedCallId = param(PARAM_CALL)
 
   return (
-    <Card title={t("credit-registration-heading-api-calls")}>
+    <SectionCard title={t("credit-registration-heading-api-calls")}>
       <form
         className={controlsCss}
         onSubmit={handleSubmit((fields) =>
@@ -203,48 +203,54 @@ const ApiLogSection: React.FC = () => {
             )}
             <Table
               caption={t("credit-registration-heading-api-calls")}
-              density={DENSITY_COMPACT}
               responsive={TABLE_STACK}
               rowKey={(row) => row.id}
               rows={page.data}
               emptyState={t("credit-registration-admin-no-matching-calls")}
               columns={[
                 {
+                  id: COLUMN_ID.time,
                   header: t("label-time"),
-                  minWidth: "8rem",
-                  nowrap: true,
-                  cell: (row) => <ZonedTimestamp at={row.started_at} />,
+                  meta: { minWidth: "8rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.started_at} />,
                 },
                 {
+                  id: COLUMN_ID.endpoint,
                   header: t("label-endpoint"),
-                  minWidth: "11rem",
-                  cell: (row) => <SuotarEndpointCell endpoint={row.endpoint} />,
+                  meta: { minWidth: "11rem" },
+                  cell: ({ row: { original: row } }) => (
+                    <SuotarEndpointCell endpoint={row.endpoint} />
+                  ),
                 },
                 {
+                  id: COLUMN_ID.caller,
                   header: t("credit-registration-admin-column-caller"),
-                  minWidth: "11rem",
-                  nowrap: true,
-                  cell: (row) => {
+                  meta: { minWidth: "11rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => {
                     const { task, process } = splitWorkerName(row.worker_name)
                     return (
-                      <Stack as="span" gap="none">
+                      <span className={stackedCellCss}>
                         <code className={codeValueCss}>{task}</code>
                         {process && <span className={metaCss}>{process}</span>}
-                      </Stack>
+                      </span>
                     )
                   },
                 },
-                tookColumn(t),
+                tookColumn<SuotarApiCallRow>(t),
                 {
+                  id: COLUMN_ID.status,
                   header: t("label-status"),
-                  minWidth: "6rem",
-                  cell: (row) => <CallStatusCell call={row} />,
+                  meta: { minWidth: "6rem" },
+                  cell: ({ row: { original: row } }) => <CallStatusCell call={row} />,
                 },
                 ...itemCountColumns<SuotarApiCallRow>(t),
                 {
+                  id: COLUMN_ID.actions,
                   header: t("label-actions"),
-                  minWidth: "7rem",
-                  cell: (row) => <SuotarApiCallDetail suotarApiCallId={row.id} />,
+                  meta: { minWidth: "7rem" },
+                  cell: ({ row: { original: row } }) => (
+                    <SuotarApiCallDetail suotarApiCallId={row.id} />
+                  ),
                 },
               ]}
             />
@@ -267,7 +273,7 @@ const ApiLogSection: React.FC = () => {
       >
         {linkedCallId && <SuotarApiCallBodies suotarApiCallId={linkedCallId} />}
       </Dialog>
-    </Card>
+    </SectionCard>
   )
 }
 

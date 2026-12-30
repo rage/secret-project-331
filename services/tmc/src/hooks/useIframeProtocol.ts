@@ -3,17 +3,20 @@ import { cloneDeep, isEqual } from "lodash"
 import { orderBy } from "natural-orderby"
 import { useEffect, useRef, useState } from "react"
 import ReactDOM from "react-dom"
-import { useDebounce } from "use-debounce"
 import { v4 } from "uuid"
 
+import { requestAnswerFileDownload } from "@/shared-module/exercise-client/client/parentLinks"
 import type {
+  AnswerPreparedMessage,
   CreatePasteMessage,
   PasteResultMessage,
   RemovePasteMessage,
   RemovePasteResultMessage,
+  UploadResultMessage,
 } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import { isMessageToIframe } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 import useExerciseServiceParentConnection from "@/shared-module/exercise-react/react/hooks/useExerciseServiceParentConnection"
+import useParentDialog from "@/shared-module/exercise-react/react/hooks/useParentDialog"
 import { fetchStudentFiles, initialEditorFiles } from "@/util/answerArchive"
 import { packAnswerArchive } from "@/util/canonicalArchive"
 import type { ExerciseTaskSubmission } from "@/util/exerciseServiceApi"
@@ -39,12 +42,6 @@ import type {
   PublicSpec,
 } from "@/util/stateInterfaces"
 
-/**
- * How long the browser editor must be idle before its files are packed, uploaded and saved as a
- * draft. Every upload is stored, so keystroke bursts have to collapse into one; Submit waits for it.
- */
-const PACK_IDLE_MS = 800
-
 type PasteReply = PasteResultMessage | RemovePasteResultMessage
 
 type PendingPasteRequest = (reply: PasteReply | null) => void
@@ -53,11 +50,10 @@ type PendingPasteRequest = (reply: PasteReply | null) => void
 const FALLBACK_ARCHIVE_PREFIX = "exercise"
 
 /**
- * Which archive operation failed: reading the answer the editor starts from or storing the edited
- * one (either leaves the answer unsubmittable until a retry succeeds), or reading the revealed
- * model solution.
+ * Which archive read failed: the answer the editor starts from, which leaves the answer
+ * unsubmittable until a retry succeeds, or the revealed model solution.
  */
-export type AnswerArchiveError = "load" | "save" | "model-solution"
+export type AnswerArchiveError = "load" | "model-solution"
 
 /** Translates a reason the answer cannot be sent yet; the parent shows it as is. */
 export type TranslateBlocker = (key: SendBlockerKey) => string
@@ -67,8 +63,9 @@ const translateBlocker: TranslateBlocker = (key) => translateGlobally(key)
 /**
  * The current state of the iframe as the parent needs it: the answer's archive, or nothing yet.
  *
- * An answer names its archive in `files` and carries no data of its own. It is invalid, with the
- * reason in `validityMessages`, until its archive is stored and its browser tests allow sending
+ * An answer names its archive in `files`, once there is one, and carries no data of its own. The
+ * archive is packed and uploaded only when the parent asks to prepare the answer for sending. The
+ * answer is invalid, with the reason in `validityMessages`, until its browser tests allow sending
  * (see `sendBlocker`). An answer from Visual Studio Code is sent by the extension, never from
  * here, so it is always invalid. Null means this view has no current state to report.
  */
@@ -105,26 +102,12 @@ export function currentStateMessage(
       message: "current-state",
       data: null,
       ...(archiveId === null ? {} : { files: [archiveId] }),
-      valid: archiveId !== null && blocker === null,
+      valid: !isEditorAnswer && blocker === null,
       ...(blocker === null ? {} : { validityMessages: [t(blocker)] }),
       ...(isEditorAnswer ? { submittedElsewhere: true } : {}),
     }
   }
   return null
-}
-
-function sendFileUploadMsg(port: MessagePort | null, files: readonly File[]): string | null {
-  if (!port) {
-    return null
-  }
-  const requestId = v4()
-  const fileUploadRequest: MessageToParent = {
-    message: "file-upload",
-    requestId,
-    files: [...files],
-  }
-  port.postMessage(fileUploadRequest)
-  return requestId
 }
 
 function requestRepoExercises(port: MessagePort | null) {
@@ -136,23 +119,22 @@ function requestRepoExercises(port: MessagePort | null) {
 
 /**
  * Manages the iframe–parent protocol for the TMC exercise iframe.
- * Listens for: set-state, upload-result, repository-exercises, test-results, set-language,
+ * Listens for: set-state, upload-result, prepare-answer, repository-exercises, test-results, set-language,
  * focus-first-invalid, paste-result, remove-paste-result.
  * set-state payloads include view_type (exercise-editor | answer-exercise | view-submission) and type-specific data.
  *
- * An answer is one uploaded archive: browser edits are packed and uploaded after a short idle
- * (see {@link PACK_IDLE_MS}) and the answer stays invalid until that upload's id is in hand.
+ * An answer is one uploaded archive, packed and uploaded when the parent sends `prepare-answer`
+ * right before it stores the answer: a page view or an edit stores nothing.
  */
 export function useIframeProtocol() {
   const iframeIdRef = useRef(v4().slice(0, 4))
   const iframeId = iframeIdRef.current
   const latestPublicSpecRequestRef = useRef(0)
   const latestSubmissionRequestRef = useRef(0)
-  const pendingFileUploadRequestIdRef = useRef<string | null>(null)
+  /** Uploads awaiting the parent's reply, by `requestId`. */
+  const pendingUploadsRef = useRef(new Map<string, (reply: UploadResultMessage | null) => void>())
   /** What the editor opens without a draft: the previous submission's files, else the stub's. */
   const filesOpenedWithoutDraftRef = useRef<ExerciseFile[] | null>(null)
-  const packedFilesRef = useRef<ExerciseFile[] | null>(null)
-  const latestPackRequestRef = useRef(0)
   /** Paste requests awaiting the parent's reply, by `requestId`. */
   const pendingPasteRequestsRef = useRef(new Map<string, PendingPasteRequest>())
 
@@ -170,7 +152,6 @@ export function useIframeProtocol() {
   const [language, setLanguage] = useState<string | null>(null)
   /** What was posted last; an equal message would tell the parent nothing new. */
   const lastPostedMessageRef = useRef<MessageToParent | null>(null)
-  const [saveAttempt, setSaveAttempt] = useState(0)
   /** Bumped when the parent asks to focus what blocks sending. */
   const [focusFirstInvalidRequest, setFocusFirstInvalidRequest] = useState(0)
   const retryLoadRef = useRef<(() => void) | null>(null)
@@ -275,6 +256,7 @@ export function useIframeProtocol() {
               grading: messageData.data.grading,
               submitted_files: { status: archive ? "loading" : "unreadable" },
               submitted_archive_url: archive?.url ?? null,
+              submitted_archive_download_url: archive?.download_url ?? null,
               submitted_archive_id: archive?.id ?? null,
               can_create_paste: messageData.can_create_paste ?? false,
               public_spec: publicSpec,
@@ -334,35 +316,18 @@ export function useIframeProtocol() {
           }
         })
       } else if (messageData.message === "upload-result") {
-        if (messageData.requestId !== pendingFileUploadRequestIdRef.current) {
+        const pending = pendingUploadsRef.current.get(messageData.requestId)
+        if (pending === undefined) {
           debug("Ignoring upload result for an unknown request", messageData.requestId)
           return
         }
-        pendingFileUploadRequestIdRef.current = null
-        if (messageData.success) {
-          const uploadedFile = messageData.files[0]
-          if (!uploadedFile) {
-            logError("Upload succeeded without a stored file result")
-            setArchiveError("save")
-            return
-          }
-          const packedFiles = packedFilesRef.current
-          setArchiveError(null)
-          setState((old) => {
-            if (old?.view_type !== "answer-exercise") {
-              return old
-            }
-            if (packedFiles !== null && packedFiles !== old.editor_files) {
-              // A newer pack is on its way; this archive would report work the student has
-              // already moved past.
-              return old
-            }
-            return { ...old, uploaded_archive_id: uploadedFile.id }
-          })
-        } else {
-          logError("Failed to upload:", messageData.error)
-          setArchiveError("save")
-        }
+        pendingUploadsRef.current.delete(messageData.requestId)
+        pending(messageData)
+      } else if (messageData.message === "prepare-answer") {
+        const { requestId } = messageData
+        preparingRef.current = preparingRef.current
+          .then(() => prepareAnswer(requestId))
+          .catch((error: unknown) => logError("Failed to prepare the answer", error))
       } else if (
         messageData.message === "paste-result" ||
         messageData.message === "remove-paste-result"
@@ -382,6 +347,8 @@ export function useIframeProtocol() {
           }
           return oldState
         })
+      } else if (messageData.message === "dialog-response") {
+        // Answered by the useParentDialog client, which listens on the same port.
       } else if (messageData.message === "test-results") {
         // Answers are tested in the browser; the host's test service is not used.
       } else if (messageData.message === "focus-first-invalid") {
@@ -416,61 +383,131 @@ export function useIframeProtocol() {
     port.postMessage(message)
   }, [port, state, archiveError, language])
 
-  const answerToPack =
-    state?.view_type === "answer-exercise" && state.uploaded_archive_id === null ? state : null
-  const filesToPack = answerToPack?.editor_files ?? null
-  const [debouncedFilesToPack] = useDebounce(filesToPack, PACK_IDLE_MS)
-  const archivePrefix = answerToPack?.public_spec.archive_prefix ?? FALLBACK_ARCHIVE_PREFIX
-  const draftTarget = answerToPack?.draft ?? null
+  const answerFiles = state?.view_type === "answer-exercise" ? state.editor_files : null
+  const draftTarget = state?.view_type === "answer-exercise" ? state.draft : null
 
-  // Not debounced like the upload: an edit made just before the student leaves must survive.
+  // Saved at once: an edit made just before the student leaves must survive.
   useEffect(() => {
-    if (filesToPack === null || filesToPack.length === 0 || draftTarget === null) {
+    if (answerFiles === null || answerFiles.length === 0 || draftTarget === null) {
       return
     }
     // A draft of what the editor opens anyway would outlive a template update. A reset to the
     // stub after a submission differs from that, so it is kept.
-    if (isEqual(filesToPack, filesOpenedWithoutDraftRef.current)) {
+    if (isEqual(answerFiles, filesOpenedWithoutDraftRef.current)) {
       clearDraft(draftTarget.key)
     } else {
-      saveDraft(draftTarget.key, filesToPack, draftTarget.basis)
+      saveDraft(draftTarget.key, answerFiles, draftTarget.basis)
     }
-  }, [filesToPack, draftTarget])
+  }, [answerFiles, draftTarget])
 
+  const stateRef = useRef(state)
+  const archiveErrorRef = useRef(archiveError)
   useEffect(() => {
-    if (debouncedFilesToPack === null || debouncedFilesToPack.length === 0) {
+    stateRef.current = state
+    archiveErrorRef.current = archiveError
+  }, [state, archiveError])
+  /** Prepares run one after another, so each starts from what the previous one stored. */
+  const preparingRef = useRef<Promise<void>>(Promise.resolve())
+
+  /** Uploads `archive` through the parent; null when it failed or the port went away. */
+  const uploadArchive = (archive: File): Promise<string | null> =>
+    new Promise((resolve) => {
+      if (port === null) {
+        resolve(null)
+        return
+      }
+      const requestId = v4()
+      pendingUploadsRef.current.set(requestId, (reply) => {
+        if (reply?.success !== true) {
+          logError("Failed to upload the answer", reply?.success === false ? reply.error : null)
+          resolve(null)
+          return
+        }
+        resolve(reply.files[0]?.id ?? null)
+      })
+      const request: MessageToParent = { message: "file-upload", requestId, files: [archive] }
+      port.postMessage(request)
+    })
+
+  /**
+   * Answers `prepare-answer`: uploads the browser answer's archive unless the one it names is
+   * current, posts the answer naming it, then replies.
+   */
+  const prepareAnswer = async (requestId: string) => {
+    const reply = (outcome: { success: true } | { success: false; error: string }) => {
+      const message: AnswerPreparedMessage = { message: "answer-prepared", requestId, ...outcome }
+      port?.postMessage(message)
+    }
+    if (archiveErrorRef.current === "load") {
+      reply({ success: false, error: translateBlocker("send-blocked-load-failed") })
       return
     }
-    const packToken = ++latestPackRequestRef.current
-    const packAndUpload = async () => {
-      try {
-        const archive = await packAnswerArchive(archivePrefix, debouncedFilesToPack)
-        if (packToken !== latestPackRequestRef.current) {
-          return
-        }
-        packedFilesRef.current = debouncedFilesToPack
-        pendingFileUploadRequestIdRef.current = sendFileUploadMsg(port, [archive])
-      } catch (error) {
-        if (packToken !== latestPackRequestRef.current) {
-          return
-        }
-        logError("Failed to pack the answer for upload", error)
-        setArchiveError("save")
+    const current = stateRef.current
+    if (
+      current?.view_type !== "answer-exercise" ||
+      current.public_spec.type !== "browser" ||
+      current.uploaded_archive_id !== null ||
+      current.editor_files.length === 0
+    ) {
+      reply({ success: true })
+      return
+    }
+    const files = current.editor_files
+    let archiveId: string | null = null
+    try {
+      const archive = await packAnswerArchive(
+        current.public_spec.archive_prefix ?? FALLBACK_ARCHIVE_PREFIX,
+        files,
+      )
+      archiveId = await uploadArchive(archive)
+    } catch (error) {
+      logError("Failed to pack the answer", error)
+    }
+    if (archiveId === null) {
+      reply({ success: false, error: translateGlobally("answer-prepare-failed") })
+      return
+    }
+    // Posted here rather than from the state, so the parent has it before the reply, even when the
+    // student edited meanwhile: the archive is what was on screen when sending began.
+    const prepared = currentStateMessage(
+      { ...current, uploaded_archive_id: archiveId },
+      translateBlocker,
+    )
+    if (prepared !== null) {
+      lastPostedMessageRef.current = prepared
+      port?.postMessage(prepared)
+    }
+    const uploadedId = archiveId
+    const withArchive = (old: ExerciseIframeState | null) =>
+      old?.view_type === "answer-exercise" && isEqual(old.editor_files, files)
+        ? { ...old, uploaded_archive_id: uploadedId }
+        : old
+    // Also now, not on the next render: a prepare queued behind this one reads it at once.
+    stateRef.current = withArchive(stateRef.current)
+    setState(withArchive)
+    reply({ success: true })
+    // An edit made during the upload is not in the archive; the parent must not keep reading the
+    // prepared answer as the current one.
+    const latest = stateRef.current
+    if (latest?.view_type === "answer-exercise" && !isEqual(latest.editor_files, files)) {
+      const message = currentStateMessage(latest, translateBlocker, archiveErrorRef.current)
+      if (message !== null) {
+        lastPostedMessageRef.current = message
+        port?.postMessage(message)
       }
     }
-    setArchiveError(null)
-    void packAndUpload()
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- run per debounced edit and per retry, not per render
-  }, [debouncedFilesToPack, saveAttempt])
+  }
 
   // A reply cannot arrive over a closed port, so its requests would otherwise wait forever.
   useEffect(() => {
-    const pending = pendingPasteRequestsRef.current
+    const pastes = pendingPasteRequestsRef.current
+    const uploads = pendingUploadsRef.current
     return () => {
-      for (const settle of pending.values()) {
+      for (const settle of [...pastes.values(), ...uploads.values()]) {
         settle(null)
       }
-      pending.clear()
+      pastes.clear()
+      uploads.clear()
     }
   }, [port])
 
@@ -510,19 +547,29 @@ export function useIframeProtocol() {
     }
   }
 
+  const openParentDialog = useParentDialog(port)
+
+  /** Asks the parent to download the answer file `fileId`, in any form the archive endpoint repacks to. */
+  const downloadAnswer = (fileId: string) => {
+    if (port !== null) {
+      requestAnswerFileDownload(port, {
+        fileId,
+        // oxlint-disable-next-line i18next/no-literal-string -- format names
+        formats: ["tar.zst", "zip"],
+        canIncludeTemplate: true,
+      })
+    }
+  }
+
   return {
     port,
     state,
     createPaste,
     removePaste,
+    downloadAnswer,
+    openParentDialog,
     archiveError,
-    retryArchiveOperation: () => {
-      if (archiveError === "load" || archiveError === "model-solution") {
-        retryLoadRef.current?.()
-      } else {
-        setSaveAttempt((attempt) => attempt + 1)
-      }
-    },
+    retryArchiveOperation: () => retryLoadRef.current?.(),
     setStateAndSend: setState,
     setAnswerFiles: (files: ExerciseFile[]) =>
       setState((old) =>

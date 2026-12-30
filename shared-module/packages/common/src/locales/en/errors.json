@@ -59,6 +59,18 @@
     }
   },
   "error-message-key": {
+    "answer_proof_invalid": {
+      "message": "Please try sending it again.",
+      "title": "Your answer could not be sent"
+    },
+    "answer_proof_missing": {
+      "message": "Please reload the page and try again.",
+      "title": "Your answer could not be sent"
+    },
+    "answer_proof_stale": {
+      "message": "Please try sending it again.",
+      "title": "Your answer could not be sent"
+    },
     "authentication_required_for_exam_exercise": {
       "message": "Please sign in to view exam exercises.",
       "title": "Sign in required"
@@ -86,6 +98,10 @@
     "chapters_open_by_points_with_teacher_reviewed_exercises": {
       "message": "Chapters can't open by points while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {{exercises}}.",
       "title": "Chapters can't open by points"
+    },
+    "conflict": {
+      "message": "The request conflicts with the current state. Please try again.",
+      "title": "Conflict"
     },
     "course_drafting_failed": {
       "message": "The AI could not draft the course texts in time, so no course was created. Try again.",
@@ -226,6 +242,10 @@
     "unknown_upload": {
       "message": "Uploaded file was not uploaded for this exercise by you.",
       "title": "Unknown upload"
+    },
+    "upload_awaits_answer_proof": {
+      "message": "Please upload the files again.",
+      "title": "Your files could not be attached"
     },
     "upload_expired": {
       "message": "Uploaded file is no longer available; upload it again.",

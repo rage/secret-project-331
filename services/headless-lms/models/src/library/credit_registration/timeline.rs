@@ -48,6 +48,9 @@ pub enum TimelineStep {
     /// A prerequisite module, or a suspected-cheating review.
     CourseNotRegistrableYet,
     WaitingForStudentNumber,
+    /// Still waiting for a student number, after staff judged that the student likely ignores the
+    /// linking emails and sent a fresh link.
+    LikelyIgnoringLinkingEmails,
     /// Sisu does not accept the module's course code yet. Not [`Self::LookingForEnrolment`]: this
     /// waits on staff, with no known end.
     HeldForCourseCode,
@@ -70,9 +73,10 @@ pub enum TimelineStep {
 
 impl TimelineStep {
     /// Every step, in timeline order.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::CourseNotRegistrableYet,
         Self::WaitingForStudentNumber,
+        Self::LikelyIgnoringLinkingEmails,
         Self::HeldForCourseCode,
         Self::LookingForEnrolment,
         Self::WaitingForEnrolment,
@@ -115,6 +119,7 @@ impl TimelineStep {
                 // Nothing is outstanding, so the next precondition tick moves the row on.
                 None => Self::LookingForEnrolment,
             },
+            State::LikelyIgnoringLinkingEmails => Self::LikelyIgnoringLinkingEmails,
             State::ReadyToSubmit | State::ResolvingEnrolment => Self::LookingForEnrolment,
             State::FailedRetryable if !enrolment_resolved => Self::LookingForEnrolment,
             State::NoUsableEnrolment => Self::WaitingForEnrolment,
@@ -136,7 +141,9 @@ impl TimelineStep {
     pub fn phase(self) -> TimelinePhase {
         match self {
             Self::CourseNotRegistrableYet => TimelinePhase::Course,
-            Self::WaitingForStudentNumber => TimelinePhase::StudentNumber,
+            Self::WaitingForStudentNumber | Self::LikelyIgnoringLinkingEmails => {
+                TimelinePhase::StudentNumber
+            }
             Self::HeldForCourseCode
             | Self::LookingForEnrolment
             | Self::WaitingForEnrolment
@@ -299,9 +306,9 @@ impl WaitsOn {
             return Self::Support;
         }
         match step {
-            TimelineStep::CourseNotRegistrableYet | TimelineStep::WaitingForEnrolment => {
-                Self::Student
-            }
+            TimelineStep::CourseNotRegistrableYet
+            | TimelineStep::WaitingForEnrolment
+            | TimelineStep::LikelyIgnoringLinkingEmails => Self::Student,
             TimelineStep::WaitingForStudentNumber => match engagement {
                 // The press made the code's enrolment list due, and the linking email follows it.
                 Some(Engagement::Pressed) => Self::Sisu,

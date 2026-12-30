@@ -307,6 +307,36 @@ impl Cache {
         }
     }
 
+    /// Sends `pipeline` in one round trip, giving up after `timeout`; a `MULTI`/`EXEC` when the
+    /// pipeline is atomic. Unlike the other methods this reports an unavailable or failing Redis as
+    /// `Unavailable`, for callers that must act differently when they cannot count.
+    pub async fn run_pipeline<T: redis::FromRedisValue>(
+        &self,
+        pipeline: &redis::Pipeline,
+        timeout: Duration,
+    ) -> UtilResult<T> {
+        let unavailable = |message: String| util_err!(Unavailable, message);
+        let Some(mut connection) = self
+            .connection_manager
+            .get()
+            .filter(|_| self.initial_connection_successful())
+            .cloned()
+        else {
+            return Err(unavailable("Redis is not connected".to_string()));
+        };
+        match tokio::time::timeout(timeout, pipeline.query_async(&mut connection)).await {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(e)) => Err(util_err!(
+                Unavailable,
+                format!("Redis pipeline failed: {e}"),
+                e
+            )),
+            Err(_) => Err(unavailable(format!(
+                "Redis pipeline timed out after {timeout:?}"
+            ))),
+        }
+    }
+
     /// Returns whether the initial connection was successful
     pub fn initial_connection_successful(&self) -> bool {
         self.initial_connection_successful

@@ -14,7 +14,7 @@ export const GRADING_FEEDBACK_KEYS = [
   "out_of_memory",
   "style_check_failed",
   "no_project_in_archive",
-  /** tmc-langs rejected the answer. */
+  /** tmc-langs rejected the answer archive. */
   "langs_error",
   /** The service's own fault. */
   "server_error",
@@ -35,7 +35,7 @@ export type GradingFeedbackKey = (typeof GRADING_FEEDBACK_KEYS)[number]
  */
 export interface GradingFeedbackExtras {
   feedback_key: GradingFeedbackKey | null
-  /** For `langs_error`: the cause tmc-langs gave, with server paths removed. */
+  /** For `langs_error`: why the answer was rejected, with server paths removed. */
   feedback_detail?: string
   /** For `timed_out`: the grading server's fixed run limit, when it has one. */
   time_limit_seconds?: number

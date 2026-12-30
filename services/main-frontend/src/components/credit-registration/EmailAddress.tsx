@@ -43,6 +43,7 @@ type EmailAddressSentenceKey =
   | "credit-registration-admin-journey-emailed-to"
   | "credit-registration-admin-linking-candidate-sent-by-hand"
   | "credit-registration-admin-linking-email-sent-by-hand"
+  | "credit-registration-look-into-linking-history-intro"
 
 /** The `i18nKey` sentence with its `<email/>` tag rendered as `address`. */
 export const sentenceWithEmailAddress = (

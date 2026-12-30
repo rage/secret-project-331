@@ -5,6 +5,7 @@ import styled from "@emotion/styled"
 import { useTranslation } from "react-i18next"
 
 import type { ExerciseStatusSummaryForUser } from "@/generated/api/types.generated"
+import { numberedExerciseName, useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { baseTheme } from "@/shared-module/common/styles"
 import { exerciseAnswersRequiringAttentionRoute } from "@/shared-module/common/utils/routes"
 import { Link } from "@/shared-module/components"
@@ -54,6 +55,7 @@ const AnswersInManualReviewSection: React.FC<AnswersInManualReviewSectionProps> 
       summary.user_exercise_state?.reviewing_stage === "WaitingForManualGrading" &&
       summary.exercise_slide_submissions.length > 0,
   )
+  const exerciseNumber = useExerciseNumbers(exerciseStatusSummaries[0]?.exercise.course_id)
   if (inManualReview.length === 0) {
     return null
   }
@@ -86,7 +88,7 @@ const AnswersInManualReviewSection: React.FC<AnswersInManualReviewSectionProps> 
                   font-weight: 600;
                 `}
               >
-                {summary.exercise.name}
+                {numberedExerciseName(exerciseNumber(summary.exercise.id), summary.exercise.name)}
               </span>
               <Link
                 href={exerciseAnswersRequiringAttentionRoute(summary.exercise.id)}

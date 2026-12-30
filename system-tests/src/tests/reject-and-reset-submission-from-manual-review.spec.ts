@@ -12,7 +12,7 @@ test.use({
   storageState: "src/states/admin@example.com.json",
 })
 
-const EXERCISE_NAME = "Exercise: Simple multiple choice with peer review"
+const EXERCISE_NAME = "Simple multiple choice with peer review"
 
 let context1: BrowserContext
 let context2: BrowserContext

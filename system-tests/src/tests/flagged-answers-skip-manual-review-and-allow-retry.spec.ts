@@ -11,7 +11,7 @@ test.use({
 
 const COURSE_URL =
   "http://project-331.local/org/uh-mathstat/courses/spam-answers-skip-teacher-review-course/chapter-1/page-1"
-const EXERCISE_NAME = "Exercise: Simple multiple choice with peer review"
+const EXERCISE_NAME = "Simple multiple choice with peer review"
 
 let student1Context: BrowserContext
 let student2Context: BrowserContext

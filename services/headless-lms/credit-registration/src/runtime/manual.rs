@@ -3,7 +3,6 @@
 
 use headless_lms_models::credit_registration_account_linking_emails::LinkingMailSource;
 use headless_lms_models::library::credit_registration::study_registry::RosterPerson;
-use headless_lms_utils::prelude::{DateTime, Utc};
 use headless_lms_utils::services::suotar::SuotarClient;
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -13,6 +12,7 @@ use super::suotar::InteractiveSuotar;
 use crate::error::CreditRegistrationResult;
 use crate::registry::{InteractiveStudyRegistry, PersonLookupError, RegistryPerson, StudentNumber};
 use crate::use_cases::account_linking::{self, EnroleeListing, RateCapOverride, ResendAttempt};
+use crate::use_cases::enrolment_discovery::ListedEnrolee;
 
 /// What a manual action needs from the controller that runs it.
 pub struct ManualActionContext<'a> {
@@ -78,6 +78,17 @@ pub async fn list_unlinked_on_course_rosters(
     account_linking::unlinked_on_course_rosters(ctx.pool, &registry, course_id).await
 }
 
+/// Lists one course code's roster now, with each enrollee's latest enrollment and linked account.
+/// Stores nothing. `Ok(None)` means the registry gave no usable answer; a blank code lists no one.
+/// [`list_enrolees`] covers every code of a course or mooc.fi target.
+pub async fn list_code_enrolees(
+    ctx: &ManualActionContext<'_>,
+    course_code: &str,
+) -> CreditRegistrationResult<Option<Vec<ListedEnrolee>>> {
+    let registry = InteractiveSuotar::new(ctx.suotar_client, ctx.caller.to_string());
+    account_linking::enrolees_of_code(ctx.pool, &registry, course_code).await
+}
+
 /// Lists the rosters of every course code `source` mails about now, everyone on them once with
 /// their latest enrolment and linked account. Stores nothing.
 pub async fn list_enrolees(
@@ -86,17 +97,4 @@ pub async fn list_enrolees(
 ) -> CreditRegistrationResult<EnroleeListing> {
     let registry = InteractiveSuotar::new(ctx.suotar_client, ctx.caller.to_string());
     account_linking::enrolees_of_source(ctx.pool, &registry, source).await
-}
-
-/// Lists one course code's roster now and keeps the people linking mails skip: enrolled before
-/// `since` or at no known time, and linked to no account, each once. Stores nothing.
-///
-/// `Ok(None)` means the registry gave no usable answer.
-pub async fn list_unlinked_enrolled_before(
-    ctx: &ManualActionContext<'_>,
-    course_code: &str,
-    since: DateTime<Utc>,
-) -> CreditRegistrationResult<Option<Vec<RosterPerson>>> {
-    let registry = InteractiveSuotar::new(ctx.suotar_client, ctx.caller.to_string());
-    account_linking::unlinked_enrolled_before(ctx.pool, &registry, course_code, since).await
 }

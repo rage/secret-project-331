@@ -21,15 +21,27 @@ import { registrationsListHref } from "@/components/credit-registration/admin/re
 import StudentCell, {
   STUDENT_COLUMN_MIN_WIDTH,
 } from "@/components/credit-registration/admin/StudentCell"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   ADMIN_PAGE_SIZE_OPTIONS,
   BUTTON_SECONDARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   QUIET_REFRESH,
   TABLE_STACK,
   TITLE_ORDER,
 } from "@/components/credit-registration/constants"
+import {
+  SisuCodeCards,
+  SisuCodesTable,
+  useCourseSisuCodes,
+} from "@/components/credit-registration/sisu/CourseSisuSetup"
+import {
+  rowCss,
+  sectionCardsCss,
+  sectionCss,
+  sectionHeaderCss,
+  spacedRowCss,
+} from "@/components/credit-registration/styles"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type { AdminCreditUnitCourseCode } from "@/generated/api/types.generated"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
@@ -40,43 +52,33 @@ import {
   manageCourseRoute,
 } from "@/shared-module/common/utils/routes"
 import {
-  Card,
   Button,
   Link,
   Pagination,
   QueryResult,
+  SectionCard,
   Table,
-  Row,
-  Stack,
-  codeValueCss,
   metaCss,
   pageTitleCss,
   proseCss,
-  stackClassName,
 } from "@/shared-module/components"
 
 const ROWS_PER_PAGE = 25
+const NO_UNITS: AdminCreditUnitCourseCode[] = []
 
-/** The course's modules, or the mooc.fi target, each with its course code. */
-const CreditUnitList: React.FC<{ units: AdminCreditUnitCourseCode[] }> = ({ units }) => {
+/** The course's credit units that carry no course code; the codes are in the Sisu setup table. */
+const CodelessUnitList: React.FC<{ units: AdminCreditUnitCourseCode[] }> = ({ units }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   if (units.length === 0) {
-    return <p className={metaCss}>{t("credit-registration-admin-course-no-credit-units")}</p>
+    return null
   }
   return (
     <ul className={cx(metaCss, proseCss)}>
       {units.map((unit) => (
-        <Row as="li" key={unit.credit_unit_id}>
+        <li key={unit.credit_unit_id} className={rowCss}>
           {unit.course_module_name && <span>{unit.course_module_name}</span>}
-          <span>
-            {t("credit-registration-admin-course-code-label")}{" "}
-            {unit.uh_course_code ? (
-              <code className={codeValueCss}>{unit.uh_course_code}</code>
-            ) : (
-              t("credit-registration-reason-missing-uh-course-code")
-            )}
-          </span>
-        </Row>
+          <span>{t("credit-registration-reason-missing-uh-course-code")}</span>
+        </li>
       ))}
     </ul>
   )
@@ -91,7 +93,7 @@ const RegistrationsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
     { paused: true },
   )
   return (
-    <Card
+    <SectionCard
       title={t("credit-registration-heading-registrations")}
       actions={
         <Link
@@ -105,42 +107,44 @@ const RegistrationsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
       <QueryResult
         query={registrationsQuery}
         refreshIndicator={QUIET_REFRESH}
-        contentClassName={stackClassName()}
+        contentClassName={sectionCss}
       >
         {(loaded) => (
           <>
             <Table
               caption={t("credit-registration-heading-registrations")}
-              density={DENSITY_COMPACT}
               responsive={TABLE_STACK}
               rowKey={(row) => row.id}
               rows={loaded.data}
               emptyState={t("credit-registration-admin-no-matching-rows")}
               columns={[
                 {
+                  id: COLUMN_ID.student,
                   header: t("label-student"),
-                  minWidth: STUDENT_COLUMN_MIN_WIDTH,
-                  grow: true,
-                  cell: (row) => (
+                  meta: { minWidth: STUDENT_COLUMN_MIN_WIDTH, grow: true },
+                  cell: ({ row: { original: row } }) => (
                     <StudentCell row={row} href={creditRegistrationItemRoute(row.id)} />
                   ),
                 },
                 {
+                  id: COLUMN_ID.studentNumber,
                   header: t("label-student-number"),
-                  minWidth: "8rem",
-                  nowrap: true,
-                  cell: (row) => <RegistrationStudentNumberCell row={row} />,
+                  meta: { minWidth: "8rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => <RegistrationStudentNumberCell row={row} />,
                 },
                 {
+                  id: COLUMN_ID.status,
                   header: t("label-status"),
-                  minWidth: "10rem",
-                  cell: (row) => <RegistrationStatusCell row={row} />,
+                  meta: { minWidth: "10rem" },
+                  cell: ({ row: { original: row } }) => <RegistrationStatusCell row={row} />,
                 },
                 {
+                  id: COLUMN_ID.creditRegistrationInPhaseSince,
                   header: t("label-credit-registration-in-phase-since"),
-                  minWidth: "9rem",
-                  nowrap: true,
-                  cell: (row) => <ZonedTimestamp at={row.phase_started_at} />,
+                  meta: { minWidth: "9rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => (
+                    <ZonedTimestamp at={row.phase_started_at} />
+                  ),
                 },
               ]}
             />
@@ -156,7 +160,7 @@ const RegistrationsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
           </>
         )}
       </QueryResult>
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -170,11 +174,11 @@ const LinkingEmailsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
     limit,
   })
   return (
-    <Card title={t("credit-registration-tab-linking-emails")}>
+    <SectionCard title={t("credit-registration-tab-linking-emails")}>
       <QueryResult
         query={emailsQuery}
         refreshIndicator={QUIET_REFRESH}
-        contentClassName={stackClassName()}
+        contentClassName={sectionCss}
       >
         {(loaded) => (
           <>
@@ -195,7 +199,7 @@ const LinkingEmailsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
           </>
         )}
       </QueryResult>
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -206,20 +210,20 @@ const SisuEnrolmentsSection: React.FC<{ courseOrTargetId: string; courseName: st
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const [isOpen, setOpen] = useState(false)
   return (
-    <Card title={t("credit-registration-admin-course-enrolees-title")}>
-      <Row justify="between">
+    <SectionCard title={t("credit-registration-admin-course-enrolees-title")}>
+      <div className={spacedRowCss}>
         <p className={proseCss}>{t("credit-registration-admin-course-enrolees-description")}</p>
         <Button variant={BUTTON_SECONDARY} size="medium" onClick={() => setOpen(true)}>
           {t("button-text-show-sisu-enrolments")}
         </Button>
-      </Row>
+      </div>
       <CourseEnroleesDialog
         isOpen={isOpen}
         onClose={() => setOpen(false)}
         courseOrTargetId={courseOrTargetId}
         courseName={courseName}
       />
-    </Card>
+    </SectionCard>
   )
 }
 
@@ -229,6 +233,7 @@ const CreditRegistrationCoursePage: React.FC = () => {
   const { courseOrTargetId } = useParams<{ courseOrTargetId: string }>()
   const summaryQuery = useCreditRegistrationCourseSummary(courseOrTargetId)
   const summary = summaryQuery.data
+  const sisuCodes = useCourseSisuCodes(summary?.credit_units ?? NO_UNITS)
   const courseName = summary?.course_name ?? null
 
   usePageTitle(
@@ -256,26 +261,36 @@ const CreditRegistrationCoursePage: React.FC = () => {
   useRegisterBreadcrumbs({ key: "credit-registration-course", order: 40, crumbs })
 
   return (
-    <Stack gap="2xl">
+    <div className={sectionCardsCss}>
       <QueryResult query={summaryQuery}>
         {(loaded) => (
-          <Stack gap="xs">
+          <div className={sectionHeaderCss}>
             <h1 className={pageTitleCss}>{loaded.course_name}</h1>
             {loaded.course_id && (
               <Link href={manageCourseRoute(loaded.course_id)} prefetch={false}>
                 {t("credit-registration-admin-open-course-management")}
               </Link>
             )}
-            <CreditUnitList units={loaded.credit_units} />
-          </Stack>
+            {loaded.credit_units.length === 0 ? (
+              <p className={metaCss}>{t("credit-registration-admin-course-no-credit-units")}</p>
+            ) : (
+              <>
+                <SisuCodesTable entries={sisuCodes} />
+                <CodelessUnitList
+                  units={loaded.credit_units.filter((unit) => !unit.uh_course_code)}
+                />
+              </>
+            )}
+          </div>
         )}
       </QueryResult>
+      <SisuCodeCards entries={sisuCodes} courseId={summary?.course_id} />
       {courseName !== null && (
         <SisuEnrolmentsSection courseOrTargetId={courseOrTargetId} courseName={courseName} />
       )}
       <RegistrationsSection courseOrTargetId={courseOrTargetId} />
       <LinkingEmailsSection courseOrTargetId={courseOrTargetId} />
-    </Stack>
+    </div>
   )
 }
 

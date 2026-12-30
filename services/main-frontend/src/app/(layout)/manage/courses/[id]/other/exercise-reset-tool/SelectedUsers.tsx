@@ -12,6 +12,13 @@ import { Button, Table } from "@/shared-module/components"
 
 import UserSearch from "./UserSearch"
 
+const COLUMN_ID = {
+  NAME: "name",
+  EMAIL: "email",
+  USER_ID: "userId",
+  ACTION: "action",
+} as const
+
 interface Props {
   selectedUsers: UserDetail[]
   removeUser: (userId: string) => void
@@ -86,14 +93,25 @@ const SelectedUsers: React.FC<Props> = ({
             rowKey={(user) => user.user_id}
             columns={[
               {
+                id: COLUMN_ID.NAME,
                 header: t("text-field-label-name"),
-                cell: (user) => `${user.first_name ?? ""} ${user.last_name ?? ""}`,
+                cell: ({ row: { original: user } }) =>
+                  `${user.first_name ?? ""} ${user.last_name ?? ""}`,
               },
-              { header: t("label-email"), cell: (user) => user.email },
-              { header: t("label-user-id"), cell: (user) => user.user_id },
               {
-                header: <VisuallyHidden>{t("button-remove")}</VisuallyHidden>,
-                cell: (user) => (
+                id: COLUMN_ID.EMAIL,
+                header: t("label-email"),
+                cell: ({ row }) => row.original.email,
+              },
+              {
+                id: COLUMN_ID.USER_ID,
+                header: t("label-user-id"),
+                cell: ({ row }) => row.original.user_id,
+              },
+              {
+                id: COLUMN_ID.ACTION,
+                header: () => <VisuallyHidden>{t("button-remove")}</VisuallyHidden>,
+                cell: ({ row: { original: user } }) => (
                   <Button
                     onClick={() => removeUser(user.user_id)}
                     variant={"secondary"}

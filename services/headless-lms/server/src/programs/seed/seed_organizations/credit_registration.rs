@@ -7,7 +7,7 @@ use headless_lms_base::config::ApplicationConfiguration;
 use headless_lms_models::{PKeyPolicy, organizations};
 use sqlx::{Pool, Postgres};
 use tracing::info;
-use uuid::Uuid;
+use uuid::{Uuid, uuid};
 
 use crate::{
     domain::models_requests::JwtKey,
@@ -18,8 +18,7 @@ use crate::{
     },
 };
 
-pub const CREDIT_REGISTRATION_ORGANIZATION_ID: Uuid =
-    Uuid::from_u128(0xc5ed17ea_0000_4a5e_9e6e_c0de00000000);
+pub const CREDIT_REGISTRATION_ORGANIZATION_ID: Uuid = uuid!("c5ed17ea-0000-4a5e-9e6e-c0de00000000");
 
 pub async fn seed_organization_credit_registration(
     db_pool: Pool<Postgres>,

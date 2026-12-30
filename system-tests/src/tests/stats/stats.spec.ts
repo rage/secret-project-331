@@ -1,6 +1,7 @@
 import { test } from "@playwright/test"
 
 import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
+import { tableCell } from "@/utils/tableRows"
 
 test.use({
   storageState: "src/states/teacher@example.com.json",
@@ -18,6 +19,6 @@ test("Can visit the stats page", async ({ page }) => {
   await routeTab(page, ROUTE_TABS.courseStats, "Visitors").click()
   await page.getByRole("heading", { name: "Course Visitors" }).waitFor()
   await routeTab(page, ROUTE_TABS.courseStats, "Course instances").click()
-  await page.getByRole("cell", { name: "Default instance" }).waitFor()
+  await tableCell(page, "Default instance").waitFor()
   await page.getByRole("heading", { name: "Students Starting the Course" }).waitFor()
 })

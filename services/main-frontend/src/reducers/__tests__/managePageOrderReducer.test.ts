@@ -72,6 +72,7 @@ const createCourse = (overrides: Partial<Course>): Course => ({
   cheater_detection_enabled: true,
   ai_policy: "NotSet",
   course_material_ai_instructions: null,
+  exercise_numbering: "per_chapter",
   ...overrides,
 })
 

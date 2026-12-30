@@ -66,6 +66,20 @@ pub async fn get_course_or_target(
     }
 }
 
+/// Refuses with bad request while account linking is switched off.
+pub fn ensure_account_linking_enabled(
+    app_conf: &ApplicationConfiguration,
+) -> Result<(), ControllerError> {
+    if app_conf.suotar_configuration.is_account_linking_enabled() {
+        Ok(())
+    } else {
+        Err(controller_err!(
+            BadRequest,
+            "Account linking is switched off.".to_string()
+        ))
+    }
+}
+
 /// Refuses a resend while account linking is switched off, for a course with no module that
 /// registers credits, or for a mooc.fi target that is not enabled.
 pub async fn ensure_resend_possible(
@@ -73,12 +87,7 @@ pub async fn ensure_resend_possible(
     app_conf: &ApplicationConfiguration,
     source: LinkingMailSource,
 ) -> Result<(), ControllerError> {
-    if !app_conf.suotar_configuration.is_account_linking_enabled() {
-        return Err(controller_err!(
-            BadRequest,
-            "Account linking is switched off.".to_string()
-        ));
-    }
+    ensure_account_linking_enabled(app_conf)?;
     match source {
         LinkingMailSource::Course(course_id) => {
             let registers_credits = models::course_modules::get_by_course_id(conn, course_id)

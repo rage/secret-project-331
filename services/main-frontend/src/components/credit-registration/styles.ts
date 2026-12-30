@@ -1,13 +1,83 @@
-import { css } from "@emotion/css"
+import { css, cx } from "@emotion/css"
 
 import { monospaceFont } from "@/shared-module/common/styles"
 
-/** For a `RouteTabList` in a `Stack`, whose gap replaces the list's own bottom margin. */
+/** Page shell for the standalone student pages. */
+export const narrowPageCss = css`
+  display: grid;
+  gap: var(--space-5);
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-7);
+`
+
+/*
+ * Grid items refuse to shrink below their content unless told to, so without `min-width: 0` one
+ * wide block widens the page instead of itself, and nothing can scroll to what falls off.
+ */
+const stackCss = css`
+  display: grid;
+
+  > * {
+    min-width: 0;
+  }
+`
+
+/** Page root: stacks whole sections. */
+export const sectionsCss = cx(
+  stackCss,
+  css`
+    gap: var(--space-5);
+  `,
+)
+
+/** For a `RouteTabList` in a `sectionsCss` shell, whose gap replaces the list's own bottom margin. */
 export const flushTabListCss = css`
   margin-bottom: 0;
 `
 
-/** A row of form controls. `Row` is for badges and buttons. */
+/** One section: heading, controls, tiles, table. Sub-blocks inside it take `subsectionCss`. */
+export const sectionCss = cx(
+  stackCss,
+  css`
+    gap: var(--space-4);
+  `,
+)
+
+/** Page root for a page of `SectionCard`s; cards need more air between them than blocks. */
+export const sectionCardsCss = cx(
+  stackCss,
+  css`
+    gap: var(--space-6);
+  `,
+)
+
+/** Binds a heading to the `metaCss` line under it so the two read as one unit. */
+export const sectionHeaderCss = css`
+  display: grid;
+  gap: var(--space-2);
+`
+
+/** A `bandedCardCss` title band: the page's h1 over the two lines that say what it is about. */
+export const cardTitleBandCss = css`
+  display: grid;
+  gap: var(--space-3);
+`
+
+/** An h3 and the block it introduces. */
+export const subsectionCss = cx(
+  stackCss,
+  css`
+    gap: var(--space-3);
+  `,
+)
+
+/** A two-line table cell: primary value over a `metaCss` secondary line. */
+export const stackedCellCss = css`
+  display: grid;
+`
+
+/** A row of form controls. `rowCss` is for badges and buttons. */
 export const controlsCss = css`
   display: flex;
   flex-wrap: wrap;
@@ -50,15 +120,108 @@ export const toolbarCheckboxCss = css`
   align-self: center;
 `
 
-/** Pushed to the far end of a `Row`, for an action that does not move the row forward. */
-export const apartCss = css`
-  margin-left: auto;
+/** A wrapping row of badges, buttons or chips. */
+export const rowCss = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
 `
 
-/** `Stack.className` for a dialog form whose controls keep their own width instead of stretching. */
-export const dialogFormStartCss = css`
-  justify-items: start;
+/** A `rowCss` whose ends are pushed apart: a name on the left, its status or action on the right. */
+export const spacedRowCss = cx(
+  rowCss,
+  css`
+    justify-content: space-between;
+  `,
+)
+
+/**
+ * A card inside a section: a repeated grid item, or a form that appears on demand. A section's own
+ * card is `SectionCard`, which carries the padding and gaps a whole section needs.
+ */
+export const cardCss = css`
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-clear-300);
+  border-radius: var(--surface-radius);
+  background: var(--color-clear-50);
 `
+
+/**
+ * A card whose content is a stack of full-width bands, each ruled off from the last: a title
+ * block, then a step, then the step after it. The card carries no padding of its own, because each
+ * band takes the padding and the rule has to reach both edges to read as a divider.
+ */
+export const bandedCardCss = css`
+  display: grid;
+  border: 1px solid var(--color-clear-300);
+  border-radius: var(--surface-radius);
+  background: var(--color-clear-50);
+  overflow: hidden;
+
+  > * {
+    min-width: 0;
+    padding: var(--space-5);
+    border-top: 1px solid var(--color-clear-300);
+  }
+
+  @media (max-width: 40rem) {
+    > * {
+      padding: var(--space-4-5) var(--space-4);
+    }
+  }
+
+  > *:first-child {
+    border-top: none;
+  }
+`
+
+/**
+ * One band of a [`bandedCardCss`]: a heading, its prose, and the control it leads to. Roomier than
+ * [`sectionCss`], because a band is the only thing on screen rather than one of six on a dashboard.
+ */
+export const bandCss = cx(
+  stackCss,
+  css`
+    gap: var(--space-4-5);
+  `,
+)
+
+/** Rows separated by rules rather than boxes: module rows, certificates, phases. */
+export const dividedListCss = css`
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--color-clear-300);
+  }
+
+  > li:first-of-type {
+    padding-top: 0;
+    border-top: none;
+  }
+`
+
+/** Stacks the fields of a dialog form. */
+export const dialogFormCss = cx(
+  stackCss,
+  css`
+    gap: var(--space-4);
+  `,
+)
+
+/** A `dialogFormCss` whose controls keep their own width instead of stretching to the grid. */
+export const dialogFormStartCss = cx(
+  dialogFormCss,
+  css`
+    justify-items: start;
+  `,
+)
 
 /**
  * Action bar for a table with selectable rows. Belongs above the table, with the controls that

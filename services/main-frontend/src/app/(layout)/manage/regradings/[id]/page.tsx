@@ -14,6 +14,15 @@ import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import { dateToString } from "@/shared-module/common/utils/time"
 import { Meter, METER_KIND, QueryResult, Table, TONE } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  TASK_SUBMISSION_ID: "taskSubmissionId",
+  GRADING_PROGRESS: "gradingProgress",
+  GRADING_STARTED_AT: "gradingStartedAt",
+  GRADING_COMPLETED_AT: "gradingCompletedAt",
+  GRADE_BEFORE: "gradeBefore",
+  REGRADING_GRADE: "regradingGrade",
+} as const
+
 const ViewRegradingPage: React.FC = () => {
   const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
@@ -105,48 +114,54 @@ const ViewRegradingPage: React.FC = () => {
               <h2>{t("header-submissions")}</h2>
               <Table
                 caption={t("header-submissions")}
-                density="compact"
                 rows={data.submission_infos}
                 rowKey={(si) => si.exercise_task_submission_id}
                 columns={[
                   {
+                    id: COLUMN_ID.TASK_SUBMISSION_ID,
                     // oxlint-disable-next-line i18next/no-literal-string
                     header: "execise_task_submission_id",
-                    cell: (si) => si.exercise_task_submission_id,
+                    cell: ({ row: { original: si } }) => si.exercise_task_submission_id,
                   },
                   {
+                    id: COLUMN_ID.GRADING_PROGRESS,
                     // oxlint-disable-next-line i18next/no-literal-string
                     header: "grading_progress",
-                    cell: (si) =>
+                    cell: ({ row: { original: si } }) =>
                       si.grading_after_regrading
                         ? si.grading_after_regrading.grading_progress
                         : "null",
                   },
                   {
+                    id: COLUMN_ID.GRADING_STARTED_AT,
                     // oxlint-disable-next-line i18next/no-literal-string
                     header: "grading_started_at",
-                    cell: (si) =>
+                    cell: ({ row: { original: si } }) =>
                       si.grading_after_regrading?.grading_started_at
                         ? dateToString(si.grading_after_regrading.grading_started_at)
                         : "null",
                   },
                   {
+                    id: COLUMN_ID.GRADING_COMPLETED_AT,
                     // oxlint-disable-next-line i18next/no-literal-string
                     header: "grading_completed_at",
-                    cell: (si) =>
+                    cell: ({ row: { original: si } }) =>
                       si.grading_after_regrading?.grading_completed_at
                         ? dateToString(si.grading_after_regrading.grading_completed_at)
                         : "null",
                   },
                   {
+                    id: COLUMN_ID.GRADE_BEFORE,
                     // oxlint-disable-next-line i18next/no-literal-string
                     header: "grade_before_regrading",
-                    cell: (si) => si.grading_before_regrading.score_given ?? "null",
+                    cell: ({ row: { original: si } }) =>
+                      si.grading_before_regrading.score_given ?? "null",
                   },
                   {
+                    id: COLUMN_ID.REGRADING_GRADE,
                     // oxlint-disable-next-line i18next/no-literal-string
                     header: "regrading_grade",
-                    cell: (si) =>
+                    cell: ({ row: { original: si } }) =>
                       si.grading_after_regrading
                         ? (si.grading_after_regrading.score_given ?? "null")
                         : "null",

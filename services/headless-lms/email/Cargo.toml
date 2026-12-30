@@ -1,0 +1,41 @@
+[package]
+name = "headless-lms-email"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+headless-lms-base = { path = "../base" }
+headless-lms-utils = { path = "../utils" }
+headless-lms-models = { path = "../models" }
+
+# A generic serialization/deserialization framework
+serde = { version = "1.0.229", features = ["derive"] }
+# HTML Sanitization
+ammonia = "4.2.4"
+# Moves email shells' CSS into style attributes, since many email clients drop <style>
+css-inline = { version = "0.23.1", default-features = false }
+# Single assignment cells and lazy values.
+once_cell = "1.21.4"
+# An implementation of regular expressions for Rust.
+regex = "1.13.1"
+# Application-level tracing for Rust.
+tracing = "0.1.44"
+# Utilities for enriching errors with `tracing`.
+tracing-error = "0.2.1"
+#  A library to acquire a stack trace (backtrace) at runtime in a Rust program. Should be removed after Rust 1.65.
+backtrace = "0.3.77"
+
+[dev-dependencies]
+# `#[tokio::test]`, for the tool permission tests, which need a database connection.
+tokio = { workspace = true, features = ["macros"] }
+# Repeats the dependency above only to switch on `test_helper` and its `insert_data!` macro.
+headless-lms-models = { path = "../models", features = ["test-helpers"] }
+# Overwrite `assert_eq!` and `assert_ne!` with drop-in replacements, adding colorful diffs.
+pretty_assertions = "1.4.1"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "allow"

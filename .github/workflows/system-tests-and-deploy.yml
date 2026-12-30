@@ -249,6 +249,9 @@ jobs:
         run: pnpm install --frozen-lockfile
         working-directory: ./system-tests/
 
+      # packages.microsoft.com, preinstalled on the runner, intermittently 403s and fails apt-get update; Playwright needs nothing from it.
+      - name: Drop the Microsoft apt repository
+        run: grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d | xargs -r sudo rm -f
       - name: Install Playwright browsers
         run: bin/playwright-install --with-deps
         timeout-minutes: 10

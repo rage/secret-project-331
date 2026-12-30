@@ -30,6 +30,9 @@ import type {
   AdminBulkTransitionCreditRegistrationsData,
   AdminBulkTransitionCreditRegistrationsErrors,
   AdminBulkTransitionCreditRegistrationsResponses,
+  AdminCheckSamePersonForLookIntoData,
+  AdminCheckSamePersonForLookIntoErrors,
+  AdminCheckSamePersonForLookIntoResponses,
   AdminCreateExternalCreditTargetData,
   AdminCreateExternalCreditTargetErrors,
   AdminCreateExternalCreditTargetResponses,
@@ -44,6 +47,9 @@ import type {
   AdminDismissStudyRegistryConflictResponses,
   AdminGetExternalCreditTargetCodesData,
   AdminGetExternalCreditTargetCodesResponses,
+  AdminLookIntoCreditRegistrationData,
+  AdminLookIntoCreditRegistrationErrors,
+  AdminLookIntoCreditRegistrationResponses,
   AdminManuallyLinkStudentNumberData,
   AdminManuallyLinkStudentNumberErrors,
   AdminManuallyLinkStudentNumberResponses,
@@ -58,6 +64,9 @@ import type {
   AdminPausePhaseData,
   AdminPausePhaseErrors,
   AdminPausePhaseResponses,
+  AdminPreviewLikelyIgnoringBatchData,
+  AdminPreviewLikelyIgnoringBatchErrors,
+  AdminPreviewLikelyIgnoringBatchResponses,
   AdminRequestEnrolmentListFetchData,
   AdminRequestEnrolmentListFetchErrors,
   AdminRequestEnrolmentListFetchResponses,
@@ -78,12 +87,21 @@ import type {
   AdminResumePhaseData,
   AdminResumePhaseErrors,
   AdminResumePhaseResponses,
+  AdminRunLikelyIgnoringBatchData,
+  AdminRunLikelyIgnoringBatchErrors,
+  AdminRunLikelyIgnoringBatchResponses,
   AdminRunPhaseNowData,
   AdminRunPhaseNowErrors,
   AdminRunPhaseNowResponses,
   AdminSaveExternalCreditTargetCodesData,
   AdminSaveExternalCreditTargetCodesErrors,
   AdminSaveExternalCreditTargetCodesResponses,
+  AdminSearchAccountsForLookIntoData,
+  AdminSearchAccountsForLookIntoErrors,
+  AdminSearchAccountsForLookIntoResponses,
+  AdminSetCourseModulePartialAttainmentData,
+  AdminSetCourseModulePartialAttainmentErrors,
+  AdminSetCourseModulePartialAttainmentResponses,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationErrors,
   AdminTransitionCreditRegistrationResponses,
@@ -473,6 +491,8 @@ import type {
   GetCourseResponses,
   GetCoursesForAuditingData,
   GetCoursesForAuditingResponses,
+  GetCourseSisuSetupProblemsData,
+  GetCourseSisuSetupProblemsResponses,
   GetCourseStructureData,
   GetCourseStructureResponses,
   GetCourseStudentChapterLockingStatusesData,
@@ -507,6 +527,8 @@ import type {
   GetCreditRegistrationDetailsData,
   GetCreditRegistrationDetailsErrors,
   GetCreditRegistrationDetailsResponses,
+  GetCreditRegistrationEarlierEntriesData,
+  GetCreditRegistrationEarlierEntriesResponses,
   GetCreditRegistrationEarlierReasonsData,
   GetCreditRegistrationEarlierReasonsResponses,
   GetCreditRegistrationEnrolmentChecksData,
@@ -527,6 +549,9 @@ import type {
   GetCreditRegistrationReconciliationResponses,
   GetCreditRegistrationSettingsData,
   GetCreditRegistrationSettingsResponses,
+  GetCreditRegistrationsForAdminByIdsData,
+  GetCreditRegistrationsForAdminByIdsErrors,
+  GetCreditRegistrationsForAdminByIdsResponses,
   GetCreditRegistrationStatsByCourseData,
   GetCreditRegistrationStatsByCourseResponses,
   GetCreditRegistrationThresholdsData,
@@ -616,6 +641,8 @@ import type {
   GetMyEmailVerificationStatusResponses,
   GetMyEnrolmentRouteData,
   GetMyEnrolmentRouteResponses,
+  GetMyLikelyIgnoringLinkingEmailsData,
+  GetMyLikelyIgnoringLinkingEmailsResponses,
   GetMyMoocfiCompletionRegistrationData,
   GetMyMoocfiCompletionRegistrationErrors,
   GetMyMoocfiCompletionRegistrationResponses,
@@ -704,8 +731,19 @@ import type {
   GetSharedSubmissionInfoData,
   GetSharedSubmissionInfoErrors,
   GetSharedSubmissionInfoResponses,
+  GetSisuCatalogChecksData,
+  GetSisuCatalogChecksResponses,
+  GetSisuCatalogSystemData,
+  GetSisuCatalogSystemResponses,
+  GetSisuCodeDocumentsData,
+  GetSisuCodeDocumentsResponses,
+  GetSisuCodeSetupData,
+  GetSisuCodeSetupResponses,
   GetSisuCourseLlmDescriptionsData,
   GetSisuCourseLlmDescriptionsResponses,
+  GetSisuDocumentData,
+  GetSisuDocumentErrors,
+  GetSisuDocumentResponses,
   GetStatusCronjobsData,
   GetStatusCronjobsResponses,
   GetStatusDeploymentsData,
@@ -808,10 +846,14 @@ import type {
   IntrospectOauthTokenResponses,
   JoinCourseWithJoinCodeData,
   JoinCourseWithJoinCodeResponses,
+  ListAccountLinkingEmailHistoryData,
+  ListAccountLinkingEmailHistoryResponses,
   ListAccountLinkingEmailsData,
   ListAccountLinkingEmailsResponses,
   ListCreditRegistrationAdminActionsData,
   ListCreditRegistrationAdminActionsResponses,
+  ListCreditRegistrationIdsForAdminData,
+  ListCreditRegistrationIdsForAdminResponses,
   ListCreditRegistrationPhasesData,
   ListCreditRegistrationPhasesResponses,
   ListCreditRegistrationsForAdminData,
@@ -1040,18 +1082,23 @@ import {
   zAddTeacherGradingForExamSubmissionResponse,
   zAdjustCourseDesignerScheduleResponse,
   zAdminBulkTransitionCreditRegistrationsResponse,
+  zAdminCheckSamePersonForLookIntoResponse,
   zAdminCreateExternalCreditTargetResponse,
   zAdminDismissCreditRegistrationAttentionResponse,
   zAdminGetExternalCreditTargetCodesResponse,
+  zAdminLookIntoCreditRegistrationResponse,
   zAdminManuallyLinkStudentNumberResponse,
   zAdminMaterializeCreditRegistrationsResponse,
   zAdminPausePhaseResponse,
+  zAdminPreviewLikelyIgnoringBatchResponse,
   zAdminRequestEnrolmentListFetchResponse,
   zAdminRequeueRetryableCreditRegistrationsResponse,
   zAdminResendAccountLinkingEmailResponse,
   zAdminResolveStudentNumberForLinkingResponse,
   zAdminResumePhaseResponse,
+  zAdminRunLikelyIgnoringBatchResponse,
   zAdminRunPhaseNowResponse,
+  zAdminSearchAccountsForLookIntoResponse,
   zAdminTransitionCreditRegistrationResponse,
   zAdminUnlinkStudentNumberResponse,
   zAdvanceCourseDesignerStageResponse,
@@ -1203,6 +1250,7 @@ import {
   zGetCourseReferencesResponse,
   zGetCourseResponse,
   zGetCoursesForAuditingResponse,
+  zGetCourseSisuSetupProblemsResponse,
   zGetCourseStructureResponse,
   zGetCourseStudentChapterLockingStatusesResponse,
   zGetCourseStudentsCertificatesResponse,
@@ -1219,6 +1267,7 @@ import {
   zGetCreditRegistrationAttentionItemsResponse,
   zGetCreditRegistrationCourseSummaryResponse,
   zGetCreditRegistrationDetailsResponse,
+  zGetCreditRegistrationEarlierEntriesResponse,
   zGetCreditRegistrationEarlierReasonsResponse,
   zGetCreditRegistrationEnrolmentChecksResponse,
   zGetCreditRegistrationErrorsByCodeResponse,
@@ -1228,6 +1277,7 @@ import {
   zGetCreditRegistrationPipelineHistoryResponse,
   zGetCreditRegistrationReconciliationResponse,
   zGetCreditRegistrationSettingsResponse,
+  zGetCreditRegistrationsForAdminByIdsResponse,
   zGetCreditRegistrationStatsByCourseResponse,
   zGetCreditRegistrationThresholdsResponse,
   zGetCurrentCourseDesignerAssistantConversationResponse,
@@ -1272,6 +1322,7 @@ import {
   zGetMyCreditRegistrationsResponse,
   zGetMyEmailVerificationStatusResponse,
   zGetMyEnrolmentRouteResponse,
+  zGetMyLikelyIgnoringLinkingEmailsResponse,
   zGetMyMoocfiCompletionRegistrationResponse,
   zGetMyMoocfiCreditRegistrationsResponse,
   zGetMyOldVersionProgressResponse,
@@ -1310,7 +1361,12 @@ import {
   zGetResetPasswordTokenStatusResponse,
   zGetRolesResponse,
   zGetSharedSubmissionInfoResponse,
+  zGetSisuCatalogChecksResponse,
+  zGetSisuCatalogSystemResponse,
+  zGetSisuCodeDocumentsResponse,
+  zGetSisuCodeSetupResponse,
   zGetSisuCourseLlmDescriptionsResponse,
+  zGetSisuDocumentResponse,
   zGetStatusCronjobsResponse,
   zGetStatusDeploymentsResponse,
   zGetStatusEventsResponse,
@@ -1358,8 +1414,10 @@ import {
   zGetUserStudentNumbersResponse,
   zGetUserSuspectedCheatersResponse,
   zJoinCourseWithJoinCodeResponse,
+  zListAccountLinkingEmailHistoryResponse,
   zListAccountLinkingEmailsResponse,
   zListCreditRegistrationAdminActionsResponse,
+  zListCreditRegistrationIdsForAdminResponse,
   zListCreditRegistrationPhasesResponse,
   zListCreditRegistrationsForAdminResponse,
   zListOwnSubmissionSharesResponse,
@@ -1468,6 +1526,10 @@ export type Options<
  * Refused once the student could no longer submit, past the deadline or out of tries, unless
  * `?for=snapshot`: files only a paste will name, which needs the course material open and an
  * enrollment that once existed, but no deadline or try left.
+ *
+ * Needs a solved answer challenge in `X-Answer-Proof`, from
+ * `GET /api/v0/course-material/exercises/:exercise_id/answer-challenge`. The files can be named only
+ * by the answer that spends that challenge, or by any answer once it has been spent or has expired.
  *
  * # Returns
  * An ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.
@@ -2382,6 +2444,27 @@ export const retryFailedCreditRegistrationsForCourse = <ThrowOnError extends boo
       "Content-Type": "application/json",
       ...options.headers,
     },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -
+ * The confirmed problems the Sisu catalog checks found with the course's module codes. Modules
+ * without one are left out. Empty for anyone who does not administrate credit registrations, since
+ * the checks are not yet proven against real Sisu data.
+ */
+export const getCourseSisuSetupProblems = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseSisuSetupProblemsData, ThrowOnError>,
+): RequestResult<GetCourseSisuSetupProblemsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCourseSisuSetupProblemsResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zGetCourseSisuSetupProblemsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems",
+    ...options,
   })
 
 /**
@@ -6073,6 +6156,32 @@ export const listAccountLinkingEmails = <ThrowOnError extends boolean = true>(
   )
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every
+ * linking email ever sent to an address or about a student number, newest first.
+ *
+ * A POST so the address stays out of URLs and access logs.
+ */
+export const listAccountLinkingEmailHistory = <ThrowOnError extends boolean = true>(
+  options: Options<ListAccountLinkingEmailHistoryData, ThrowOnError>,
+): RequestResult<ListAccountLinkingEmailHistoryResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    ListAccountLinkingEmailHistoryResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zListAccountLinkingEmailHistoryResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/fetch-enrolment-list` - Makes
  * one course code's enrolment list due at its next grid point.
  *
@@ -6275,6 +6384,29 @@ export const listCreditRegistrationAdminActions = <ThrowOnError extends boolean 
       await zListCreditRegistrationAdminActionsResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/credit-registration-admin/audit",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/audit/earlier-entries` - Free text written before
+ * in a verdict, to pick from instead of typing the same one again.
+ *
+ * Distinct after trimming, most recently used first, at most 20. Audit reasons and notes come from
+ * `/audit/earlier-reasons` instead.
+ */
+export const getCreditRegistrationEarlierEntries = <ThrowOnError extends boolean = true>(
+  options: Options<GetCreditRegistrationEarlierEntriesData, ThrowOnError>,
+): RequestResult<GetCreditRegistrationEarlierEntriesResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCreditRegistrationEarlierEntriesResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCreditRegistrationEarlierEntriesResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/audit/earlier-entries",
     ...options,
   })
 
@@ -6502,6 +6634,36 @@ export const adminResumeExternalCreditTarget = <ThrowOnError extends boolean = t
   })
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment`
+ * - Sets whether the module's registrations end as an assessment item attainment by design.
+ *
+ * Takes effect at each row's next verify poll: a row Sisu holds only the assessment item attainment
+ * for is then registered on it instead of waiting for a course unit attainment.
+ */
+export const adminSetCourseModulePartialAttainment = <ThrowOnError extends boolean = true>(
+  options: Options<AdminSetCourseModulePartialAttainmentData, ThrowOnError>,
+): RequestResult<
+  AdminSetCourseModulePartialAttainmentResponses,
+  AdminSetCourseModulePartialAttainmentErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    AdminSetCourseModulePartialAttainmentResponses,
+    AdminSetCourseModulePartialAttainmentErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/pause` - Stops every
  * phase from claiming this module's rows.
  *
@@ -6624,6 +6786,66 @@ export const getCreditRegistrationErrorsByCode = <ThrowOnError extends boolean =
     responseStyle: "data",
     url: "/api/v0/main-frontend/credit-registration-admin/errors/by-code",
     ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview` - What the batch
+ * tool would do with every registration waiting for a student number whose student pressed "I have
+ * enrolled", read-only, at every confidence level.
+ *
+ * Lists each course code's enrollment list live, once per code. Stores nothing beyond the call log.
+ */
+export const adminPreviewLikelyIgnoringBatch = <ThrowOnError extends boolean = true>(
+  options?: Options<AdminPreviewLikelyIgnoringBatchData, ThrowOnError>,
+): RequestResult<
+  AdminPreviewLikelyIgnoringBatchResponses,
+  AdminPreviewLikelyIgnoringBatchErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options?.client ?? client).post<
+    AdminPreviewLikelyIgnoringBatchResponses,
+    AdminPreviewLikelyIgnoringBatchErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zAdminPreviewLikelyIgnoringBatchResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run` - Takes the batch
+ * tool's actions on the confirmed rows that still qualify.
+ *
+ * Every row is computed again from live enrollment lists first. A matched row moves to
+ * `likely_ignoring_linking_emails` with its emails; a row nobody resembles is marked not enrolled with
+ * its email, if the run marks those. Each action is audited per row with a shared batch id.
+ */
+export const adminRunLikelyIgnoringBatch = <ThrowOnError extends boolean = true>(
+  options: Options<AdminRunLikelyIgnoringBatchData, ThrowOnError>,
+): RequestResult<
+  AdminRunLikelyIgnoringBatchResponses,
+  AdminRunLikelyIgnoringBatchErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    AdminRunLikelyIgnoringBatchResponses,
+    AdminRunLikelyIgnoringBatchErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zAdminRunLikelyIgnoringBatchResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   })
 
 /**
@@ -6832,7 +7054,9 @@ export const listCreditRegistrationsForAdmin = <ThrowOnError extends boolean = t
  * made after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click
  * here would put a second attainment on every one of them. Those rows are reported back untouched, to
  * be dealt with one at a time, as is a row whose earlier submission Suotar still holds open
- * (`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.
+ * (`submission_pending`). The exception is `include_uncertain`, for when Suotar has confirmed that it
+ * would reject a duplicate: resubmitting then sends the `submission_uncertain` rows too. Each attention
+ * item's `hand_actions` says in advance what this skips.
  */
 export const adminBulkTransitionCreditRegistrations = <ThrowOnError extends boolean = true>(
   options: Options<AdminBulkTransitionCreditRegistrationsData, ThrowOnError>,
@@ -6857,6 +7081,56 @@ export const adminBulkTransitionCreditRegistrations = <ThrowOnError extends bool
       "Content-Type": "application/json",
       ...options.headers,
     },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/registrations/by-ids` - The ledger rows with
+ * these ids, replaced attempts included, oldest first. Ids naming no live row are left out.
+ */
+export const getCreditRegistrationsForAdminByIds = <ThrowOnError extends boolean = true>(
+  options: Options<GetCreditRegistrationsForAdminByIdsData, ThrowOnError>,
+): RequestResult<
+  GetCreditRegistrationsForAdminByIdsResponses,
+  GetCreditRegistrationsForAdminByIdsErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    GetCreditRegistrationsForAdminByIdsResponses,
+    GetCreditRegistrationsForAdminByIdsErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCreditRegistrationsForAdminByIdsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/registrations/by-ids",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/registrations/matching-ids` - The ids of every
+ * row the list query matches, in the list's order: a selection resolved in one go rather than page
+ * by page. Ignores `page` and `limit`.
+ */
+export const listCreditRegistrationIdsForAdmin = <ThrowOnError extends boolean = true>(
+  options?: Options<ListCreditRegistrationIdsForAdminData, ThrowOnError>,
+): RequestResult<ListCreditRegistrationIdsForAdminResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<
+    ListCreditRegistrationIdsForAdminResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zListCreditRegistrationIdsForAdminResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/registrations/matching-ids",
+    ...options,
   })
 
 /**
@@ -6918,6 +7192,34 @@ export const getCreditRegistrationForAdmin = <ThrowOnError extends boolean = tru
   })
 
 /**
+ * GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/account-search`
+ * - Accounts matching a student number, an email address or a name, each with the number linked to
+ * it.
+ *
+ * Exact matches (number, address, user id) first, then names and addresses that resemble the query.
+ */
+export const adminSearchAccountsForLookInto = <ThrowOnError extends boolean = true>(
+  options: Options<AdminSearchAccountsForLookIntoData, ThrowOnError>,
+): RequestResult<
+  AdminSearchAccountsForLookIntoResponses,
+  AdminSearchAccountsForLookIntoErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).get<
+    AdminSearchAccountsForLookIntoResponses,
+    AdminSearchAccountsForLookIntoErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zAdminSearchAccountsForLookIntoResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/account-search",
+    ...options,
+  })
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/dismiss-attention`
  * - Takes a row off the Needs attention queue.
  *
@@ -6951,11 +7253,11 @@ export const adminDismissCreditRegistrationAttention = <ThrowOnError extends boo
 
 /**
  * GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/linking-candidates`
- * - Who on the code's enrolment list a student stuck waiting for a student number may be.
+ * - Who on the code's enrollment list the registration's student may be.
  *
- * Lists the roster live and keeps the people no account is linked to who enrolled before account
- * linking began, whom no linking email went to. Ranked by resemblance to the student's account, which
- * is only a hint. Stores nothing beyond the call log row every study registry call writes.
+ * Lists the roster live: everyone on it, linked or not, each with the account linked to them. Ranked by
+ * resemblance to the student's account, which is only a hint. Stores nothing beyond the call log row
+ * every study registry call writes.
  */
 export const getCreditRegistrationLinkingCandidates = <ThrowOnError extends boolean = true>(
   options: Options<GetCreditRegistrationLinkingCandidatesData, ThrowOnError>,
@@ -6976,6 +7278,39 @@ export const getCreditRegistrationLinkingCandidates = <ThrowOnError extends bool
     responseStyle: "data",
     url: "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/linking-candidates",
     ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/look-into`
+ * - Takes the outcome the "Look into this" dialog settled on, or with `dry_run` only says what it
+ * would do and send.
+ *
+ * Each outcome is audited as its own action; the lookups before it are not. A refused outcome changes
+ * nothing.
+ */
+export const adminLookIntoCreditRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<AdminLookIntoCreditRegistrationData, ThrowOnError>,
+): RequestResult<
+  AdminLookIntoCreditRegistrationResponses,
+  AdminLookIntoCreditRegistrationErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    AdminLookIntoCreditRegistrationResponses,
+    AdminLookIntoCreditRegistrationErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zAdminLookIntoCreditRegistrationResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/look-into",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   })
 
 /**
@@ -7008,13 +7343,47 @@ export const adminAddCreditRegistrationNote = <ThrowOnError extends boolean = tr
   })
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/same-person-check`
+ * - Who a student number belongs to in Sisu and here, and how sure it is that the account holding it
+ * is the registration's student.
+ *
+ * Lists the code's enrollment list live, and looks the number up in Sisu when the list does not have
+ * it. Stores nothing beyond the call log rows every study registry call writes.
+ */
+export const adminCheckSamePersonForLookInto = <ThrowOnError extends boolean = true>(
+  options: Options<AdminCheckSamePersonForLookIntoData, ThrowOnError>,
+): RequestResult<
+  AdminCheckSamePersonForLookIntoResponses,
+  AdminCheckSamePersonForLookIntoErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    AdminCheckSamePersonForLookIntoResponses,
+    AdminCheckSamePersonForLookIntoErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zAdminCheckSamePersonForLookIntoResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/same-person-check",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/transition`
  * - Moves one row by hand.
  *
  * The escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because
  * re-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted
  * while Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,
- * `submission_pending`). The row's `hand_actions` says in advance what this refuses.
+ * `submission_pending`), unless `include_uncertain` lifts the former after Suotar has confirmed it is
+ * safe. The row's `hand_actions` says in advance what this refuses.
  */
 export const adminTransitionCreditRegistration = <ThrowOnError extends boolean = true>(
   options: Options<AdminTransitionCreditRegistrationData, ThrowOnError>,
@@ -7039,6 +7408,81 @@ export const adminTransitionCreditRegistration = <ThrowOnError extends boolean =
       "Content-Type": "application/json",
       ...options.headers,
     },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks` - Every Sisu catalog check,
+ * confirmed and informational, in check order, so a view can list the checks that found nothing.
+ */
+export const getSisuCatalogChecks = <ThrowOnError extends boolean = true>(
+  options?: Options<GetSisuCatalogChecksData, ThrowOnError>,
+): RequestResult<GetSisuCatalogChecksResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<GetSisuCatalogChecksResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetSisuCatalogChecksResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}` - One course
+ * code's Sisu setup: the last check, its open findings, tracked realisations and stored versions.
+ */
+export const getSisuCodeSetup = <ThrowOnError extends boolean = true>(
+  options: Options<GetSisuCodeSetupData, ThrowOnError>,
+): RequestResult<GetSisuCodeSetupResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetSisuCodeSetupResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetSisuCodeSetupResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}/documents` -
+ * Every stored Sisu document the code's last check used.
+ */
+export const getSisuCodeDocuments = <ThrowOnError extends boolean = true>(
+  options: Options<GetSisuCodeDocumentsData, ThrowOnError>,
+): RequestResult<GetSisuCodeDocumentsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetSisuCodeDocumentsResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetSisuCodeDocumentsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}/documents",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/documents/{kind}/{sisu_id}` - One
+ * stored Sisu document.
+ */
+export const getSisuDocument = <ThrowOnError extends boolean = true>(
+  options: Options<GetSisuDocumentData, ThrowOnError>,
+): RequestResult<GetSisuDocumentResponses, GetSisuDocumentErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetSisuDocumentResponses,
+    GetSisuDocumentErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zGetSisuDocumentResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/documents/{kind}/{sisu_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system` - Calls to Sisu per day and
+ * caller, the daily cap, how the codes' last checks went, and how often each check fires.
+ */
+export const getSisuCatalogSystem = <ThrowOnError extends boolean = true>(
+  options?: Options<GetSisuCatalogSystemData, ThrowOnError>,
+): RequestResult<GetSisuCatalogSystemResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<GetSisuCatalogSystemResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetSisuCatalogSystemResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system",
+    ...options,
   })
 
 /**
@@ -7615,6 +8059,27 @@ export const getMyCreditRegistrationEnrolmentBanners = <ThrowOnError extends boo
       await zGetMyCreditRegistrationEnrolmentBannersResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/credit-registrations/my/enrolment-banners/by-course/{course_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails` - The banner that
+ * asks the signed-in student to look for a fresh account linking link, while one waits to be used;
+ * null for nearly everyone.
+ */
+export const getMyLikelyIgnoringLinkingEmails = <ThrowOnError extends boolean = true>(
+  options?: Options<GetMyLikelyIgnoringLinkingEmailsData, ThrowOnError>,
+): RequestResult<GetMyLikelyIgnoringLinkingEmailsResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<
+    GetMyLikelyIgnoringLinkingEmailsResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetMyLikelyIgnoringLinkingEmailsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails",
     ...options,
   })
 

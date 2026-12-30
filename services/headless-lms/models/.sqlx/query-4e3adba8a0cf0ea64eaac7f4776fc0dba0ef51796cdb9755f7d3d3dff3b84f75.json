@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT TRIM(wrong_course) AS \"wrong_course!\"\nFROM credit_registration_verdicts\nWHERE wrong_course IS NOT NULL\n  AND deleted_at IS NULL\nGROUP BY TRIM(wrong_course)\nORDER BY MAX(created_at) DESC\nLIMIT $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "wrong_course!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4e3adba8a0cf0ea64eaac7f4776fc0dba0ef51796cdb9755f7d3d3dff3b84f75"
+}

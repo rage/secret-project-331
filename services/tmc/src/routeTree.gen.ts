@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as IframeRouteImport } from './routes/iframe'
+import { Route as ApiAnswerArchiveRouteImport } from './routes/api/answer-archive'
 import { Route as ApiGradeRouteImport } from './routes/api/grade'
 import { Route as ApiModelSolutionRouteImport } from './routes/api/model-solution'
 import { Route as ApiPrepareRepositoryRouteImport } from './routes/api/prepare-repository'
@@ -30,6 +31,11 @@ const IndexRoute = IndexRouteImport.update({
 const IframeRoute = IframeRouteImport.update({
   id: '/iframe',
   path: '/iframe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAnswerArchiveRoute = ApiAnswerArchiveRouteImport.update({
+  id: '/api/answer-archive',
+  path: '/api/answer-archive',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiGradeRoute = ApiGradeRouteImport.update({
@@ -86,6 +92,7 @@ const ApiStatusUpRoute = ApiStatusUpRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/iframe': typeof IframeRoute
+  '/api/answer-archive': typeof ApiAnswerArchiveRoute
   '/api/grade': typeof ApiGradeRoute
   '/api/model-solution': typeof ApiModelSolutionRoute
   '/api/prepare-repository': typeof ApiPrepareRepositoryRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/iframe': typeof IframeRoute
+  '/api/answer-archive': typeof ApiAnswerArchiveRoute
   '/api/grade': typeof ApiGradeRoute
   '/api/model-solution': typeof ApiModelSolutionRoute
   '/api/prepare-repository': typeof ApiPrepareRepositoryRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/iframe': typeof IframeRoute
+  '/api/answer-archive': typeof ApiAnswerArchiveRoute
   '/api/grade': typeof ApiGradeRoute
   '/api/model-solution': typeof ApiModelSolutionRoute
   '/api/prepare-repository': typeof ApiPrepareRepositoryRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/iframe'
+    | '/api/answer-archive'
     | '/api/grade'
     | '/api/model-solution'
     | '/api/prepare-repository'
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/iframe'
+    | '/api/answer-archive'
     | '/api/grade'
     | '/api/model-solution'
     | '/api/prepare-repository'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/iframe'
+    | '/api/answer-archive'
     | '/api/grade'
     | '/api/model-solution'
     | '/api/prepare-repository'
@@ -174,6 +186,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   IframeRoute: typeof IframeRoute
+  ApiAnswerArchiveRoute: typeof ApiAnswerArchiveRoute
   ApiGradeRoute: typeof ApiGradeRoute
   ApiModelSolutionRoute: typeof ApiModelSolutionRoute
   ApiPrepareRepositoryRoute: typeof ApiPrepareRepositoryRoute
@@ -200,6 +213,13 @@ declare module '@tanstack/react-router' {
       path: '/iframe'
       fullPath: '/iframe'
       preLoaderRoute: typeof IframeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/answer-archive': {
+      id: '/api/answer-archive'
+      path: '/api/answer-archive'
+      fullPath: '/api/answer-archive'
+      preLoaderRoute: typeof ApiAnswerArchiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/grade': {
@@ -278,6 +298,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   IframeRoute: IframeRoute,
+  ApiAnswerArchiveRoute: ApiAnswerArchiveRoute,
   ApiGradeRoute: ApiGradeRoute,
   ApiModelSolutionRoute: ApiModelSolutionRoute,
   ApiPrepareRepositoryRoute: ApiPrepareRepositoryRoute,

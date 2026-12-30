@@ -63,18 +63,7 @@ const PRESSED_LADDER: [i64; 35] = ladder(
 /// offset into the step fixed per code. The only place that decides when within the hour a code
 /// goes out.
 pub fn fetch_slot(course_code: &str, at: DateTime<Utc>) -> DateTime<Utc> {
-    // FNV-1a: the standard library's hashers do not promise a stable output, and a code should
-    // keep its grid across processes and releases.
-    let hash = course_code
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
-        });
-    let step = FETCH_GRID_STEP.num_seconds();
-    let offset = i64::try_from(hash % step.unsigned_abs()).unwrap_or(0);
-    let secs = at.timestamp() + i64::from(at.timestamp_subsec_nanos() > 0);
-    let point = (secs - offset + step - 1).div_euclid(step) * step + offset;
-    DateTime::from_timestamp(point, 0).unwrap_or(at)
+    headless_lms_utils::hashed_slot::hashed_slot(course_code, at, FETCH_GRID_STEP)
 }
 
 /// What one code's last enrolment list that fed account linking did, each person counted once in
@@ -509,13 +498,9 @@ impl RosterUnit {
     /// What a linking mail claimed off this unit's roster is sent for: the module's course, or the
     /// target.
     pub fn linking_mail_source(&self) -> LinkingMailSource {
-        match (self.course_id, self.external_credit_target_id) {
-            (Some(course_id), _) => LinkingMailSource::Course(course_id),
-            // `credit_registration_active_units` names a target on every row without a course.
-            (None, target_id) => {
-                LinkingMailSource::ExternalCreditTarget(target_id.unwrap_or_default())
-            }
-        }
+        // `credit_registration_active_units` names a target on every row without a course.
+        LinkingMailSource::from_ids(self.course_id, self.external_credit_target_id)
+            .unwrap_or(LinkingMailSource::ExternalCreditTarget(Uuid::default()))
     }
 }
 

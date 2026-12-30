@@ -1,0 +1,195 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT v.id,\n  v.credit_registration_id,\n  v.kind AS \"kind: _\",\n  v.created_at,\n  v.recorded_by_user_id,\n  ud.first_name AS \"recorded_by_first_name?\",\n  ud.last_name AS \"recorded_by_last_name?\",\n  v.message,\n  v.wrong_course,\n  v.email_delivery_id,\n  v.cleared_at,\n  v.withdrawn_at,\n  v.withdrawn_by_user_id\nFROM credit_registration_verdicts v\n  LEFT JOIN user_details ud ON ud.user_id = v.recorded_by_user_id\nWHERE v.credit_registration_id = ANY($1)\n  AND v.kind = $2\n  AND v.deleted_at IS NULL\nORDER BY v.created_at DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "credit_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "credit_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "kind: _",
+        "type_info": {
+          "Custom": {
+            "name": "credit_registration_verdict_kind",
+            "kind": {
+              "Enum": [
+                "not_enrolled",
+                "wrong_course",
+                "handled_another_way"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "recorded_by_user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "recorded_by_user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "recorded_by_first_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "recorded_by_last_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "message",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "message"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "wrong_course",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "wrong_course"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "email_delivery_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "email_delivery_id"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "cleared_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "cleared_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "withdrawn_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "withdrawn_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "withdrawn_by_user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "withdrawn_by_user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        {
+          "Custom": {
+            "name": "credit_registration_verdict_kind",
+            "kind": {
+              "Enum": [
+                "not_enrolled",
+                "wrong_course",
+                "handled_another_way"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "bff046da7d1f314e4b6ed79ee3663df827abd1def366be9eb6b980dfc11ce2e3"
+}

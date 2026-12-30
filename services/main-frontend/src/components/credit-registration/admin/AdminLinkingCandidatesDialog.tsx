@@ -20,17 +20,16 @@ import {
   Infobox,
   Radio,
   RadioGroup,
-  Stack,
-  Row,
   metaCss,
   proseCss,
 } from "@/shared-module/components"
 
 import { BADGE_COMPACT, BUTTON_PRIMARY, CREDIT_REGISTRATION_NS, TONE } from "../constants"
+import { dialogFormCss, rowCss, stackedCellCss } from "../styles"
 import { useActionResult } from "../useActionResult"
 import type { DialogOpenState } from "./AdminActionDialog"
 import { linkingSimilarityLabel } from "./adminCreditRegistrationCopy"
-import { useLinkingCandidates } from "./adminCreditRegistrationHooks"
+import { linkingCandidatesRequest, useLinkingCandidates } from "./adminCreditRegistrationHooks"
 import {
   candidateFacts,
   candidateListCss,
@@ -39,6 +38,8 @@ import {
   showsNotEmailed,
   withSendResult,
 } from "./linkingCandidate"
+import LinkingEmailHistoryTable from "./LinkingEmailHistoryTable"
+import { LINKING_EMAIL_HISTORY_KEY } from "./lookIntoHooks"
 import ManualLinkingEmailSendLines from "./ManualLinkingEmailSendLines"
 
 interface Props extends DialogOpenState {
@@ -56,15 +57,16 @@ interface Fields {
 const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, registrationId }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const queryClient = useQueryClient()
-  const candidatesQuery = useLinkingCandidates(registrationId, isOpen)
+  const candidatesQuery = useLinkingCandidates(registrationId, isOpen, true)
   const { control, handleSubmit, watch, reset } = useForm<Fields>({
     defaultValues: { student_number: "" },
   })
   const data = candidatesQuery.data
-  const picked = data?.candidates.find(
+  const candidates = data?.candidates ?? []
+  const picked = candidates.find(
     (candidate) => candidate.student_number === watch("student_number"),
   )
-  const isNotEmailedShown = showsNotEmailed(data?.candidates ?? [])
+  const isNotEmailedShown = showsNotEmailed(candidates)
 
   const { result, setResult, mutation } = useActionResult(
     ({ fields, courseOrTargetId }: { fields: Fields; courseOrTargetId: string }) =>
@@ -78,10 +80,11 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
         },
       }),
     (sent, { fields }) => {
+      void queryClient.invalidateQueries({ queryKey: [LINKING_EMAIL_HISTORY_KEY] })
       queryClient.setQueryData<AdminLinkingCandidates>(
-        getCreditRegistrationLinkingCandidatesQueryKey({
-          path: { credit_registration_id: registrationId },
-        }),
+        getCreditRegistrationLinkingCandidatesQueryKey(
+          linkingCandidatesRequest(registrationId, true),
+        ),
         (current) =>
           current && {
             ...current,
@@ -109,7 +112,7 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
     }
   }
 
-  const hasCandidates = Boolean(data && data.candidates.length > 0)
+  const hasCandidates = candidates.length > 0
   const submit = handleSubmit((fields) => {
     if (data) {
       mutation.mutate({ fields, courseOrTargetId: data.course_or_target_id })
@@ -136,7 +139,7 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
       title={t("button-text-guess-from-enrolment-list")}
       actions={actions}
     >
-      <Stack>
+      <div className={dialogFormCss}>
         <SendNotice result={result} mutation={mutation} />
         {candidatesQuery.isPending && (
           <p className={metaCss}>{t("credit-registration-admin-linking-candidates-loading")}</p>
@@ -150,7 +153,7 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
           <p className={proseCss}>{t("credit-registration-admin-linking-candidates-none")}</p>
         )}
         {data && hasCandidates && (
-          <Stack as="form" onSubmit={submit}>
+          <form className={dialogFormCss} onSubmit={submit}>
             <p className={proseCss}>
               {t("credit-registration-admin-linking-candidates-intro", { code: data.course_code })}
             </p>
@@ -163,35 +166,36 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
               isRequired
               rules={{ required: t("credit-registration-admin-linking-candidates-pick-one") }}
             >
-              {data.candidates.map((candidate) => (
+              {candidates.map((candidate) => (
                 <Radio
                   key={candidate.student_number}
                   value={candidate.student_number}
                   label={candidateName(t, candidate)}
                   description={
-                    <Stack as="span" gap="none">
+                    <span className={stackedCellCss}>
                       <InlineParts parts={candidateFacts(t, candidate, isNotEmailedShown)} />
                       <ManualLinkingEmailSendLines
                         sends={candidate.manual_sends}
                         variant="candidate"
                       />
                       {candidate.similarities.length > 0 && (
-                        <Row as="span">
+                        <span className={rowCss}>
                           {candidate.similarities.map((similarity) => (
                             <Badge key={similarity} tone={TONE.INFO} size={BADGE_COMPACT}>
                               {linkingSimilarityLabel(t, similarity)}
                             </Badge>
                           ))}
-                        </Row>
+                        </span>
                       )}
-                    </Stack>
+                    </span>
                   }
                 />
               ))}
             </RadioGroup>
-          </Stack>
+          </form>
         )}
-      </Stack>
+        {picked && <LinkingEmailHistoryTable of={{ studentNumber: picked.student_number }} />}
+      </div>
     </Dialog>
   )
 }

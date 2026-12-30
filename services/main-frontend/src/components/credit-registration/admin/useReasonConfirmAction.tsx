@@ -24,6 +24,7 @@ interface UseReasonConfirmActionOptions {
   /** Danger palette for an action that cannot be taken back. */
   isDestructive?: boolean
   buttonVariant?: "primary" | "secondary" | "tertiary"
+  buttonSize?: "small" | "medium"
 }
 
 interface ReasonConfirmAction {
@@ -43,6 +44,7 @@ export function useReasonConfirmAction({
   dialogMessage,
   isDestructive = false,
   buttonVariant = "tertiary",
+  buttonSize = "medium",
 }: UseReasonConfirmActionOptions): ReasonConfirmAction {
   const [open, setOpen] = useState(false)
 
@@ -58,7 +60,7 @@ export function useReasonConfirmAction({
   )
 
   const button = (
-    <Button variant={buttonVariant} size="medium" onClick={() => setOpen(true)}>
+    <Button variant={buttonVariant} size={buttonSize} onClick={() => setOpen(true)}>
       {buttonLabel}
     </Button>
   )

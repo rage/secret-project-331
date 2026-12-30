@@ -19,7 +19,7 @@ export const TIMELINE_PHASES = [
 /** Each phase's steps in the order a registration reaches them. Mirrors the server's `TimelineStep::phase`. */
 export const STEPS_BY_PHASE = {
   course: ["course_not_registrable_yet"],
-  student_number: ["waiting_for_student_number"],
+  student_number: ["waiting_for_student_number", "likely_ignoring_linking_emails"],
   registering: [
     "held_for_course_code",
     "looking_for_enrolment",
@@ -85,6 +85,8 @@ const PHASE_KEYS = {
 const STEP_KEYS = {
   course_not_registrable_yet: "credit-registration-admin-timeline-step-course-not-registrable-yet",
   waiting_for_student_number: "credit-registration-admin-timeline-step-waiting-for-student-number",
+  likely_ignoring_linking_emails:
+    "credit-registration-admin-timeline-step-likely-ignoring-linking-emails",
   held_for_course_code: "credit-registration-admin-timeline-step-held-for-course-code",
   looking_for_enrolment: "credit-registration-admin-timeline-step-looking-for-enrolment",
   waiting_for_enrolment: "credit-registration-admin-timeline-step-waiting-for-enrolment",

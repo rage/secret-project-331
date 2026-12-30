@@ -6,11 +6,19 @@ import React, { useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import { useStatusEvents } from "@/hooks/useStatusEvents"
 import { baseTheme } from "@/shared-module/common/styles"
 import { dateToString } from "@/shared-module/common/utils/time"
 import { QueryResult, Select, Table } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  TYPE: "type",
+  REASON: "reason",
+  OBJECT: "object",
+  MESSAGE: "message",
+  COUNT: "count",
+  LAST_TIMESTAMP: "lastTimestamp",
+} as const
 
 const FILTER_ALL = "all" as const
 const FILTER_ERROR = "error" as const
@@ -106,8 +114,6 @@ const StatusEvents: React.FC = () => {
           </div>
           <Table
             caption={t("status-events")}
-            density={DENSITY_COMPACT}
-            rowHover
             rows={filteredAndSortedEvents}
             rowKey={(event) => event.name}
             className={css`
@@ -115,8 +121,9 @@ const StatusEvents: React.FC = () => {
             `}
             columns={[
               {
+                id: COLUMN_ID.TYPE,
                 header: t("status-type"),
-                cell: (event) => (
+                cell: ({ row }) => (
                   <div
                     className={css`
                       display: flex;
@@ -124,33 +131,47 @@ const StatusEvents: React.FC = () => {
                       gap: 0.5rem;
                     `}
                   >
-                    {event.type_ === "Error" && (
+                    {row.original.type_ === "Error" && (
                       <XmarkCircle size={16} color={baseTheme.colors.red[600]} />
                     )}
-                    {event.type_ === "Warning" && (
+                    {row.original.type_ === "Warning" && (
                       <ExclamationTriangle size={16} color={baseTheme.colors.yellow[700]} />
                     )}
-                    {(!event.type_ || event.type_ === "Normal") && (
+                    {(!row.original.type_ || row.original.type_ === "Normal") && (
                       <InfoCircle size={16} color={baseTheme.colors.blue[600]} />
                     )}
-                    <span>{event.type_ || t("status-normal")}</span>
+                    <span>{row.original.type_ || t("status-normal")}</span>
                   </div>
                 ),
               },
-              { header: t("status-reason"), cell: (event) => event.reason || "-" },
               {
+                id: COLUMN_ID.REASON,
+                header: t("status-reason"),
+                cell: ({ row }) => row.original.reason || "-",
+              },
+              {
+                id: COLUMN_ID.OBJECT,
                 header: t("status-object"),
-                cell: (event) =>
-                  event.involved_object_kind && event.involved_object_name
-                    ? `${event.involved_object_kind}/${event.involved_object_name}`
+                cell: ({ row }) =>
+                  row.original.involved_object_kind && row.original.involved_object_name
+                    ? `${row.original.involved_object_kind}/${row.original.involved_object_name}`
                     : "-",
               },
-              { header: t("status-message"), cell: (event) => event.message || "-" },
-              { header: t("status-count"), cell: (event) => event.count || 0 },
               {
+                id: COLUMN_ID.MESSAGE,
+                header: t("status-message"),
+                cell: ({ row }) => row.original.message || "-",
+              },
+              {
+                id: COLUMN_ID.COUNT,
+                header: t("status-count"),
+                cell: ({ row }) => row.original.count || 0,
+              },
+              {
+                id: COLUMN_ID.LAST_TIMESTAMP,
                 header: t("status-last-timestamp"),
-                cell: (event) => {
-                  const timestamp = event.last_timestamp || event.first_timestamp
+                cell: ({ row }) => {
+                  const timestamp = row.original.last_timestamp || row.original.first_timestamp
                   return timestamp ? (
                     <span className={nowrapCss}>{dateToString(timestamp)}</span>
                   ) : (

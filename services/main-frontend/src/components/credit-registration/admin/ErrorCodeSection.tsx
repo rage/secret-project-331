@@ -5,6 +5,7 @@ import { ArrowDownLine, ArrowUpLine } from "@vectopus/atlas-icons-react"
 import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type { CreditRegistrationErrorCode } from "@/generated/api/types.generated"
 import {
@@ -13,7 +14,6 @@ import {
   Link,
   QueryResult,
   Table,
-  Stack,
   codeValueCss,
   metaCss,
   subheadingCss,
@@ -24,14 +24,13 @@ import {
   BADGE_COMPACT,
   BUTTON_TERTIARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   LINK_QUIET,
   QUIET_REFRESH,
   TABLE_STACK,
   TONE,
 } from "../constants"
 import { failureOwner, failureOwnerLabel } from "../registrationFailures"
-import { controlCss, controlsCss } from "../styles"
+import { controlCss, controlsCss, stackedCellCss, subsectionCss } from "../styles"
 import {
   adminErrorShortLabel,
   retryabilityLabel,
@@ -76,7 +75,7 @@ const ErrorCodeSection: React.FC<{
   const failureCount = codes.reduce((sum, row) => sum + row.current_count, 0)
 
   return (
-    <Stack gap="sm">
+    <div className={subsectionCss}>
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-error-codes")}
       </h3>
@@ -101,33 +100,35 @@ const ErrorCodeSection: React.FC<{
           return (
             <Table
               labelledBy={headingId}
-              density={DENSITY_COMPACT}
               rowKey={(row) => row.error_code}
               rows={errors.codes}
               emptyState={t("credit-registration-admin-no-errors-in-window")}
               responsive={TABLE_STACK}
               columns={[
                 {
+                  id: COLUMN_ID.whatFailed,
                   header: t("credit-registration-admin-column-what-failed"),
-                  grow: 2,
-                  minWidth: "14rem",
-                  cell: (row) => (
-                    <Stack as="span" gap="none">
+                  meta: { grow: 2, minWidth: "14rem" },
+                  cell: ({ row: { original: row } }) => (
+                    <span className={stackedCellCss}>
                       <span>{adminErrorShortLabel(t, row.error_code)}</span>
                       <code className={cx(metaCss, codeValueCss)}>{row.error_code}</code>
-                    </Stack>
+                    </span>
                   ),
                 },
                 {
+                  id: COLUMN_ID.whoFixesThis,
                   header: t("credit-registration-admin-column-who-fixes-this"),
-                  minWidth: "9rem",
-                  cell: (row) => failureOwnerLabel(t, failureOwner(row.error_code)),
+                  meta: { minWidth: "9rem" },
+                  cell: ({ row: { original: row } }) =>
+                    failureOwnerLabel(t, failureOwner(row.error_code)),
                 },
                 {
+                  id: COLUMN_ID.retryability,
                   header: t("credit-registration-admin-column-retryability"),
-                  minWidth: "9rem",
+                  meta: { minWidth: "9rem" },
                   // A pill on every row is chrome; only the codes an admin must fix earn one.
-                  cell: (row) => {
+                  cell: ({ row: { original: row } }) => {
                     const label = retryabilityLabel(t, row.retryability)
                     return retryabilityTone(row.retryability) === TONE.DANGER ? (
                       <Badge tone={TONE.DANGER} size={BADGE_COMPACT}>
@@ -139,18 +140,16 @@ const ErrorCodeSection: React.FC<{
                   },
                 },
                 {
+                  id: COLUMN_ID.inWindow,
                   header: t("credit-registration-admin-column-in-window"),
-                  align: ALIGN_END,
-                  minWidth: "6rem",
-                  nowrap: true,
-                  cell: (row) => row.current_count,
+                  meta: { align: ALIGN_END, minWidth: "6rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => row.current_count,
                 },
                 {
+                  id: COLUMN_ID.change,
                   header: t("credit-registration-admin-column-change"),
-                  align: ALIGN_END,
-                  minWidth: "6rem",
-                  nowrap: true,
-                  cell: (row) => {
+                  meta: { align: ALIGN_END, minWidth: "6rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => {
                     const delta = row.current_count - row.previous_count
                     if (hadPreviousWindow && row.previous_count === 0) {
                       return t("credit-registration-admin-new-this-window")
@@ -177,34 +176,32 @@ const ErrorCodeSection: React.FC<{
                   },
                 },
                 {
+                  id: COLUMN_ID.students,
                   header: t("credit-registration-admin-column-students"),
-                  align: ALIGN_END,
-                  minWidth: "5rem",
-                  nowrap: true,
-                  cell: (row) => row.user_count,
+                  meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => row.user_count,
                 },
                 {
+                  id: COLUMN_ID.courses,
                   header: t("credit-registration-admin-column-courses"),
-                  align: ALIGN_END,
-                  minWidth: "5rem",
-                  nowrap: true,
-                  cell: (row) => row.course_count,
+                  meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => row.course_count,
                 },
                 {
+                  id: COLUMN_ID.lastSeen,
                   header: t("credit-registration-admin-column-last-seen"),
-                  minWidth: "8rem",
-                  nowrap: true,
-                  cell: (row) => <ZonedTimestamp at={row.last_seen_at} />,
+                  meta: { minWidth: "8rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.last_seen_at} />,
                 },
                 {
+                  id: COLUMN_ID.registrationsNow,
                   header: t("credit-registration-admin-column-registrations-now"),
-                  align: ALIGN_END,
-                  minWidth: "9rem",
-                  cell: (row) =>
+                  meta: { align: ALIGN_END, minWidth: "9rem" },
+                  cell: ({ row: { original: row } }) =>
                     row.live_count === 0 ? (
                       0
                     ) : (
-                      <Stack as="span" gap="none">
+                      <span className={stackedCellCss}>
                         <Link
                           href={registrationsListHref({
                             errorCodes: [row.error_code],
@@ -221,7 +218,7 @@ const ErrorCodeSection: React.FC<{
                         >
                           {t("credit-registration-admin-select-these-rows")}
                         </Button>
-                      </Stack>
+                      </span>
                     ),
                 },
               ]}
@@ -229,7 +226,7 @@ const ErrorCodeSection: React.FC<{
           )
         }}
       </QueryResult>
-    </Stack>
+    </div>
   )
 }
 

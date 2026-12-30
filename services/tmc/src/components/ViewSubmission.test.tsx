@@ -21,6 +21,7 @@ function viewSubmissionState(overrides: Partial<ViewSubmissionState> = {}): View
       ],
     },
     submitted_archive_url: "http://files.example/submission.tar.zst",
+    submitted_archive_download_url: "http://host.example/api/v0/files/answers/archive-1",
     submitted_archive_id: "archive-1",
     can_create_paste: false,
     public_spec: {
@@ -42,6 +43,7 @@ const renderView = (
   onRetryModelSolution = vi.fn(),
   createPaste = vi.fn(),
   removePaste = vi.fn(),
+  downloadAnswer = vi.fn(),
 ) =>
   render(
     <ViewSubmission
@@ -50,6 +52,7 @@ const renderView = (
       onRetryModelSolution={onRetryModelSolution}
       createPaste={createPaste}
       removePaste={removePaste}
+      downloadAnswer={downloadAnswer}
     />,
   )
 
@@ -104,18 +107,45 @@ describe("<ViewSubmission /> files", () => {
     expect(await screen.findByRole("status", { name: "submission-loading" })).toBeInTheDocument()
   })
 
-  it("points at the download link when the answer cannot be opened", () => {
+  it("offers the download beside the files of an answer sent from either editor", () => {
+    for (const type of ["editor", "browser"] as const) {
+      const state = viewSubmissionState()
+      const { unmount } = renderView({ ...state, public_spec: { ...state.public_spec, type } })
+      expect(screen.getByRole("button", { name: "download-answer-files" })).toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  it("asks the parent to download the answer's archive", () => {
+    const downloadAnswer = vi.fn()
+    renderView(viewSubmissionState(), false, vi.fn(), vi.fn(), vi.fn(), downloadAnswer)
+    fireEvent.click(screen.getByRole("button", { name: "download-answer-files" }))
+    expect(downloadAnswer).toHaveBeenCalledWith("archive-1")
+  })
+
+  it("offers no download where the viewer may not download the answer", () => {
+    renderView(
+      viewSubmissionState({
+        submitted_files: { status: "unreadable" },
+        submitted_archive_download_url: null,
+      }),
+    )
+    expect(screen.queryByRole("button", { name: "download-answer-files" })).not.toBeInTheDocument()
+    expect(screen.queryByText(/submission-download-instead/)).not.toBeInTheDocument()
+  })
+
+  it("points at the download when the answer cannot be opened", () => {
     renderView(viewSubmissionState({ submitted_files: { status: "unreadable" } }))
     expect(screen.getByText(/submission-unreadable/)).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "download-answer-files" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "download-answer-files" })).toBeInTheDocument()
   })
 })
 
 describe("<ViewSubmission /> files read but empty", () => {
-  it("tells that there is nothing to show, with the download link", () => {
+  it("tells that there is nothing to show, with the download", () => {
     renderView(viewSubmissionState({ submitted_files: { status: "read", files: [] } }))
     expect(screen.getByText("submission-no-files")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "download-answer-files" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "download-answer-files" })).toBeInTheDocument()
   })
 
   it("tells the same when none of the read files are student files", () => {
@@ -323,6 +353,7 @@ describe("<ViewSubmission /> asking for help", () => {
         onRetryModelSolution={vi.fn()}
         createPaste={createPaste}
         removePaste={vi.fn()}
+        downloadAnswer={vi.fn()}
       />
     )
     const { rerender } = render(view(failed))
@@ -356,6 +387,7 @@ describe("<ViewSubmission /> asking for help", () => {
         onRetryModelSolution={vi.fn()}
         createPaste={createPaste}
         removePaste={vi.fn()}
+        downloadAnswer={vi.fn()}
       />
     )
     const { rerender } = render(view(failed))

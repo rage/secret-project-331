@@ -187,6 +187,8 @@ pub struct StudentNumbersRequest {
 /// An account's live verified student number.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct UserStudentNumber {
+    /// The link itself, as the admin unlink endpoint takes it.
+    pub id: Uuid,
     pub user_id: Uuid,
     pub student_number: String,
     pub verified_via: StudentNumberVerificationMethod,
@@ -277,6 +279,7 @@ pub async fn get_student_numbers(
         .await?
         .into_iter()
         .map(|link| UserStudentNumber {
+            id: link.id,
             user_id: link.user_id,
             student_number: link.student_number.expose_secret().to_owned(),
             verified_via: link.verified_via,

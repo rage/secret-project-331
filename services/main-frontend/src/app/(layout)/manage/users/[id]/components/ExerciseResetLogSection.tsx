@@ -6,11 +6,17 @@ import { groupBy } from "lodash"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import { emptyStateCss } from "@/components/credit-registration/styles"
 import { getUserResetExerciseLogsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import TimeComponent from "@/shared-module/common/components/TimeComponent"
 import { CopyButton, QueryResult, Table } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  EXERCISE: "exercise",
+  WHEN: "when",
+  REASON: "reason",
+  EXERCISE_ID: "exerciseId",
+} as const
 
 export interface ExerciseResetLogSectionProps {
   userId: string
@@ -64,27 +70,39 @@ const ExerciseResetLogSection: React.FC<ExerciseResetLogSectionProps> = ({ userI
                       name: resetterName || t("reset-by-unknown-user"),
                     })}
                     showCaption
-                    density={DENSITY_COMPACT}
                     rows={logs}
                     rowKey={(log) => log.id}
                     columns={[
-                      { header: t("exercise"), cell: (log) => log.exercise_name },
                       {
+                        id: COLUMN_ID.EXERCISE,
+                        header: t("exercise"),
+                        cell: ({ row }) => row.original.exercise_name,
+                      },
+                      {
+                        id: COLUMN_ID.WHEN,
                         header: t("label-when"),
-                        cell: (log) => (
-                          <TimeComponent date={new Date(log.created_at)} boldLabel={false} />
+                        cell: ({ row }) => (
+                          <TimeComponent
+                            date={new Date(row.original.created_at)}
+                            boldLabel={false}
+                          />
                         ),
                       },
                       {
+                        id: COLUMN_ID.REASON,
                         header: t("label-reason"),
-                        cell: (log) => log.reason ?? t("label-not-specified"),
+                        cell: ({ row }) => row.original.reason ?? t("label-not-specified"),
                       },
                       {
+                        id: COLUMN_ID.EXERCISE_ID,
                         header: t("label-exercise-id"),
-                        cell: (log) => (
+                        cell: ({ row }) => (
                           <span className={idCellCss}>
-                            {log.exercise_id}
-                            <CopyButton value={log.exercise_id} label={t("copy-exercise-id")} />
+                            {row.original.exercise_id}
+                            <CopyButton
+                              value={row.original.exercise_id}
+                              label={t("copy-exercise-id")}
+                            />
                           </span>
                         ),
                       },

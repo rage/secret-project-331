@@ -356,6 +356,28 @@
             "name": "chapter_unlock_rule"
           }
         }
+      },
+      {
+        "ordinal": 30,
+        "name": "exercise_numbering",
+        "type_info": {
+          "Custom": {
+            "name": "exercise_numbering",
+            "kind": {
+              "Enum": [
+                "per_chapter",
+                "course_wide",
+                "off"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "exercise_numbering"
+          }
+        }
       }
     ],
     "parameters": {
@@ -393,6 +415,7 @@
       false,
       false,
       true,
+      false,
       false
     ]
   },

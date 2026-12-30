@@ -87,7 +87,12 @@ impl RegistryBatchFlow for VerifyPoll {
         let claim = &poll.claim;
         let facts = attempt_facts(poll, Utc::now());
         let row_error = answer.and_then(|answer| answer.error_message.as_deref());
-        match decide_poll(claim.registration().state, answer, &facts) {
+        match decide_poll(
+            claim.registration().state,
+            answer,
+            &facts,
+            poll.extra.accepts_partial_attainment,
+        ) {
             PollAnswer::Decided(decision) => {
                 write_decision(conn, claim, (*decision).with_row_error(row_error), audit).await
             }

@@ -6,7 +6,7 @@ use utoipa::ToSchema;
 
 use crate::{
     course_modules::{CompletionPolicy, CreditRegistrationRoute, ExamRequirement},
-    courses::{ChapterUnlockRule, CourseAiPolicy},
+    courses::{ChapterUnlockRule, CourseAiPolicy, ExerciseNumbering},
     library::{
         agent_changesets::course_state::{
             CourseState, ExerciseRecord, ExerciseTaskRecord, PageRecord, ReviewConfigKind,
@@ -69,6 +69,7 @@ pub enum EntityField {
     AiPolicy,
     CourseMaterialAiInstructions,
     BaseModuleCompletionRequiresNSubmoduleCompletions,
+    ExerciseNumbering,
     Audiences,
     Term,
     Definition,
@@ -125,6 +126,7 @@ pub enum FieldValue {
     CreditRegistrationRoute(CreditRegistrationRoute),
     AiPolicy(CourseAiPolicy),
     ChapterUnlockRule(ChapterUnlockRule),
+    ExerciseNumbering(ExerciseNumbering),
     /// Blocks, as stored.
     Blocks(serde_json::Value),
     ReviewConfig(ReviewConfigKind),
@@ -353,6 +355,7 @@ impl HasFields for CourseSettingsSnapshot {
             ai_policy,
             course_material_ai_instructions,
             base_module_completion_requires_n_submodule_completions,
+            exercise_numbering,
             audiences,
         } = self;
         vec![
@@ -409,6 +412,10 @@ impl HasFields for CourseSettingsSnapshot {
             (
                 EntityField::BaseModuleCompletionRequiresNSubmoduleCompletions,
                 number(*base_module_completion_requires_n_submodule_completions),
+            ),
+            (
+                EntityField::ExerciseNumbering,
+                Some(FieldValue::ExerciseNumbering(*exercise_numbering)),
             ),
             (
                 EntityField::Audiences,

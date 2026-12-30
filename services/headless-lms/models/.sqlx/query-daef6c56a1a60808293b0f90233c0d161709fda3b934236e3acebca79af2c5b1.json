@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT s.slug,\n  COALESCE(i.submission_cost, 1) AS \"submission_cost!\"\nFROM exercise_services s\n  LEFT JOIN exercise_service_info i ON i.exercise_service_id = s.id\nWHERE s.deleted_at IS NULL\n  AND s.slug IN (\n    SELECT t.exercise_type\n    FROM exercise_tasks t\n      JOIN exercise_slides sl ON sl.id = t.exercise_slide_id\n    WHERE sl.exercise_id = $1\n      AND sl.deleted_at IS NULL\n      AND t.deleted_at IS NULL\n  )\nORDER BY s.slug\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "exercise_services",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "submission_cost!",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "daef6c56a1a60808293b0f90233c0d161709fda3b934236e3acebca79af2c5b1"
+}

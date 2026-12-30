@@ -1,5 +1,6 @@
 import React from "react"
 
+import type { OpenDialogOptions } from "@/shared-module/exercise-client/client/parentDialog"
 import type { BrowserTestOutcome, SendGateStatus } from "@/util/sendGate"
 import type { AnswerActivity, ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
 
@@ -22,6 +23,8 @@ interface Props {
   focusFirstInvalidRequest: number
   /** Null when the host cannot make pastes. */
   pasteHelp: PasteHelpProps | null
+  /** Asks the parent to show a dialog, which unlike one in the iframe is never cut off. */
+  openParentDialog: (options: OpenDialogOptions) => Promise<boolean>
 }
 
 const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
@@ -36,6 +39,7 @@ const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
   onActivityChange,
   focusFirstInvalidRequest,
   pasteHelp,
+  openParentDialog,
 }) => {
   if (publicSpec.type === "browser") {
     return (
@@ -51,6 +55,7 @@ const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
         onActivityChange={onActivityChange}
         focusTestButtonRequest={focusFirstInvalidRequest}
         pasteHelp={pasteHelp}
+        openParentDialog={openParentDialog}
       />
     )
   }

@@ -111,6 +111,9 @@ pub struct CreditRegistration {
     /// When a state change last moved the row into another timeline phase; see
     /// [`TimelinePhase::entered_with`](crate::library::credit_registration::timeline::TimelinePhase::entered_with).
     pub phase_started_at: DateTime<Utc>,
+    /// The likely-ignoring linking mail the row follows; meaningful only in
+    /// `likely_ignoring_linking_emails`.
+    pub likely_ignoring_linking_email_id: Option<Uuid>,
 }
 
 impl CreditRegistration {

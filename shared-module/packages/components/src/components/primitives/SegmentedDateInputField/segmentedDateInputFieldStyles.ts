@@ -112,10 +112,10 @@ export const datePickerButtonCss = css`
     color 0.18s ease;
 
   &:focus-visible {
-    outline: none;
     background: var(--color-blue-50);
     color: var(--color-blue-700);
-    box-shadow: 0 0 0 var(--focus-ring-width) rgba(8, 69, 122, 0.14);
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
   }
 
   &:disabled {

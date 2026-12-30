@@ -20,16 +20,19 @@ import {
   adjustCourseDesignerSchedule,
   adminAddCreditRegistrationNote,
   adminBulkTransitionCreditRegistrations,
+  adminCheckSamePersonForLookInto,
   adminCreateExternalCreditTarget,
   adminDeleteExternalCreditTarget,
   adminDismissCreditRegistrationAttention,
   adminDismissStudyRegistryConflict,
   adminGetExternalCreditTargetCodes,
+  adminLookIntoCreditRegistration,
   adminManuallyLinkStudentNumber,
   adminMaterializeCreditRegistrations,
   adminPauseCourseModuleCreditRegistration,
   adminPauseExternalCreditTarget,
   adminPausePhase,
+  adminPreviewLikelyIgnoringBatch,
   adminRequestEnrolmentListFetch,
   adminRequeueRetryableCreditRegistrations,
   adminResendAccountLinkingEmail,
@@ -37,8 +40,11 @@ import {
   adminResumeCourseModuleCreditRegistration,
   adminResumeExternalCreditTarget,
   adminResumePhase,
+  adminRunLikelyIgnoringBatch,
   adminRunPhaseNow,
   adminSaveExternalCreditTargetCodes,
+  adminSearchAccountsForLookInto,
+  adminSetCourseModulePartialAttainment,
   adminTransitionCreditRegistration,
   adminUnlinkStudentNumber,
   adminUpdateExternalCreditTarget,
@@ -225,6 +231,7 @@ import {
   getCourseProgressForUser,
   getCourseReferences,
   getCoursesForAuditing,
+  getCourseSisuSetupProblems,
   getCourseStructure,
   getCourseStudentChapterLockingStatuses,
   getCourseStudentsCertificates,
@@ -241,6 +248,7 @@ import {
   getCreditRegistrationAttentionItems,
   getCreditRegistrationCourseSummary,
   getCreditRegistrationDetails,
+  getCreditRegistrationEarlierEntries,
   getCreditRegistrationEarlierReasons,
   getCreditRegistrationEnrolmentChecks,
   getCreditRegistrationErrorsByCode,
@@ -250,6 +258,7 @@ import {
   getCreditRegistrationPipelineHistory,
   getCreditRegistrationReconciliation,
   getCreditRegistrationSettings,
+  getCreditRegistrationsForAdminByIds,
   getCreditRegistrationStatsByCourse,
   getCreditRegistrationThresholds,
   getCurrentCourseDesignerAssistantConversation,
@@ -294,6 +303,7 @@ import {
   getMyCreditRegistrations,
   getMyEmailVerificationStatus,
   getMyEnrolmentRoute,
+  getMyLikelyIgnoringLinkingEmails,
   getMyMoocfiCompletionRegistration,
   getMyMoocfiCreditRegistrations,
   getMyOldVersionProgress,
@@ -336,7 +346,12 @@ import {
   getResetPasswordTokenStatus,
   getRoles,
   getSharedSubmissionInfo,
+  getSisuCatalogChecks,
+  getSisuCatalogSystem,
+  getSisuCodeDocuments,
+  getSisuCodeSetup,
   getSisuCourseLlmDescriptions,
+  getSisuDocument,
   getStatusCronjobs,
   getStatusDeployments,
   getStatusEvents,
@@ -386,8 +401,10 @@ import {
   hideCourseFromMyCourses,
   introspectOauthToken,
   joinCourseWithJoinCode,
+  listAccountLinkingEmailHistory,
   listAccountLinkingEmails,
   listCreditRegistrationAdminActions,
+  listCreditRegistrationIdsForAdmin,
   listCreditRegistrationPhases,
   listCreditRegistrationsForAdmin,
   listOwnSubmissionShares,
@@ -505,6 +522,8 @@ import type {
   AdminAddCreditRegistrationNoteData,
   AdminBulkTransitionCreditRegistrationsData,
   AdminBulkTransitionCreditRegistrationsResponse,
+  AdminCheckSamePersonForLookIntoData,
+  AdminCheckSamePersonForLookIntoResponse,
   AdminCreateExternalCreditTargetData,
   AdminCreateExternalCreditTargetResponse,
   AdminDeleteExternalCreditTargetData,
@@ -513,6 +532,8 @@ import type {
   AdminDismissStudyRegistryConflictData,
   AdminGetExternalCreditTargetCodesData,
   AdminGetExternalCreditTargetCodesResponse,
+  AdminLookIntoCreditRegistrationData,
+  AdminLookIntoCreditRegistrationResponse,
   AdminManuallyLinkStudentNumberData,
   AdminManuallyLinkStudentNumberResponse,
   AdminMaterializeCreditRegistrationsData,
@@ -521,6 +542,8 @@ import type {
   AdminPauseExternalCreditTargetData,
   AdminPausePhaseData,
   AdminPausePhaseResponse,
+  AdminPreviewLikelyIgnoringBatchData,
+  AdminPreviewLikelyIgnoringBatchResponse,
   AdminRequestEnrolmentListFetchData,
   AdminRequestEnrolmentListFetchResponse,
   AdminRequeueRetryableCreditRegistrationsData,
@@ -533,9 +556,14 @@ import type {
   AdminResumeExternalCreditTargetData,
   AdminResumePhaseData,
   AdminResumePhaseResponse,
+  AdminRunLikelyIgnoringBatchData,
+  AdminRunLikelyIgnoringBatchResponse,
   AdminRunPhaseNowData,
   AdminRunPhaseNowResponse,
   AdminSaveExternalCreditTargetCodesData,
+  AdminSearchAccountsForLookIntoData,
+  AdminSearchAccountsForLookIntoResponse,
+  AdminSetCourseModulePartialAttainmentData,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationResponse,
   AdminUnlinkStudentNumberData,
@@ -873,6 +901,8 @@ import type {
   GetCourseResponse,
   GetCoursesForAuditingData,
   GetCoursesForAuditingResponse,
+  GetCourseSisuSetupProblemsData,
+  GetCourseSisuSetupProblemsResponse,
   GetCourseStructureData,
   GetCourseStructureResponse,
   GetCourseStudentChapterLockingStatusesData,
@@ -905,6 +935,8 @@ import type {
   GetCreditRegistrationCourseSummaryResponse,
   GetCreditRegistrationDetailsData,
   GetCreditRegistrationDetailsResponse,
+  GetCreditRegistrationEarlierEntriesData,
+  GetCreditRegistrationEarlierEntriesResponse,
   GetCreditRegistrationEarlierReasonsData,
   GetCreditRegistrationEarlierReasonsResponse,
   GetCreditRegistrationEnrolmentChecksData,
@@ -923,6 +955,8 @@ import type {
   GetCreditRegistrationReconciliationResponse,
   GetCreditRegistrationSettingsData,
   GetCreditRegistrationSettingsResponse,
+  GetCreditRegistrationsForAdminByIdsData,
+  GetCreditRegistrationsForAdminByIdsResponse,
   GetCreditRegistrationStatsByCourseData,
   GetCreditRegistrationStatsByCourseResponse,
   GetCreditRegistrationThresholdsData,
@@ -1011,6 +1045,8 @@ import type {
   GetMyEmailVerificationStatusResponse,
   GetMyEnrolmentRouteData,
   GetMyEnrolmentRouteResponse,
+  GetMyLikelyIgnoringLinkingEmailsData,
+  GetMyLikelyIgnoringLinkingEmailsResponse,
   GetMyMoocfiCompletionRegistrationData,
   GetMyMoocfiCompletionRegistrationResponse,
   GetMyMoocfiCreditRegistrationsData,
@@ -1092,8 +1128,18 @@ import type {
   GetSharedSubmissionInfoData,
   GetSharedSubmissionInfoError,
   GetSharedSubmissionInfoResponse,
+  GetSisuCatalogChecksData,
+  GetSisuCatalogChecksResponse,
+  GetSisuCatalogSystemData,
+  GetSisuCatalogSystemResponse,
+  GetSisuCodeDocumentsData,
+  GetSisuCodeDocumentsResponse,
+  GetSisuCodeSetupData,
+  GetSisuCodeSetupResponse,
   GetSisuCourseLlmDescriptionsData,
   GetSisuCourseLlmDescriptionsResponse,
+  GetSisuDocumentData,
+  GetSisuDocumentResponse,
   GetStatusCronjobsData,
   GetStatusCronjobsResponse,
   GetStatusDeploymentsData,
@@ -1190,10 +1236,14 @@ import type {
   IntrospectOauthTokenData,
   JoinCourseWithJoinCodeData,
   JoinCourseWithJoinCodeResponse,
+  ListAccountLinkingEmailHistoryData,
+  ListAccountLinkingEmailHistoryResponse,
   ListAccountLinkingEmailsData,
   ListAccountLinkingEmailsResponse,
   ListCreditRegistrationAdminActionsData,
   ListCreditRegistrationAdminActionsResponse,
+  ListCreditRegistrationIdsForAdminData,
+  ListCreditRegistrationIdsForAdminResponse,
   ListCreditRegistrationPhasesData,
   ListCreditRegistrationPhasesResponse,
   ListCreditRegistrationsForAdminData,
@@ -1387,6 +1437,10 @@ import type {
  * Refused once the student could no longer submit, past the deadline or out of tries, unless
  * `?for=snapshot`: files only a paste will name, which needs the course material open and an
  * enrollment that once existed, but no deadline or try left.
+ *
+ * Needs a solved answer challenge in `X-Answer-Proof`, from
+ * `GET /api/v0/course-material/exercises/:exercise_id/answer-challenge`. The files can be named only
+ * by the answer that spends that challenge, or by any answer once it has been spent or has expired.
  *
  * # Returns
  * An ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.
@@ -2777,6 +2831,35 @@ export const retryFailedCreditRegistrationsForCourseMutation = (
   }
   return mutationOptions
 }
+
+export const getCourseSisuSetupProblemsQueryKey = (
+  options: Options<GetCourseSisuSetupProblemsData>,
+) => createQueryKey("getCourseSisuSetupProblems", options)
+
+/**
+ * GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -
+ * The confirmed problems the Sisu catalog checks found with the course's module codes. Modules
+ * without one are left out. Empty for anyone who does not administrate credit registrations, since
+ * the checks are not yet proven against real Sisu data.
+ */
+export const getCourseSisuSetupProblemsOptions = (
+  options: Options<GetCourseSisuSetupProblemsData>,
+) =>
+  queryOptions<
+    GetCourseSisuSetupProblemsResponse,
+    DefaultError,
+    GetCourseSisuSetupProblemsResponse,
+    ReturnType<typeof getCourseSisuSetupProblemsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseSisuSetupProblems({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseSisuSetupProblemsQueryKey(options),
+  })
 
 export const getCourseCreditRegistrationSummaryQueryKey = (
   options: Options<GetCourseCreditRegistrationSummaryData>,
@@ -7721,6 +7804,34 @@ export const listAccountLinkingEmailsInfiniteOptions = (
 }
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every
+ * linking email ever sent to an address or about a student number, newest first.
+ *
+ * A POST so the address stays out of URLs and access logs.
+ */
+export const listAccountLinkingEmailHistoryMutation = (
+  options?: Partial<Options<ListAccountLinkingEmailHistoryData>>,
+): UseMutationOptions<
+  ListAccountLinkingEmailHistoryResponse,
+  DefaultError,
+  Options<ListAccountLinkingEmailHistoryData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    ListAccountLinkingEmailHistoryResponse,
+    DefaultError,
+    Options<ListAccountLinkingEmailHistoryData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await listAccountLinkingEmailHistory({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/fetch-enrolment-list` - Makes
  * one course code's enrolment list due at its next grid point.
  *
@@ -7978,6 +8089,36 @@ export const listCreditRegistrationAdminActionsInfiniteOptions = (
   return opts as Omit<typeof opts, "initialData">
 }
 
+export const getCreditRegistrationEarlierEntriesQueryKey = (
+  options: Options<GetCreditRegistrationEarlierEntriesData>,
+) => createQueryKey("getCreditRegistrationEarlierEntries", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/audit/earlier-entries` - Free text written before
+ * in a verdict, to pick from instead of typing the same one again.
+ *
+ * Distinct after trimming, most recently used first, at most 20. Audit reasons and notes come from
+ * `/audit/earlier-reasons` instead.
+ */
+export const getCreditRegistrationEarlierEntriesOptions = (
+  options: Options<GetCreditRegistrationEarlierEntriesData>,
+) =>
+  queryOptions<
+    GetCreditRegistrationEarlierEntriesResponse,
+    DefaultError,
+    GetCreditRegistrationEarlierEntriesResponse,
+    ReturnType<typeof getCreditRegistrationEarlierEntriesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCreditRegistrationEarlierEntries({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCreditRegistrationEarlierEntriesQueryKey(options),
+  })
+
 export const getCreditRegistrationEarlierReasonsQueryKey = (
   options: Options<GetCreditRegistrationEarlierReasonsData>,
 ) => createQueryKey("getCreditRegistrationEarlierReasons", options)
@@ -8200,6 +8341,35 @@ export const adminResumeExternalCreditTargetMutation = (
 }
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment`
+ * - Sets whether the module's registrations end as an assessment item attainment by design.
+ *
+ * Takes effect at each row's next verify poll: a row Sisu holds only the assessment item attainment
+ * for is then registered on it instead of waiting for a course unit attainment.
+ */
+export const adminSetCourseModulePartialAttainmentMutation = (
+  options?: Partial<Options<AdminSetCourseModulePartialAttainmentData>>,
+): UseMutationOptions<
+  unknown,
+  DefaultError,
+  Options<AdminSetCourseModulePartialAttainmentData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<AdminSetCourseModulePartialAttainmentData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminSetCourseModulePartialAttainment({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/pause` - Stops every
  * phase from claiming this module's rows.
  *
@@ -8337,6 +8507,65 @@ export const getCreditRegistrationErrorsByCodeOptions = (
       }),
     queryKey: getCreditRegistrationErrorsByCodeQueryKey(options),
   })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview` - What the batch
+ * tool would do with every registration waiting for a student number whose student pressed "I have
+ * enrolled", read-only, at every confidence level.
+ *
+ * Lists each course code's enrollment list live, once per code. Stores nothing beyond the call log.
+ */
+export const adminPreviewLikelyIgnoringBatchMutation = (
+  options?: Partial<Options<AdminPreviewLikelyIgnoringBatchData>>,
+): UseMutationOptions<
+  AdminPreviewLikelyIgnoringBatchResponse,
+  DefaultError,
+  Options<AdminPreviewLikelyIgnoringBatchData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminPreviewLikelyIgnoringBatchResponse,
+    DefaultError,
+    Options<AdminPreviewLikelyIgnoringBatchData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminPreviewLikelyIgnoringBatch({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run` - Takes the batch
+ * tool's actions on the confirmed rows that still qualify.
+ *
+ * Every row is computed again from live enrollment lists first. A matched row moves to
+ * `likely_ignoring_linking_emails` with its emails; a row nobody resembles is marked not enrolled with
+ * its email, if the run marks those. Each action is audited per row with a shared batch id.
+ */
+export const adminRunLikelyIgnoringBatchMutation = (
+  options?: Partial<Options<AdminRunLikelyIgnoringBatchData>>,
+): UseMutationOptions<
+  AdminRunLikelyIgnoringBatchResponse,
+  DefaultError,
+  Options<AdminRunLikelyIgnoringBatchData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminRunLikelyIgnoringBatchResponse,
+    DefaultError,
+    Options<AdminRunLikelyIgnoringBatchData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminRunLikelyIgnoringBatch({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
 
 /**
  * POST `/api/v0/main-frontend/credit-registration-admin/materialize` - Creates ledger rows for eligible
@@ -8631,7 +8860,9 @@ export const listCreditRegistrationsForAdminInfiniteOptions = (
  * made after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click
  * here would put a second attainment on every one of them. Those rows are reported back untouched, to
  * be dealt with one at a time, as is a row whose earlier submission Suotar still holds open
- * (`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.
+ * (`submission_pending`). The exception is `include_uncertain`, for when Suotar has confirmed that it
+ * would reject a duplicate: resubmitting then sends the `submission_uncertain` rows too. Each attention
+ * item's `hand_actions` says in advance what this skips.
  */
 export const adminBulkTransitionCreditRegistrationsMutation = (
   options?: Partial<Options<AdminBulkTransitionCreditRegistrationsData>>,
@@ -8654,6 +8885,60 @@ export const adminBulkTransitionCreditRegistrationsMutation = (
   }
   return mutationOptions
 }
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/registrations/by-ids` - The ledger rows with
+ * these ids, replaced attempts included, oldest first. Ids naming no live row are left out.
+ */
+export const getCreditRegistrationsForAdminByIdsMutation = (
+  options?: Partial<Options<GetCreditRegistrationsForAdminByIdsData>>,
+): UseMutationOptions<
+  GetCreditRegistrationsForAdminByIdsResponse,
+  DefaultError,
+  Options<GetCreditRegistrationsForAdminByIdsData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    GetCreditRegistrationsForAdminByIdsResponse,
+    DefaultError,
+    Options<GetCreditRegistrationsForAdminByIdsData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await getCreditRegistrationsForAdminByIds({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const listCreditRegistrationIdsForAdminQueryKey = (
+  options?: Options<ListCreditRegistrationIdsForAdminData>,
+) => createQueryKey("listCreditRegistrationIdsForAdmin", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/registrations/matching-ids` - The ids of every
+ * row the list query matches, in the list's order: a selection resolved in one go rather than page
+ * by page. Ignores `page` and `limit`.
+ */
+export const listCreditRegistrationIdsForAdminOptions = (
+  options?: Options<ListCreditRegistrationIdsForAdminData>,
+) =>
+  queryOptions<
+    ListCreditRegistrationIdsForAdminResponse,
+    DefaultError,
+    ListCreditRegistrationIdsForAdminResponse,
+    ReturnType<typeof listCreditRegistrationIdsForAdminQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await listCreditRegistrationIdsForAdmin({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: listCreditRegistrationIdsForAdminQueryKey(options),
+  })
 
 /**
  * POST `/api/v0/main-frontend/credit-registration-admin/registrations/requeue-retryable` - Makes every
@@ -8712,6 +8997,36 @@ export const getCreditRegistrationForAdminOptions = (
     queryKey: getCreditRegistrationForAdminQueryKey(options),
   })
 
+export const adminSearchAccountsForLookIntoQueryKey = (
+  options: Options<AdminSearchAccountsForLookIntoData>,
+) => createQueryKey("adminSearchAccountsForLookInto", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/account-search`
+ * - Accounts matching a student number, an email address or a name, each with the number linked to
+ * it.
+ *
+ * Exact matches (number, address, user id) first, then names and addresses that resemble the query.
+ */
+export const adminSearchAccountsForLookIntoOptions = (
+  options: Options<AdminSearchAccountsForLookIntoData>,
+) =>
+  queryOptions<
+    AdminSearchAccountsForLookIntoResponse,
+    DefaultError,
+    AdminSearchAccountsForLookIntoResponse,
+    ReturnType<typeof adminSearchAccountsForLookIntoQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await adminSearchAccountsForLookInto({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: adminSearchAccountsForLookIntoQueryKey(options),
+  })
+
 /**
  * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/dismiss-attention`
  * - Takes a row off the Needs attention queue.
@@ -8747,11 +9062,11 @@ export const getCreditRegistrationLinkingCandidatesQueryKey = (
 
 /**
  * GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/linking-candidates`
- * - Who on the code's enrolment list a student stuck waiting for a student number may be.
+ * - Who on the code's enrollment list the registration's student may be.
  *
- * Lists the roster live and keeps the people no account is linked to who enrolled before account
- * linking began, whom no linking email went to. Ranked by resemblance to the student's account, which
- * is only a hint. Stores nothing beyond the call log row every study registry call writes.
+ * Lists the roster live: everyone on it, linked or not, each with the account linked to them. Ranked by
+ * resemblance to the student's account, which is only a hint. Stores nothing beyond the call log row
+ * every study registry call writes.
  */
 export const getCreditRegistrationLinkingCandidatesOptions = (
   options: Options<GetCreditRegistrationLinkingCandidatesData>,
@@ -8771,6 +9086,36 @@ export const getCreditRegistrationLinkingCandidatesOptions = (
       }),
     queryKey: getCreditRegistrationLinkingCandidatesQueryKey(options),
   })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/look-into`
+ * - Takes the outcome the "Look into this" dialog settled on, or with `dry_run` only says what it
+ * would do and send.
+ *
+ * Each outcome is audited as its own action; the lookups before it are not. A refused outcome changes
+ * nothing.
+ */
+export const adminLookIntoCreditRegistrationMutation = (
+  options?: Partial<Options<AdminLookIntoCreditRegistrationData>>,
+): UseMutationOptions<
+  AdminLookIntoCreditRegistrationResponse,
+  DefaultError,
+  Options<AdminLookIntoCreditRegistrationData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminLookIntoCreditRegistrationResponse,
+    DefaultError,
+    Options<AdminLookIntoCreditRegistrationData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminLookIntoCreditRegistration({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
 
 /**
  * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/notes`
@@ -8797,13 +9142,44 @@ export const adminAddCreditRegistrationNoteMutation = (
 }
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/same-person-check`
+ * - Who a student number belongs to in Sisu and here, and how sure it is that the account holding it
+ * is the registration's student.
+ *
+ * Lists the code's enrollment list live, and looks the number up in Sisu when the list does not have
+ * it. Stores nothing beyond the call log rows every study registry call writes.
+ */
+export const adminCheckSamePersonForLookIntoMutation = (
+  options?: Partial<Options<AdminCheckSamePersonForLookIntoData>>,
+): UseMutationOptions<
+  AdminCheckSamePersonForLookIntoResponse,
+  DefaultError,
+  Options<AdminCheckSamePersonForLookIntoData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminCheckSamePersonForLookIntoResponse,
+    DefaultError,
+    Options<AdminCheckSamePersonForLookIntoData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminCheckSamePersonForLookInto({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/transition`
  * - Moves one row by hand.
  *
  * The escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because
  * re-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted
  * while Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,
- * `submission_pending`). The row's `hand_actions` says in advance what this refuses.
+ * `submission_pending`), unless `include_uncertain` lifts the former after Suotar has confirmed it is
+ * safe. The row's `hand_actions` says in advance what this refuses.
  */
 export const adminTransitionCreditRegistrationMutation = (
   options?: Partial<Options<AdminTransitionCreditRegistrationData>>,
@@ -8826,6 +9202,126 @@ export const adminTransitionCreditRegistrationMutation = (
   }
   return mutationOptions
 }
+
+export const getSisuCatalogChecksQueryKey = (options?: Options<GetSisuCatalogChecksData>) =>
+  createQueryKey("getSisuCatalogChecks", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks` - Every Sisu catalog check,
+ * confirmed and informational, in check order, so a view can list the checks that found nothing.
+ */
+export const getSisuCatalogChecksOptions = (options?: Options<GetSisuCatalogChecksData>) =>
+  queryOptions<
+    GetSisuCatalogChecksResponse,
+    DefaultError,
+    GetSisuCatalogChecksResponse,
+    ReturnType<typeof getSisuCatalogChecksQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuCatalogChecks({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuCatalogChecksQueryKey(options),
+  })
+
+export const getSisuCodeSetupQueryKey = (options: Options<GetSisuCodeSetupData>) =>
+  createQueryKey("getSisuCodeSetup", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}` - One course
+ * code's Sisu setup: the last check, its open findings, tracked realisations and stored versions.
+ */
+export const getSisuCodeSetupOptions = (options: Options<GetSisuCodeSetupData>) =>
+  queryOptions<
+    GetSisuCodeSetupResponse,
+    DefaultError,
+    GetSisuCodeSetupResponse,
+    ReturnType<typeof getSisuCodeSetupQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuCodeSetup({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuCodeSetupQueryKey(options),
+  })
+
+export const getSisuCodeDocumentsQueryKey = (options: Options<GetSisuCodeDocumentsData>) =>
+  createQueryKey("getSisuCodeDocuments", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}/documents` -
+ * Every stored Sisu document the code's last check used.
+ */
+export const getSisuCodeDocumentsOptions = (options: Options<GetSisuCodeDocumentsData>) =>
+  queryOptions<
+    GetSisuCodeDocumentsResponse,
+    DefaultError,
+    GetSisuCodeDocumentsResponse,
+    ReturnType<typeof getSisuCodeDocumentsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuCodeDocuments({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuCodeDocumentsQueryKey(options),
+  })
+
+export const getSisuDocumentQueryKey = (options: Options<GetSisuDocumentData>) =>
+  createQueryKey("getSisuDocument", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/documents/{kind}/{sisu_id}` - One
+ * stored Sisu document.
+ */
+export const getSisuDocumentOptions = (options: Options<GetSisuDocumentData>) =>
+  queryOptions<
+    GetSisuDocumentResponse,
+    DefaultError,
+    GetSisuDocumentResponse,
+    ReturnType<typeof getSisuDocumentQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuDocument({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuDocumentQueryKey(options),
+  })
+
+export const getSisuCatalogSystemQueryKey = (options?: Options<GetSisuCatalogSystemData>) =>
+  createQueryKey("getSisuCatalogSystem", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system` - Calls to Sisu per day and
+ * caller, the daily cap, how the codes' last checks went, and how often each check fires.
+ */
+export const getSisuCatalogSystemOptions = (options?: Options<GetSisuCatalogSystemData>) =>
+  queryOptions<
+    GetSisuCatalogSystemResponse,
+    DefaultError,
+    GetSisuCatalogSystemResponse,
+    ReturnType<typeof getSisuCatalogSystemQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuCatalogSystem({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuCatalogSystemQueryKey(options),
+  })
 
 export const listVerifiedStudentNumbersForAdminQueryKey = (
   options?: Options<ListVerifiedStudentNumbersForAdminData>,
@@ -9621,6 +10117,34 @@ export const getMyCreditRegistrationEnrolmentBannersOptions = (
         throwOnError: true,
       }),
     queryKey: getMyCreditRegistrationEnrolmentBannersQueryKey(options),
+  })
+
+export const getMyLikelyIgnoringLinkingEmailsQueryKey = (
+  options?: Options<GetMyLikelyIgnoringLinkingEmailsData>,
+) => createQueryKey("getMyLikelyIgnoringLinkingEmails", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails` - The banner that
+ * asks the signed-in student to look for a fresh account linking link, while one waits to be used;
+ * null for nearly everyone.
+ */
+export const getMyLikelyIgnoringLinkingEmailsOptions = (
+  options?: Options<GetMyLikelyIgnoringLinkingEmailsData>,
+) =>
+  queryOptions<
+    GetMyLikelyIgnoringLinkingEmailsResponse,
+    DefaultError,
+    GetMyLikelyIgnoringLinkingEmailsResponse,
+    ReturnType<typeof getMyLikelyIgnoringLinkingEmailsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getMyLikelyIgnoringLinkingEmails({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getMyLikelyIgnoringLinkingEmailsQueryKey(options),
   })
 
 /**

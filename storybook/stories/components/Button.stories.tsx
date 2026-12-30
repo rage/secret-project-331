@@ -110,8 +110,22 @@ export const Disabled = {
       <Button variant="secondary" disabled>
         Disabled
       </Button>
+      <Button variant="danger" disabled>
+        Disabled
+      </Button>
       <Button variant="tertiary" disabled>
         Disabled
+      </Button>
+    </div>
+  ),
+} satisfies StoryType
+
+export const DisabledWithVisibleReason = {
+  render: () => (
+    <div className={sizesCss}>
+      <Button variant="secondary">Back</Button>
+      <Button disabledReason="Check the box to continue." disabledReasonDisplay="beside">
+        Next
       </Button>
     </div>
   ),

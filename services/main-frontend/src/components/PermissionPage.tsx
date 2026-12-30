@@ -12,7 +12,6 @@ import { useTranslation } from "react-i18next"
 import type { Equals } from "tsafe"
 import { assert } from "tsafe"
 
-import { SORT_ASCENDING } from "@/components/credit-registration/constants"
 import {
   addRoleMutation as addRoleMutationOptions,
   getPendingRolesOptions,
@@ -34,7 +33,11 @@ import {
   Table,
   TextField,
 } from "@/shared-module/components"
-import type { TableColumn } from "@/shared-module/components"
+import type { TableColumnDef } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  ACTION: "action",
+} as const
 
 const iconButtonCss = css`
   cursor: pointer;
@@ -225,30 +228,35 @@ const PermissionPageComponent: React.FC<React.PropsWithChildren<Props>> = ({ dom
     },
   )
 
-  const sortColumn = (key: string): Pick<TableColumn<RoleUser>, "onSort" | "sortDirection"> => ({
-    onSort: () => {
-      const params = new URLSearchParams(searchParams)
-      // oxlint-disable-next-line i18next/no-literal-string -- query parameter name
-      params.set("sort", key)
-      router.replace(`?${params.toString()}`)
-      setSorting(key)
-    },
-    sortDirection: sorting === key ? SORT_ASCENDING : null,
-  })
+  const changeSorting = (next: { id: string }[]) => {
+    const key = next[0]?.id ?? SORT_KEY_NAME
+    const params = new URLSearchParams(searchParams)
+    // oxlint-disable-next-line i18next/no-literal-string -- query parameter name
+    params.set("sort", key)
+    router.replace(`?${params.toString()}`)
+    setSorting(key)
+  }
 
   const isEditing = (ur: RoleUser) =>
     editingRole?.userId === ur.user_id && editingRole.currentRole === ur.role
 
-  const columns: TableColumn<RoleUser>[] = [
+  const columns: TableColumnDef<RoleUser>[] = [
     {
+      id: SORT_KEY_NAME,
       header: t("text-field-label-name"),
-      cell: (ur) => formatUserName(ur),
-      ...sortColumn(SORT_KEY_NAME),
+      cell: ({ row }) => formatUserName(row.original),
+      enableSorting: true,
     },
-    { header: t("label-email"), cell: (ur) => ur.email, ...sortColumn(SORT_KEY_EMAIL) },
     {
+      id: SORT_KEY_EMAIL,
+      header: t("label-email"),
+      cell: ({ row }) => row.original.email,
+      enableSorting: true,
+    },
+    {
+      id: SORT_KEY_ROLE,
       header: t("label-role"),
-      cell: (ur) =>
+      cell: ({ row: { original: ur } }) =>
         isEditing(ur) ? (
           <Select
             name="role"
@@ -260,11 +268,12 @@ const PermissionPageComponent: React.FC<React.PropsWithChildren<Props>> = ({ dom
         ) : (
           ur.role
         ),
-      ...sortColumn(SORT_KEY_ROLE),
+      enableSorting: true,
     },
     {
+      id: COLUMN_ID.ACTION,
       header: t("label-action"),
-      cell: (ur) =>
+      cell: ({ row: { original: ur } }) =>
         isEditing(ur) ? (
           <>
             <button
@@ -320,6 +329,9 @@ const PermissionPageComponent: React.FC<React.PropsWithChildren<Props>> = ({ dom
         <Table
           caption={t("link-permissions")}
           columns={columns}
+          sorting={[{ id: sorting, desc: false }]}
+          manualSorting
+          onSortingChange={changeSorting}
           rows={roleData.toSorted(sortRoles)}
           rowKey={(ur) => ur.user_id + ur.role}
         />

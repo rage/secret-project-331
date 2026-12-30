@@ -61,6 +61,7 @@ use crate::{
     get_course_instances,
     get_public_course_pages,
     get_chapters,
+    get_exercise_numbers,
     get_user_course_settings,
     search_pages_with_phrase,
     search_pages_with_words,
@@ -539,6 +540,36 @@ async fn get_public_course_pages(
     .await?;
     let pages = models::pages::filter_course_material_pages(&mut conn, user_id, pages).await?;
     token.authorized_ok(web::Json(pages))
+}
+
+/**
+GET `/api/v0/course-material/courses/:course_id/exercise-numbers` - The course's exercise numbers,
+the same for every user. Empty when the course does not number exercises.
+*/
+#[utoipa::path(
+    get,
+    path = "/{course_id}/exercise-numbers",
+    operation_id = "getCourseMaterialExerciseNumbers",
+    tag = "course-material-courses",
+    params(
+        ("course_id" = Uuid, Path, description = "Course id")
+    ),
+    responses(
+        (status = 200, description = "The course's numbering mode and its exercises' numbers", body = models::exercise_numbers::CourseExerciseNumbers)
+    )
+)]
+#[instrument(skip_all, fields(course_id = ?course_id))]
+async fn get_exercise_numbers(
+    course_id: web::Path<Uuid>,
+    user: Option<AuthUser>,
+    pool: web::Data<PgPool>,
+) -> ControllerResult<web::Json<models::exercise_numbers::CourseExerciseNumbers>> {
+    let mut conn = pool.acquire().await?;
+    let token =
+        authorize_access_to_course_material(&mut conn, user.map(|u| u.id), *course_id).await?;
+    let numbers =
+        models::exercise_numbers::get_course_exercise_numbers(&mut conn, *course_id).await?;
+    token.authorized_ok(web::Json(numbers))
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -1668,6 +1699,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route("/{course_id}", web::get().to(get_course))
         .route("/{course_id}/metadata", web::get().to(get_course_metadata))
         .route("/{course_id}/chapters", web::get().to(get_chapters))
+        .route(
+            "/{course_id}/exercise-numbers",
+            web::get().to(get_exercise_numbers),
+        )
         .route(
             "/{course_id}/course-instances",
             web::get().to(get_course_instances),

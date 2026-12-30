@@ -2,7 +2,7 @@ import type { MyCreditRegistration } from "@/generated/api/types.generated"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 
 import type { CreditRegistrationTFunction } from "./constants"
-import { registrationErrorShortLabel, registrationStatusLabel } from "./creditRegistrationCopy"
+import { myRegistrationStatusLabel, registrationErrorShortLabel } from "./creditRegistrationCopy"
 import { translateKey } from "./labelFrom"
 
 /** What one prefilled support mail is made of; feed it straight to `SupportMailLink`. */
@@ -30,7 +30,7 @@ export const registrationSupportMail = (
       t("support-mail-line-course", { course: registration.course_name }),
       ...(moduleName ? [t("support-mail-line-module", { module: moduleName })] : []),
       t("support-mail-line-status", {
-        status: registrationStatusLabel(t, registration.student_facing_status),
+        status: myRegistrationStatusLabel(t, registration),
       }),
       ...(reason ? [t("support-mail-line-reason", { reason })] : []),
       ...(registration.student_number

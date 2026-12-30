@@ -544,10 +544,14 @@ async fn each_verify_answer_reads_as_what_it_says_of_the_submission() {
         panic!("registered");
     };
     assert_eq!(attainment.id, "sisu-4");
-    assert!(matches!(
-        readings[1],
-        VerificationReading::PartiallyRegistered
-    ));
+    let VerificationReading::PartiallyRegistered {
+        attainment: Some(attainment),
+    } = readings[1]
+    else {
+        panic!("partially registered with its attainment");
+    };
+    assert_eq!(attainment.id, "sisu-4");
+    assert_eq!(attainment.attainment_type, "AssessmentItemAttainment");
     let VerificationReading::Pending {
         resubmit_not_before,
     } = readings[2]

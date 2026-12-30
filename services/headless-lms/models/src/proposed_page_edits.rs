@@ -363,6 +363,39 @@ AND proposed_page_edits.deleted_at IS NULL
     Ok(count)
 }
 
+pub async fn get_proposal_count_for_course_custom_time_period(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    start_date: DateTime<Utc>,
+    end_date: DateTime<Utc>,
+) -> ModelResult<ProposalCount> {
+    let res = sqlx::query!(
+        "
+SELECT COUNT(*) filter (
+  where proposed_page_edits.pending = true
+) AS pending,
+COUNT(*) filter (
+  where proposed_page_edits.pending = false
+) AS handled
+FROM proposed_page_edits
+WHERE proposed_page_edits.course_id = $1
+AND created_at >= $2
+AND created_at <= $3
+AND proposed_page_edits.deleted_at IS NULL
+",
+        course_id,
+        start_date,
+        end_date,
+    )
+    .fetch_one(conn)
+    .await?;
+    let count = ProposalCount {
+        pending: res.pending.unwrap_or_default().try_into()?,
+        handled: res.handled.unwrap_or_default().try_into()?,
+    };
+    Ok(count)
+}
+
 pub async fn process_proposal(
     conn: &mut PgConnection,
     page_id: Uuid,

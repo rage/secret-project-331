@@ -25,8 +25,8 @@ export const candidateListCss = css`
 
 /** A person's names as Sisu gives them. */
 interface SisuNames {
-  first_names?: string | null
-  last_name?: string | null
+  first_names?: string | null | undefined
+  last_name?: string | null | undefined
 }
 
 /** First and last name joined; empty when there are neither. */

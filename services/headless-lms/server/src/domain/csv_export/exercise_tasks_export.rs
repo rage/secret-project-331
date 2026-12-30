@@ -61,10 +61,12 @@ where
         "exercise_type".to_string(),
         "private_spec".to_string(),
         "exercise_name".to_string(),
+        "exercise_number".to_string(),
         "course_module_id".to_string(),
         "course_module_name".to_owned(),
     ]);
 
+    let numbers = models::exercise_numbers::get_course_exercise_numbers(conn, course_id).await?;
     let mut stream = exercise_tasks::stream_course_exercise_tasks(conn, course_id);
 
     let writer = CsvWriter::new_with_initialized_headers(writer, headers).await?;
@@ -78,6 +80,7 @@ where
                 .map(|o| o.to_string())
                 .unwrap_or_else(|| "".to_string()),
             next.exercise_name.to_string(),
+            numbers.label(next.exercise_id).unwrap_or_default(),
             next.course_module_id.to_string(),
             next.course_module_name
                 .map(|o| o.to_string())

@@ -5,7 +5,12 @@ import { useTranslation } from "react-i18next"
 
 import type { LanguageVersionCourse } from "@/generated/api/types.generated"
 import useLanguageName from "@/shared-module/common/hooks/useLanguageName"
-import { Disclosure, Table, type TableRowGroup } from "@/shared-module/components"
+import {
+  Disclosure,
+  Table,
+  type TableColumnDef,
+  type TableRowGroup,
+} from "@/shared-module/components"
 
 import {
   isRowAccepted,
@@ -15,6 +20,10 @@ import {
   rowChangesLinks,
 } from "./matchRows"
 import { mutedCss } from "./shared"
+
+const COLUMN_ID = {
+  REFERENCE: "reference",
+} as const
 
 interface Props {
   title: string
@@ -63,12 +72,14 @@ const ReviewLinkTable: React.FC<Props> = ({
         rowGroup={rowGroup}
         columns={[
           {
+            id: COLUMN_ID.REFERENCE,
             header: languageName(referenceCourse.language_code),
-            cell: (row) => row.label,
+            cell: ({ row }) => row.original.label,
           },
-          ...courses.map((course) => ({
+          ...courses.map((course): TableColumnDef<MatchRow> => ({
+            id: `language-${course.id}`,
             header: languageName(course.language_code),
-            cell: (row: MatchRow) => pickedLabel(row, course.id),
+            cell: ({ row }) => pickedLabel(row.original, course.id),
           })),
         ]}
       />

@@ -64,6 +64,7 @@
  * | suotar-account-linking      | credit-registration-link-claimer | none          |
  * | suotar-enrolment-check-pacing | credit-registration-student-3 | its own, one per test |
  * | moocfi-*                    | moocfi-student-1–4, per `mockMoocfi.ts` | mooc.fi targets |
+ * | look-into                   | look-into-* (no student numbers) | look-into, look-into-linking, look-into-bulk |
  *
  * `student6` holds nothing a student is asked to act on, because its studies page is asserted to be
  * clean.
@@ -88,6 +89,7 @@ export const IMPORT_OUTCOMES_COURSE_SLUG = "credit-registration-import-outcomes"
 export const OLD_FLOW_COURSE_SLUG = "credit-registration-old-flow"
 export const GRADE_IMPROVEMENT_COURSE_SLUG = "credit-registration-grade-improvement"
 export const CERTIFICATE_DETOUR_COURSE_SLUG = "credit-registration-certificate-detour"
+export const SISU_SETUP_COURSE_SLUG = "credit-registration-sisu-setup"
 
 /** Must match the `*_COURSE_ID` constants in `mock_suotar::fixtures`. */
 export const SUOTAR_COURSE_ID = "c5ed17ea-0001-4a5e-9e6e-c0de00000001"
@@ -98,6 +100,10 @@ export const ADMIN_COURSE_ID = "c5ed17ea-0006-4a5e-9e6e-c0de00000006"
 export const STATES_COURSE_ID = "c5ed17ea-0007-4a5e-9e6e-c0de00000007"
 export const RETRY_COURSE_ID = "c5ed17ea-0009-4a5e-9e6e-c0de00000009"
 export const OLD_FLOW_COURSE_ID = "c5ed17ea-0002-4a5e-9e6e-c0de00000002"
+export const SISU_SETUP_COURSE_ID = "c5ed17ea-0015-4a5e-9e6e-c0de00000015"
+export const LOOK_INTO_COURSE_ID = "c5ed17ea-0016-4a5e-9e6e-c0de00000016"
+export const LOOK_INTO_LINKING_COURSE_ID = "c5ed17ea-0017-4a5e-9e6e-c0de00000017"
+export const LOOK_INTO_BULK_COURSE_ID = "c5ed17ea-0018-4a5e-9e6e-c0de00000018"
 
 /** University course codes: what the mock Suotar keys its world on. */
 export const CRS_101 = "CRS-101"
@@ -193,6 +199,7 @@ export const CREDIT_REGISTRATION_STUDENT_EMAILS = [
   "credit-registration-student-2@example.com",
   "credit-registration-student-3@example.com",
   "credit-registration-link-claimer@example.com",
+  "look-into-not-enrolled@example.com",
 ] as const
 
 export type CreditRegistrationStudentEmail = (typeof CREDIT_REGISTRATION_STUDENT_EMAILS)[number]

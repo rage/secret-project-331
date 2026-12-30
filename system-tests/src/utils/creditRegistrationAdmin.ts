@@ -231,6 +231,7 @@ export const errorsByCode = (
 
 export interface AdminAttentionItem {
   credit_registration_id: string
+  email: string | null
   state: string
   error_code: string | null
   attempt_count: number
@@ -238,10 +239,21 @@ export interface AdminAttentionItem {
 }
 
 export interface AdminAttentionItems {
-  items: AdminAttentionItem[]
+  /** The counted rows, one entry per timeline phase that has any. */
+  phases: { phase: string; items: AdminAttentionItem[] }[]
+  running_late: AdminAttentionItem[]
+  /** Rows a blocking problem accounts for, under that problem. */
+  explained_by_problem: { items: AdminAttentionItem[] }[]
   total_count: number
   counts_by_reason: { reason: string; count: number }[]
 }
+
+/** Every row the tab lists outside the dismissed ones, whichever section it is in. */
+export const listedAttentionItems = (attention: AdminAttentionItems): AdminAttentionItem[] => [
+  ...attention.phases.flatMap((phase) => phase.items),
+  ...attention.running_late,
+  ...attention.explained_by_problem.flatMap((group) => group.items),
+]
 
 /** The rows the detectors say need a human, each carrying every detector that picked it. */
 export const attentionItems = (request: APIRequestContext): Promise<AdminAttentionItems> =>
@@ -469,6 +481,28 @@ export const makeRegistrationDueNow = async (
   if (body.outcome === "refused") {
     throw new Error(`POST ${url} refused check_now: ${body.refusal}`)
   }
+}
+
+/**
+ * Presses "Requeue retryable" for one module: makes its `failed_retryable` rows that wait out a
+ * backoff due now. Returns how many it requeued.
+ */
+export const requeueRetryable = async (
+  request: APIRequestContext,
+  courseModuleId: string,
+): Promise<number> => {
+  const url = `${ADMIN_REGISTRATIONS_URL}/requeue-retryable`
+  const response = await request.post(url, {
+    data: {
+      course_module_id: courseModuleId,
+      reason: "System test: the study registry is answering again.",
+    },
+  })
+  if (!response.ok()) {
+    throw new Error(`POST ${url} answered ${response.status()}: ${await response.text()}`)
+  }
+  const body: { requeued_count: number } = await response.json()
+  return body.requeued_count
 }
 
 export interface ManualLinkPayload {

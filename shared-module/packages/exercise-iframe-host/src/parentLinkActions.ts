@@ -67,7 +67,7 @@ const OBJECT_URL_LIFETIME_MS = 30_000
  * for a cross-origin response and would otherwise navigate the host page away from the exercise. A
  * `blob:` URL never navigates anywhere, so the caller passes `newTab: false` for it.
  */
-const clickDownloadLink = (
+export const clickDownloadLink = (
   url: string,
   filename: string | null,
   { newTab }: { newTab: boolean },
@@ -132,6 +132,20 @@ const readBodyWithinLimit = async (response: Response): Promise<Blob> => {
 }
 
 /**
+ * Saves `response`'s body as a download named `filename`. Throws when the body is too large to
+ * buffer, or has no readable stream.
+ */
+export const saveResponseAsDownload = async (
+  response: Response,
+  filename: string | null,
+): Promise<void> => {
+  const objectUrl = URL.createObjectURL(await readBodyWithinLimit(response))
+  clickDownloadLink(objectUrl, filename, { newTab: false })
+  // Revoking right away can truncate the save in some browsers; give it time to start reading first.
+  setTimeout(() => URL.revokeObjectURL(objectUrl), OBJECT_URL_LIFETIME_MS)
+}
+
+/**
  * Downloads `url`, suggesting `filename` for the saved file.
  *
  * Every platform file URL redirects to cross-origin storage, and browsers ignore `download` for a
@@ -148,10 +162,7 @@ export const startFileDownload = async (url: string, filename: string | null): P
     if (!response.ok) {
       throw new Error(`Unexpected response status ${response.status}`)
     }
-    const objectUrl = URL.createObjectURL(await readBodyWithinLimit(response))
-    clickDownloadLink(objectUrl, filename, { newTab: false })
-    // Revoking right away can truncate the save in some browsers; give it time to start reading first.
-    setTimeout(() => URL.revokeObjectURL(objectUrl), OBJECT_URL_LIFETIME_MS)
+    await saveResponseAsDownload(response, filename)
   } catch (error) {
     console.warn(
       "[MessageChannelIFrame] Downloading via fetch failed, falling back to a direct link",

@@ -15,6 +15,9 @@ const REFUSAL_KEYS = {
   awaiting_confirmation: "credit-registration-refusal-awaiting-confirmation",
   already_cancelled: "credit-registration-refusal-already-cancelled",
   nothing_to_check: "credit-registration-refusal-nothing-to-check",
+  no_standing_press: "credit-registration-refusal-no-standing-press",
+  enrolment_found: "credit-registration-refusal-enrolment-found",
+  no_standing_verdict: "credit-registration-refusal-no-standing-verdict",
 } as const satisfies Record<ResubmissionRefusal, string>
 
 const REFUSAL_UNKNOWN_KEY = "credit-registration-refusal-unknown"

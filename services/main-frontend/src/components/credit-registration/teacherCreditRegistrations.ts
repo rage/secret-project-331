@@ -38,7 +38,8 @@ import { registersCredits } from "./registersCredits"
 import type { FailureOwner } from "./registrationFailures"
 import { failureOwner, retryableFailureCount } from "./registrationFailures"
 
-const QUERY_KEY_PREFIX = "course-credit-registrations/by-user-ids"
+/** Every query of registrations by user ids starts with this, whichever page made it. */
+export const REGISTRATIONS_BY_USER_IDS_QUERY_KEY = "course-credit-registrations/by-user-ids"
 
 /** The server rejects a request body over 2 MB, and a caller may list every enrolled user. */
 const USER_IDS_PER_REQUEST = 500
@@ -144,7 +145,7 @@ export const useTeacherCreditRegistrations = (
       build: ({ courseId: id, userIds: ids }) =>
         // oxlint-disable-next-line @tanstack/query/exhaustive-deps
         queryOptions({
-          queryKey: [QUERY_KEY_PREFIX, id, ids],
+          queryKey: [REGISTRATIONS_BY_USER_IDS_QUERY_KEY, id, ids],
           queryFn: () => fetchInBatches(id, ids),
           placeholderData: keepPreviousData,
         }),
@@ -183,7 +184,8 @@ export const useTeacherCreditRegistrations = (
 export const invalidateTeacherCreditRegistrations = (
   queryClient: QueryClient,
   courseId: string,
-): Promise<void> => queryClient.invalidateQueries({ queryKey: [QUERY_KEY_PREFIX, courseId] })
+): Promise<void> =>
+  queryClient.invalidateQueries({ queryKey: [REGISTRATIONS_BY_USER_IDS_QUERY_KEY, courseId] })
 
 /** The single-row and bulk retry actions both move rows and so invalidate the same surfaces. */
 export const useInvalidateAfterRetry = (courseId: string) => {

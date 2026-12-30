@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO credit_registration_old_account_cases (\n    credit_registration_id,\n    user_id,\n    old_user_id,\n    course_code,\n    confidence,\n    sent_by_user_id\n  )\nVALUES ($1, $2, $3, $4, $5, $6)\nRETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_old_account_cases",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        {
+          "Custom": {
+            "name": "credit_registration_same_person_confidence",
+            "kind": {
+              "Enum": [
+                "confirmed",
+                "staff_judgment"
+              ]
+            }
+          }
+        },
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a4352578a86a939d09cb6bfe89dbb2c37ac7130739d443ef4a7312cb0a7f0eb1"
+}

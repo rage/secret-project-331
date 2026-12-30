@@ -6,12 +6,18 @@ import React, { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import { useStatusPodLogs } from "@/hooks/useStatusPodLogs"
 import { useStatusPods } from "@/hooks/useStatusPods"
 import { baseTheme, monospaceFont } from "@/shared-module/common/styles"
 import { Button, Dialog, QueryResult, Select, Table } from "@/shared-module/components"
 import { parseAnsiToReact } from "@/utils/parseAnsiToReact"
+
+const COLUMN_ID = {
+  NAME: "name",
+  PHASE: "phase",
+  READY: "ready",
+  ACTIONS: "actions",
+} as const
 
 const StatusPods: React.FC = () => {
   const { t } = useTranslation()
@@ -34,22 +40,25 @@ const StatusPods: React.FC = () => {
         {(pods) => (
           <Table
             caption={t("status-pods")}
-            density={DENSITY_COMPACT}
-            rowHover
             rows={pods}
             rowKey={(pod) => pod.name}
             className={css`
               margin-top: 1rem;
             `}
             columns={[
-              { header: t("status-name"), cell: (pod) => pod.name },
               {
+                id: COLUMN_ID.NAME,
+                header: t("status-name"),
+                cell: ({ row }) => row.original.name,
+              },
+              {
+                id: COLUMN_ID.PHASE,
                 header: t("status-phase"),
-                cell: (pod) => {
-                  const isHealthy = pod.ready === true && pod.phase === "Running"
-                  const isFailed = pod.phase === "Failed"
-                  const isPending = pod.phase === "Pending"
-                  const isSucceeded = pod.phase === "Succeeded"
+                cell: ({ row }) => {
+                  const isHealthy = row.original.ready === true && row.original.phase === "Running"
+                  const isFailed = row.original.phase === "Failed"
+                  const isPending = row.original.phase === "Pending"
+                  const isSucceeded = row.original.phase === "Succeeded"
                   return (
                     <div
                       className={css`
@@ -95,15 +104,16 @@ const StatusPods: React.FC = () => {
                           };
                         `}
                       >
-                        {pod.phase}
+                        {row.original.phase}
                       </span>
                     </div>
                   )
                 },
               },
               {
+                id: COLUMN_ID.READY,
                 header: t("status-ready"),
-                cell: (pod) => (
+                cell: ({ row }) => (
                   <div
                     className={css`
                       display: flex;
@@ -111,11 +121,11 @@ const StatusPods: React.FC = () => {
                       gap: 0.5rem;
                     `}
                   >
-                    {pod.ready === true ? (
+                    {row.original.ready === true ? (
                       <CheckCircle size={20} color={baseTheme.colors.green[600]} />
-                    ) : pod.phase === "Succeeded" ? (
+                    ) : row.original.phase === "Succeeded" ? (
                       <CheckCircle size={20} color={baseTheme.colors.gray[400]} />
-                    ) : pod.ready === false ? (
+                    ) : row.original.ready === false ? (
                       <XmarkCircle size={20} color={baseTheme.colors.red[600]} />
                     ) : (
                       <Question size={20} color={baseTheme.colors.yellow[600]} />
@@ -124,9 +134,14 @@ const StatusPods: React.FC = () => {
                 ),
               },
               {
+                id: COLUMN_ID.ACTIONS,
                 header: t("status-actions"),
-                cell: (pod) => (
-                  <Button variant="secondary" size="small" onClick={() => setSelectedPod(pod.name)}>
+                cell: ({ row }) => (
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() => setSelectedPod(row.original.name)}
+                  >
                     {t("status-view-logs")}
                   </Button>
                 ),

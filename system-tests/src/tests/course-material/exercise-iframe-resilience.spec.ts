@@ -38,7 +38,6 @@ const CHAPTER_LOCKS_URL = "**/api/v0/course-material/courses/*/user-chapter-lock
 // (common), which system-tests can't import.
 const FAILURE_MS = 10_000
 const LOAD_CAPACITY = 3
-const LOAD_SLOT_MAX_HOLD_MS = 8_000
 
 // Infinity would not survive serialization into the page.
 const NEVER_READY_LOAD_COUNT = 1000
@@ -79,6 +78,8 @@ interface FakePluginRegistry {
   events: FakePluginEvent[]
   /** When an iframe with this title first appeared, by the host page's clock. */
   iframeCreatedAt: Record<string, number>
+  /** When each throttled renderer's `data-load-slot` showed holding and released, by renderer test id. */
+  loadSlotHolds: Record<string, { start: number; end?: number }>
   ports: Record<string, MessagePort>
   now: () => number
 }
@@ -99,6 +100,7 @@ function installFakePluginRegistry(behaviours: Record<string, FakePluginBehaviou
     loadCounts: {},
     events: [],
     iframeCreatedAt: {},
+    loadSlotHolds: {},
     ports: {},
     now: () => Date.now(),
   }
@@ -109,7 +111,24 @@ function installFakePluginRegistry(behaviours: Record<string, FakePluginBehaviou
       .forEach((iframe) => {
         registry.iframeCreatedAt[iframe.title] ??= Date.now()
       })
-  }).observe(document, { childList: true, subtree: true })
+    document.querySelectorAll<HTMLElement>("[data-load-slot]").forEach((renderer) => {
+      const id = renderer.dataset.testid ?? ""
+      const status = renderer.dataset.loadSlot
+      const now = Date.now()
+      if (status !== "waiting") {
+        registry.loadSlotHolds[id] ??= { start: now }
+      }
+      const hold = registry.loadSlotHolds[id]
+      if (status === "released" && hold && hold.end === undefined) {
+        hold.end = now
+      }
+    })
+  }).observe(document, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-load-slot"],
+  })
 }
 
 /**
@@ -596,21 +615,15 @@ test("many iframes load a few at a time and each connects or shows an error", as
     })
   }
 
-  const events = await fakePluginEvents(page)
   const iframeCreatedAt = await page.evaluate(() => window.fakePlugins?.iframeCreatedAt ?? {})
-  const loadingIntervals = MANY_EXERCISE_NAMES.map((title) => {
-    const createdAt = iframeCreatedAt[title]
-    if (createdAt === undefined) {
-      throw new Error(`${title} never rendered an iframe`)
-    }
-    const connectedAt = events.find(
-      (event) => event.title === title && event.kind === "connected",
-    )?.at
-    // A slot is held until the task connects or for at most the hold time; the margin covers the
-    // gap between granting a slot and the iframe appearing.
-    const holdEndsAt = createdAt + LOAD_SLOT_MAX_HOLD_MS - 500
-    return { start: createdAt, end: Math.min(connectedAt ?? holdEndsAt, holdEndsAt) }
-  })
+  for (const title of MANY_EXERCISE_NAMES) {
+    expect(iframeCreatedAt[title], `${title} never rendered an iframe`).toBeDefined()
+  }
+  // Read from the page's own slot state: the plugin side sees grants and releases late under load.
+  const loadingIntervals = Object.values(
+    await page.evaluate(() => window.fakePlugins?.loadSlotHolds ?? {}),
+  ).map(({ start, end }) => ({ start, end: end ?? Number.POSITIVE_INFINITY }))
+  expect(loadingIntervals).toHaveLength(MANY_EXERCISE_NAMES.length)
   expect(maxOverlap(loadingIntervals)).toBeLessThanOrEqual(LOAD_CAPACITY + 1)
 })
 

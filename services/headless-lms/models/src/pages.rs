@@ -1439,6 +1439,38 @@ AND pages.deleted_at IS NULL
     Ok(res)
 }
 
+/// Where a page sits in its course, without its content.
+pub struct PagePlacement {
+    pub id: Uuid,
+    pub url_path: String,
+    pub order_number: i32,
+    pub hidden: bool,
+}
+
+/// Like [get_pages_by_course_id], projected down for callers that only order or link pages and
+/// would otherwise pull every page's `content` JSONB for nothing.
+pub async fn get_page_placements_by_course_id(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+) -> ModelResult<Vec<PagePlacement>> {
+    let res = sqlx::query_as!(
+        PagePlacement,
+        "
+SELECT id,
+  url_path,
+  order_number,
+  hidden
+FROM pages
+WHERE course_id = $1
+  AND deleted_at IS NULL
+",
+        course_id
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(res)
+}
+
 pub async fn get_pages_by_course_id(
     conn: &mut PgConnection,
     course_id: Uuid,
@@ -3915,7 +3947,8 @@ WHERE page_id IN (
             let page_id = page.id;
             let mut exercises = page_to_exercises.remove(&page_id).unwrap_or_default();
 
-            exercises.sort_by_key(|a| a.order_number);
+            // Ties by id, as in `exercise_numbers`, so the list order matches the numbers.
+            exercises.sort_by_key(|a| (a.order_number, a.id));
             PageWithExercises { page, exercises }
         })
         .collect();

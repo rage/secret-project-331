@@ -193,7 +193,7 @@ pub fn get_course_settings<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S>
     define(
         handler,
         "get_course_settings",
-        "Reads course settings (name, description, listing, chapter locking and how chapters open, AI policy, audiences, module completion requirement) and each module's exam, completion method and requirements, chapter opening percentage, credits and certificates. Publishing and closing switches are shown but read-only. default_peer_review is the course default peer review config (counts, threshold, strategy, questions; read-only) or null; get_exercise reads its instructions.",
+        "Reads course settings (name, description, listing, chapter locking and how chapters open, AI policy, exercise numbering, audiences, module completion requirement) and each module's exam, completion method and requirements, chapter opening percentage, credits and certificates. Publishing and closing switches are shown but read-only. default_peer_review is the course default peer review config (counts, threshold, strategy, questions; read-only) or null; get_exercise reads its instructions.",
         read("Read course settings"),
         McpScope::MaterialRead,
     )
@@ -215,7 +215,7 @@ pub fn get_exercise<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
     define(
         handler,
         "get_exercise",
-        "Reads an exercise: name, slides, tasks (with exercise_type and repository_exercise_id), own and effective deadline, whether it uses the course default review config or its own, read-only settings, has_submissions (only when students have answered), and an outline of each task's instructions and of the review instructions it shows. Selectors as in get_page_content, with paths starting at /tasks/<task id> or /review_instructions. /tasks/<task id>/specs (each task's specs_path) reads the task's private, public and model solution specs (answer keys included); /specs/<kind>/<JSON pointer> reads part of one when the whole is too large.",
+        "Reads an exercise: number students see (such as 3.2; null when the course numbers none), name, slides, tasks (with exercise_type and repository_exercise_id), own and effective deadline, whether it uses the course default review config or its own, read-only settings, has_submissions (only when students have answered), and an outline of each task's instructions and of the review instructions it shows. Selectors as in get_page_content, with paths starting at /tasks/<task id> or /review_instructions. /tasks/<task id>/specs (each task's specs_path) reads the task's private, public and model solution specs (answer keys included); /specs/<kind>/<JSON pointer> reads part of one when the whole is too large.",
         read("Read exercise"),
         McpScope::MaterialRead,
     )
@@ -226,7 +226,7 @@ pub fn list_exercises<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
     define(
         handler,
         "list_exercises",
-        "Lists the exercises of a course, chapter or page (scope) in course order: id, name, page, chapter_id (whose deadline applies without an own one), order on the page, task types, score_maximum, tries, deadline_own, deadline_effective, review_source (own, default or none), has_submissions, copied_from and exercise_language_group_id (pairs language versions and copies). state staged (default) or published; offset/limit page the list. Chapter dates and paths come from get_course_structure, review details from get_exercise and get_course_settings.",
+        "Lists the exercises of a course, chapter or page (scope) in course order: id, number students see (such as 3.2; absent when none), name, page, chapter_id (whose deadline applies without an own one), order on the page, task types, score_maximum, tries, deadline_own, deadline_effective, review_source (own, default or none), has_submissions, copied_from and exercise_language_group_id (pairs language versions and copies). state staged (default) or published; offset/limit page the list. Chapter dates and paths come from get_course_structure, review details from get_exercise and get_course_settings.",
         read("List exercises"),
         McpScope::MaterialRead,
     )
@@ -285,7 +285,7 @@ pub fn patch_course_settings<S>(handler: impl ToolHandler<S> + 'static) -> Tool<
         handler,
         PatchTarget::CourseSettings.tool_name(),
         concat!(
-            "Edits settings: replace /course/<field> (name, description, is_unlisted, chapter_locking_enabled, chapter_unlock_rule, ai_policy, base_module_completion_requires_n_submodule_completions), add to /course/audiences (value {\"name\"}), remove /<audience id>, replace /<module id>/<setting> (exam_requirement, exam_location_description, completion_method, requirement_scope, points_threshold, exercises_attempted_threshold, chapter_points_percentage_threshold, chapter_exercises_attempted_percentage_threshold, chapter_unlock_points_percentage, credit_registration_route, uh_course_code, ects_credits, registration_link, certification_enabled; guide topic course-settings explains them, including how chapters open and that opened chapters stay open), replace /course/all_exercises/teacher_reviews_answer_after_locking (true or false) to set it in every exercise of the course. ",
+            "Edits settings: replace /course/<field> (name, description, is_unlisted, chapter_locking_enabled, chapter_unlock_rule, ai_policy, exercise_numbering, base_module_completion_requires_n_submodule_completions), add to /course/audiences (value {\"name\"}), remove /<audience id>, replace /<module id>/<setting> (exam_requirement, exam_location_description, completion_method, requirement_scope, points_threshold, exercises_attempted_threshold, chapter_points_percentage_threshold, chapter_exercises_attempted_percentage_threshold, chapter_unlock_points_percentage, credit_registration_route, uh_course_code, ects_credits, registration_link, certification_enabled; guide topic course-settings explains them, including how chapters open and that opened chapters stay open), replace /course/all_exercises/teacher_reviews_answer_after_locking (true or false) to set it in every exercise of the course. ",
             "Draft, test-mode and closing switches are read-only for agents. Module names are edited with patch_course_structure.",
             staging_note!()
         ),

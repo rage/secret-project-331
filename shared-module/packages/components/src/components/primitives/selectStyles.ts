@@ -159,8 +159,8 @@ export const fileButtonCss = css`
     box-shadow 0.18s ease;
 
   &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 var(--focus-ring-width) rgba(8, 69, 122, 0.18);
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
   }
 
   &:disabled {

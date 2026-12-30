@@ -40,6 +40,7 @@ pub(crate) fn registration(state: CreditRegistrationState) -> CreditRegistration
         state_entered_at: at,
         state_changed_at: at,
         phase_started_at: at,
+        likely_ignoring_linking_email_id: None,
         error_code: None,
         error_message: None,
         needs_admin_attention: false,

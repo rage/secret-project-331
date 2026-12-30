@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { getCourseMaterialChapterExerciseProgress } from "@/generated/course-material-api/sdk.generated"
 import type { PageWithExercises } from "@/generated/course-material-api/types.generated"
 import { useChapterLockMessage } from "@/hooks/course-material/useChapterLockMessage"
+import { useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import ExerciseBox from "@/shared-module/common/components/ExerciseList/ExerciseBox"
 import PageBox from "@/shared-module/common/components/ExerciseList/PageBox"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
@@ -35,6 +36,7 @@ const ChapterExerciseListGroupedByPage: React.FC<
   const courseMaterialState = useAtomValue(courseMaterialAtom)
 
   const course = courseMaterialState.course
+  const exerciseNumber = useExerciseNumbers(course?.id)
   const chapterLockMessage = useChapterLockMessage(chapterId)
   // Opening by points has no locking step whose review withholds points, so only a closed chapter
   // needs a note there.
@@ -104,7 +106,7 @@ const ChapterExerciseListGroupedByPage: React.FC<
                 <ExerciseBox
                   url={coursePageSectionRoute(organizationSlug, courseSlug, page.url_path, e.id)}
                   bg={"rgb(242, 245, 247)"}
-                  exerciseIndex={e.order_number + 1}
+                  exerciseIndex={exerciseNumber(e.id) ?? e.order_number + 1}
                   exerciseTitle={e.name}
                   scoreMaximum={e.score_maximum}
                   userPoints={userPoints}

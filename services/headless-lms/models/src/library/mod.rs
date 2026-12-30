@@ -22,6 +22,7 @@ pub mod page_visit_stats;
 pub mod peer_or_self_reviewing;
 pub mod progressing;
 pub mod regrading;
+pub mod sisu_catalog;
 pub mod students_view;
 pub mod user_exercise_state_updater;
 

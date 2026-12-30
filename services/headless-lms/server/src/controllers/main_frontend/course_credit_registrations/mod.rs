@@ -1,8 +1,9 @@
 /*!
 Handlers for HTTP requests to `/api/v0/main-frontend/course-credit-registrations`.
 
-Teachers see the unmasked student number, but recipient addresses are masked to their domain, the
-study registry's own error text is never returned, and nothing here can override a rate cap.
+Teachers see the unmasked student number, but recipient addresses are masked to their domain and
+nothing here can override a rate cap. Of the study registry's error text, only Sisu's rejection
+reasons are returned, and a reason we do not recognize comes in Sisu's words after `scrub_text`.
 
 Every handler with a student in it authorizes on `ViewAndManageCreditRegistrations`, which an
 assistant does not hold: `ViewUserProgressOrDetails` and `Edit` would both let a course's assistants —
@@ -27,6 +28,9 @@ use headless_lms_models::credit_registration_admin_actions::{
 use headless_lms_models::credit_registration_events::{
     CreditRegistrationEventKind, NotImprovedAttainment,
 };
+use headless_lms_models::credit_registration_verdicts::{
+    self, CreditRegistrationVerdictKind, StandingVerdictNotice,
+};
 use headless_lms_models::credit_registrations::{
     CourseModuleStateCount, CreditRegistrationErrorCode, CreditRegistrationState,
     ResubmissionRefusal, ResubmissionStrictness, TeacherCreditRegistration,
@@ -34,10 +38,12 @@ use headless_lms_models::credit_registrations::{
 };
 use headless_lms_models::email_deliveries::{EmailSendStatus, EmailSendStatusReport};
 use headless_lms_models::library::credit_registration::account_linking::MAX_LINKING_MAILS_PER_PERSON_AND_COURSE;
+use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejectionReason;
 use headless_lms_models::library::credit_registration::student_notifications;
 use headless_lms_models::library::credit_registration::{
     PendingPreconditions, StudentFacingCreditRegistrationStatus,
 };
+use headless_lms_models::sisu_catalog_findings::{self, ModuleSisuSetupProblems};
 use headless_lms_models::verified_student_numbers::StudentNumberVerificationMethod;
 use headless_lms_models::{
     credit_registration_account_linking_emails::{self, CreditRegistrationAccountLinkingEmail},
@@ -45,7 +51,7 @@ use headless_lms_models::{
 };
 use headless_lms_utils::secret_string::expose_option;
 use secrecy::{ExposeSecret, SecretString};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use utoipa::{OpenApi, ToSchema};
 
 use crate::domain::credit_registration::linking_mail_resend::{
@@ -96,6 +102,7 @@ const MAX_ROWS_PER_REQUEST: i64 = 2_000;
 #[derive(OpenApi)]
 #[openapi(paths(
     get_course_credit_registration_module_configs,
+    get_course_sisu_setup_problems,
     get_course_credit_registration_summary,
     get_course_credit_registrations_for_users,
     get_course_credit_registrations,
@@ -138,10 +145,15 @@ pub struct CourseCreditRegistration {
     /// The same collapsed stage the student is shown, so both audiences read one classification.
     pub student_facing_status: StudentFacingCreditRegistrationStatus,
     pub error_code: Option<CreditRegistrationErrorCode>,
+    /// What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+    pub sisu_rejection_reasons: Vec<SisuRejectionReason>,
     pub needs_admin_attention: bool,
     pub next_attempt_at: DateTime<Utc>,
     pub registered_at: Option<DateTime<Utc>>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
+    pub is_partial_attainment: bool,
     pub grade_id: Option<String>,
     pub credits: Option<f32>,
     pub attempt_number: i32,
@@ -163,6 +175,32 @@ pub struct CourseCreditRegistration {
     /// The terminal-state mail this row's status has, if one has been queued. Same derivation the
     /// student sees, so a teacher answering "did they hear from you" cannot be told something else.
     pub notification_email: Option<NotificationEmailStatus>,
+    /// Support checked Sisu by hand after the student's "I have enrolled" and found no
+    /// enrollment, or one on the wrong course. Gone once the student presses again.
+    pub enrolment_verdict: Option<TeacherEnrolmentVerdict>,
+    /// Canceled by support because the credits are handled another way.
+    pub is_handled_another_way: bool,
+}
+
+/// What support found when checking the student's Sisu enrollment by hand.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct TeacherEnrolmentVerdict {
+    pub kind: CreditRegistrationVerdictKind,
+    pub checked_at: DateTime<Utc>,
+    /// To the student, as written.
+    pub message: Option<String>,
+    pub wrong_course: Option<String>,
+}
+
+impl From<StandingVerdictNotice> for TeacherEnrolmentVerdict {
+    fn from(verdict: StandingVerdictNotice) -> Self {
+        Self {
+            kind: verdict.kind,
+            checked_at: verdict.created_at,
+            message: verdict.message,
+            wrong_course: verdict.wrong_course,
+        }
+    }
 }
 
 /// One module's live registrations, split so a teacher can add the columns up.
@@ -307,6 +345,53 @@ pub async fn get_course_credit_registration_module_configs(
         models::course_modules::get_credit_registration_configs_by_course_id(&mut conn, *course_id)
             .await?;
     token.authorized_ok(web::Json(modules))
+}
+
+/**
+GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -
+The confirmed problems the Sisu catalog checks found with the course's module codes. Modules
+without one are left out. Empty for anyone who does not administrate credit registrations, since
+the checks are not yet proven against real Sisu data.
+*/
+#[instrument(skip_all, fields(course_id = ?course_id))]
+#[utoipa::path(
+    get,
+    path = "/courses/{course_id}/sisu-setup-problems",
+    operation_id = "getCourseSisuSetupProblems",
+    tag = "course-credit-registrations",
+    params(("course_id" = Uuid, Path, description = "Course id")),
+    responses(
+        (status = 200, description = "Problems per module", body = Vec<ModuleSisuSetupProblems>)
+    )
+)]
+pub async fn get_course_sisu_setup_problems(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    course_id: web::Path<Uuid>,
+) -> ControllerResult<web::Json<Vec<ModuleSisuSetupProblems>>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize(
+        &mut conn,
+        Act::ViewInternalCourseStructure,
+        Some(user.id),
+        Res::Course(*course_id),
+    )
+    .await?;
+
+    let user_roles = models::roles::get_roles(&mut conn, user.id).await?;
+    let is_credit_registration_admin = crate::domain::authorization::is_permitted(
+        &mut conn,
+        Act::AdministrateCreditRegistrations,
+        Res::GlobalPermissions,
+        &user_roles,
+    )
+    .await?;
+    let problems = if is_credit_registration_admin {
+        sisu_catalog_findings::get_setup_problems_for_course_modules(&mut conn, *course_id).await?
+    } else {
+        Vec::new()
+    };
+    token.authorized_ok(web::Json(problems))
 }
 
 /// One count group's stage, the same classification the group's own rows carry.
@@ -969,10 +1054,29 @@ pub(crate) async fn build_teacher_registrations(
     let mut statuses = linking_email_statuses(conn, course_id, &waiting).await?;
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
     let notification_mails = student_notifications::get_for_registrations(conn, &ids).await?;
+    let mut verdicts: HashMap<Uuid, TeacherEnrolmentVerdict> =
+        credit_registration_verdicts::get_standing_notices_by_registration_ids(conn, &ids)
+            .await?
+            .into_iter()
+            .map(|verdict| (verdict.credit_registration_id, verdict.into()))
+            .collect();
+    let handled_another_way: HashSet<Uuid> = if rows
+        .iter()
+        .any(|row| row.state == CreditRegistrationState::Cancelled)
+    {
+        credit_registration_verdicts::get_handled_another_way_registration_ids(conn, &ids)
+            .await?
+            .into_iter()
+            .collect()
+    } else {
+        HashSet::new()
+    };
     Ok(rows
         .into_iter()
         .map(|row| {
             let linking_email = statuses.remove(&row.id);
+            let enrolment_verdict = verdicts.remove(&row.id);
+            let is_handled_another_way = handled_another_way.contains(&row.id);
             // The teacher's own retry strictness, so the row says exactly what that button would do.
             let resubmission_refusal = row
                 .resubmission_facts()
@@ -985,6 +1089,8 @@ pub(crate) async fn build_teacher_registrations(
                 linking_email,
                 notification_email,
                 resubmission_refusal,
+                enrolment_verdict,
+                is_handled_another_way,
                 ..base
             }
         })
@@ -998,6 +1104,7 @@ impl From<TeacherCreditRegistration> for CourseCreditRegistration {
             row.enrolment_check_requested_at,
             row.enrolment_checked_at,
         );
+        let sisu_rejection_reasons = row.sisu_rejection_reasons();
         Self {
             can_request_enrolment_recheck,
             student_facing_status: StudentFacingCreditRegistrationStatus::of(
@@ -1009,6 +1116,8 @@ impl From<TeacherCreditRegistration> for CourseCreditRegistration {
             linking_email: None,
             notification_email: None,
             resubmission_refusal: None,
+            enrolment_verdict: None,
+            is_handled_another_way: false,
             id: row.id,
             user_id: row.user_id,
             first_name: row.first_name,
@@ -1022,11 +1131,13 @@ impl From<TeacherCreditRegistration> for CourseCreditRegistration {
             completion_date: row.completion_date,
             state: row.state,
             state_entered_at: row.state_entered_at,
+            sisu_rejection_reasons,
             error_code: row.error_code,
             needs_admin_attention: row.needs_admin_attention,
             next_attempt_at: row.next_attempt_at,
             registered_at: row.registered_at,
             sisu_attainment_id: row.sisu_attainment_id,
+            is_partial_attainment: row.is_partial_attainment,
             grade_id: row.grade_id,
             credits: row.credits,
             attempt_number: row.attempt_number,
@@ -1057,6 +1168,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route(
         "/courses/{course_id}/module-configs",
         web::get().to(get_course_credit_registration_module_configs),
+    )
+    .route(
+        "/courses/{course_id}/sisu-setup-problems",
+        web::get().to(get_course_sisu_setup_problems),
     )
     .route(
         "/courses/{course_id}/summary",

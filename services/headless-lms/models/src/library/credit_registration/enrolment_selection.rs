@@ -119,7 +119,7 @@ fn valid_range(range: Option<&CreditRange>) -> Option<(f64, f64)> {
 }
 
 /// Whether an enrolment's registry-declared credit range can carry the module's credits.
-fn credits_fit(range: Option<&CreditRange>, credits: f32) -> bool {
+pub fn credits_fit(range: Option<&CreditRange>, credits: f32) -> bool {
     let Some((min, max)) = valid_range(range) else {
         return false;
     };

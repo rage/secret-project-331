@@ -46,6 +46,8 @@ import {
   showsNotEmailed,
   withSendResult,
 } from "./linkingCandidate"
+import LinkingEmailHistoryTable from "./LinkingEmailHistoryTable"
+import { LINKING_EMAIL_HISTORY_KEY } from "./lookIntoHooks"
 import ManualLinkingEmailSendLines from "./ManualLinkingEmailSendLines"
 import { useFilteredPeople } from "./useFilteredPeople"
 
@@ -109,6 +111,7 @@ const AdminSendLinkingEmailDialog: React.FC<DialogOpenState> = ({ isOpen, onClos
         },
       }),
     (sent, target) => {
+      void queryClient.invalidateQueries({ queryKey: [LINKING_EMAIL_HISTORY_KEY] })
       queryClient.setQueryData<AdminUnlinkedEnrolees>(
         getAccountLinkingUnlinkedEnroleesQueryKey({ path: { course_id: target.course_id } }),
         (current) =>
@@ -241,6 +244,7 @@ const AdminSendLinkingEmailDialog: React.FC<DialogOpenState> = ({ isOpen, onClos
                 ))}
               </RadioGroup>
             )}
+            {picked && <LinkingEmailHistoryTable of={{ studentNumber: picked.student_number }} />}
           </>
         )}
       </Stack>

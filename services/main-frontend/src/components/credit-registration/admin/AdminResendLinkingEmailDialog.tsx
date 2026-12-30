@@ -14,15 +14,18 @@ import {
 import { adminResendAccountLinkingEmail } from "@/generated/api/sdk.generated"
 import type { AdminResendAccountLinkingEmailResult } from "@/generated/api/types.generated"
 import type { DialogAction } from "@/shared-module/components"
-import { Checkbox, Dialog, metaCss, proseCss, Stack } from "@/shared-module/components"
+import { Checkbox, Dialog, metaCss, proseCss } from "@/shared-module/components"
 
 import { BUTTON_PRIMARY, CREDIT_REGISTRATION_NS } from "../constants"
 import { RESEND_QUEUED } from "../resendOutcome"
+import { dialogFormCss } from "../styles"
 import { useActionResult } from "../useActionResult"
 import type { DialogOpenState } from "./AdminActionDialog"
 import { sendStatusLabel } from "./adminCreditRegistrationCopy"
 import { AUDIT_ACTION } from "./auditActions"
 import { ResendOutcomeNotice } from "./linkingCandidate"
+import LinkingEmailHistoryTable from "./LinkingEmailHistoryTable"
+import { LINKING_EMAIL_HISTORY_KEY } from "./lookIntoHooks"
 import { ReasonField, useReasonRequiredForm } from "./ReasonConfirmDialog"
 
 interface Props extends DialogOpenState {
@@ -74,6 +77,7 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
       if (sent.outcome === RESEND_QUEUED) {
         reset(DEFAULT_FIELDS)
       }
+      void queryClient.invalidateQueries({ queryKey: [LINKING_EMAIL_HISTORY_KEY] })
       onSent?.(sent)
     },
   )
@@ -113,7 +117,7 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
       title={t("button-text-resend-linking-email")}
       actions={actions}
     >
-      <Stack>
+      <div className={dialogFormCss}>
         {result && (
           <ResendOutcomeNotice result={result}>
             {result.linking_emails.map((mail) => (
@@ -127,7 +131,7 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
             ))}
           </ResendOutcomeNotice>
         )}
-        <Stack as="form" onSubmit={submit}>
+        <form className={dialogFormCss} onSubmit={submit}>
           <p className={proseCss}>
             {t("credit-registration-admin-resend-dialog-target", {
               studentNumber,
@@ -147,8 +151,9 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
             description={t("credit-registration-admin-resend-reason-description")}
             isRequired={override}
           />
-        </Stack>
-      </Stack>
+        </form>
+        <LinkingEmailHistoryTable of={{ studentNumber }} />
+      </div>
     </Dialog>
   )
 }

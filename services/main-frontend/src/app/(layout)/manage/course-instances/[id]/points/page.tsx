@@ -7,7 +7,6 @@ import React, { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
-import { DENSITY_COMPACT, SORT_ASCENDING } from "@/components/credit-registration/constants"
 import {
   getCourseInstanceOptions,
   getCourseInstancePointsOptions,
@@ -24,7 +23,7 @@ import {
   Link,
   QueryResult,
   Table,
-  type TableColumn,
+  type TableColumnDef,
   pageTitleCss,
 } from "@/shared-module/components"
 
@@ -91,13 +90,6 @@ const CourseInstancePointsList: React.FC = () => {
     return (second.chapterPoints[sorting] ?? 0) - (first.chapterPoints[sorting] ?? 0)
   }
 
-  const sortColumn = (
-    key: string,
-  ): Pick<TableColumn<ProcessedUser>, "onSort" | "sortDirection"> => ({
-    onSort: () => setSorting(key),
-    sortDirection: sorting === key ? SORT_ASCENDING : null,
-  })
-
   const getPointsList = useQuery({
     ...getCourseInstancePointsOptions({
       path: {
@@ -162,15 +154,22 @@ const CourseInstancePointsList: React.FC = () => {
               />
               <Table
                 caption={t("point-summary")}
-                density={DENSITY_COMPACT}
+                sorting={[{ id: sorting, desc: false }]}
+                manualSorting
+                onSortingChange={(next) => setSorting(next[0]?.id ?? NAME)}
                 rows={rows}
                 rowKey={({ user }) => user.user_id}
                 columns={[
                   {
+                    id: NUMBER,
                     header: t("label-user-id"),
-                    nowrap: true,
-                    ...sortColumn(NUMBER),
-                    cell: ({ user }) =>
+                    enableSorting: true,
+                    meta: { nowrap: true },
+                    cell: ({
+                      row: {
+                        original: { user },
+                      },
+                    }) =>
                       courseId ? (
                         <Link href={courseUserStatusSummaryRoute(courseId, user.user_id)}>
                           {shortId(user.user_id)}
@@ -180,33 +179,45 @@ const CourseInstancePointsList: React.FC = () => {
                       ),
                   },
                   {
+                    id: NAME,
                     header: t("student-name"),
-                    ...sortColumn(NAME),
-                    cell: ({ user }) => `${user.first_name ?? ""} ${user.last_name ?? ""}`,
+                    enableSorting: true,
+                    cell: ({
+                      row: {
+                        original: { user },
+                      },
+                    }) => `${user.first_name ?? ""} ${user.last_name ?? ""}`,
                   },
                   {
+                    id: EMAIL,
                     header: t("label-email"),
-                    ...sortColumn(EMAIL),
-                    breakAnywhere: true,
-                    cell: ({ user }) => user.email,
+                    enableSorting: true,
+                    meta: { breakAnywhere: true },
+                    cell: ({ row }) => row.original.user.email,
                   },
                   {
+                    id: SCORE,
                     header: t(SCORE),
-                    ...sortColumn(SCORE),
-                    cell: ({ totalPoints }) =>
+                    enableSorting: true,
+                    cell: ({
+                      row: {
+                        original: { totalPoints },
+                      },
+                    }) =>
                       `${roundDown(totalPoints, 2)}/${instanceTotalPoints} (${
                         instanceTotalPoints > 0
                           ? roundDown((totalPoints / instanceTotalPoints) * 100, 0)
                           : 0
                       }%)`,
                   },
-                  ...data.chapter_points.map((c): TableColumn<ProcessedUser> => ({
+                  ...data.chapter_points.map((c): TableColumnDef<ProcessedUser> => ({
+                    id: chapterSortKey(c.chapter_number),
                     header: t("title-chapter-only-number", {
                       "chapter-number": c.chapter_number,
                     }),
-                    ...sortColumn(chapterSortKey(c.chapter_number)),
-                    cell: ({ user }) =>
-                      `${roundDown(data.user_chapter_points[user.user_id]?.[c.id] || 0, 2)}/${c.score_total}`,
+                    enableSorting: true,
+                    cell: ({ row }) =>
+                      `${roundDown(data.user_chapter_points[row.original.user.user_id]?.[c.id] || 0, 2)}/${c.score_total}`,
                   })),
                 ]}
               />

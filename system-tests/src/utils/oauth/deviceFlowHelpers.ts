@@ -95,6 +95,8 @@ export async function callClientCourses(accessToken: string): Promise<ClientApiR
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${accessToken}`,
+      // The client API answers 426 to clients that cannot solve answer challenges.
+      "X-Client-Version": "0.47.0",
     },
   })
   const raw = await resp.text()

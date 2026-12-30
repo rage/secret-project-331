@@ -10,7 +10,6 @@ import { infoboxParagraphCss, wrappingButtonCss } from "./AnswerBrowserExercise/
 
 const KEYS = {
   load: { message: "answer-load-failed", retry: "retry-load-answer" },
-  save: { message: "answer-save-failed", retry: "retry-save-answer" },
   "model-solution": { message: "model-solution-load-failed", retry: "retry-load-model-solution" },
 } as const satisfies Record<AnswerArchiveError, { message: string; retry: string }>
 
@@ -18,7 +17,7 @@ const messageCss = css`
   margin-bottom: var(--space-3);
 `
 
-/** A failed archive read or write, with a button that retries exactly that. */
+/** A failed archive read, with a button that retries exactly that. */
 const ArchiveErrorNotice: React.FC<{
   error: AnswerArchiveError
   onRetry: () => void

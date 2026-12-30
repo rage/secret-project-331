@@ -1,5 +1,10 @@
-import { uniqBy } from "lodash"
+import { partition, uniqBy } from "lodash"
 
+import {
+  isFixableInModuleSettings,
+  type TeacherFixSetting,
+  teacherFixSetting,
+} from "@/components/credit-registration/sisu/teacherSisuCopy"
 import type {
   CourseCompletionOverview,
   CourseModuleCompletionOverview,
@@ -15,6 +20,10 @@ export type ModuleProblem =
   | { kind: "examinarium-access" }
   | { kind: "certificate-only" }
   | { kind: "per-chapter-without-exercises" }
+  /** Sisu setup problems the teacher cannot fix here; one line however many there are. */
+  | { kind: "sisu-setup"; count: number }
+  /** A Sisu setup problem the module's own settings cause, and which of them. */
+  | { kind: "sisu-setup-in-settings"; setting: TeacherFixSetting }
 
 type ModuleProblemKind = ModuleProblem["kind"]
 
@@ -24,6 +33,8 @@ const NEEDS_ACTION: ReadonlySet<ModuleProblemKind> = new Set([
   "registered-outside",
   "registration-link-missing",
   "per-chapter-without-exercises",
+  "sisu-setup",
+  "sisu-setup-in-settings",
 ])
 
 /** Whether a problem is counted in "N things need action" and shown as a tinted line. */
@@ -125,6 +136,13 @@ const problemsOf = (
     Number(module.chapters_with_exercises) === 0
   ) {
     problems.push({ kind: "per-chapter-without-exercises" })
+  }
+  const [fixable, outOfReach] = partition(module.sisu_setup_problems, isFixableInModuleSettings)
+  if (outOfReach.length > 0) {
+    problems.push({ kind: "sisu-setup", count: outOfReach.length })
+  }
+  for (const problem of fixable) {
+    problems.push({ kind: "sisu-setup-in-settings", setting: teacherFixSetting(problem.check_id) })
   }
   return problems
 }

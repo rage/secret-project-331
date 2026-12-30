@@ -21,6 +21,7 @@ import {
   getAiUsageNoticeAcknowledgement,
   getCodeGiveawayStatus,
   getConversationInfo,
+  getCourseMaterialAnswerChallenge,
   getCourseMaterialAuthenticatedUserDetails,
   getCourseMaterialBackgroundQuestionsAndAnswers,
   getCourseMaterialChapterExerciseProgress,
@@ -42,6 +43,7 @@ import {
   getCourseMaterialCustomPrivacyPolicyCheckboxTexts,
   getCourseMaterialDefaultModuleIdByCourseId,
   getCourseMaterialExercise,
+  getCourseMaterialExerciseNumbers,
   getCourseMaterialExerciseTasksByModuleAndType,
   getCourseMaterialGlossary,
   getCourseMaterialIsPageChapterFrontPage,
@@ -124,6 +126,9 @@ import type {
   GetCodeGiveawayStatusResponse,
   GetConversationInfoData,
   GetConversationInfoResponse,
+  GetCourseMaterialAnswerChallengeData,
+  GetCourseMaterialAnswerChallengeError,
+  GetCourseMaterialAnswerChallengeResponse,
   GetCourseMaterialAuthenticatedUserDetailsData,
   GetCourseMaterialAuthenticatedUserDetailsResponse,
   GetCourseMaterialBackgroundQuestionsAndAnswersData,
@@ -165,6 +170,8 @@ import type {
   GetCourseMaterialDefaultModuleIdByCourseIdData,
   GetCourseMaterialDefaultModuleIdByCourseIdResponse,
   GetCourseMaterialExerciseData,
+  GetCourseMaterialExerciseNumbersData,
+  GetCourseMaterialExerciseNumbersResponse,
   GetCourseMaterialExerciseResponse,
   GetCourseMaterialExerciseTasksByModuleAndTypeData,
   GetCourseMaterialExerciseTasksByModuleAndTypeResponse,
@@ -249,6 +256,7 @@ import type {
   PostStartPeerOrSelfReviewData,
   PostStartPeerOrSelfReviewResponse,
   PostSubmissionData,
+  PostSubmissionError,
   PostSubmissionResponse,
   PostSubmissionShareData,
   PostSubmissionShareError,
@@ -1266,6 +1274,33 @@ export const getCourseMaterialCustomPrivacyPolicyCheckboxTextsOptions = (
     queryKey: getCourseMaterialCustomPrivacyPolicyCheckboxTextsQueryKey(options),
   })
 
+export const getCourseMaterialExerciseNumbersQueryKey = (
+  options: Options<GetCourseMaterialExerciseNumbersData>,
+) => createQueryKey("getCourseMaterialExerciseNumbers", options)
+
+/**
+ * GET `/api/v0/course-material/courses/:course_id/exercise-numbers` - The course's exercise numbers,
+ * the same for every user. Empty when the course does not number exercises.
+ */
+export const getCourseMaterialExerciseNumbersOptions = (
+  options: Options<GetCourseMaterialExerciseNumbersData>,
+) =>
+  queryOptions<
+    GetCourseMaterialExerciseNumbersResponse,
+    DefaultError,
+    GetCourseMaterialExerciseNumbersResponse,
+    ReturnType<typeof getCourseMaterialExerciseNumbersQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseMaterialExerciseNumbers({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseMaterialExerciseNumbersQueryKey(options),
+  })
+
 /**
  * POST `/api/v0/course-material/courses/:course_id/feedback` - Creates new feedback.
  */
@@ -2069,6 +2104,34 @@ export const getCourseMaterialExerciseOptions = (options: Options<GetCourseMater
     queryKey: getCourseMaterialExerciseQueryKey(options),
   })
 
+export const getCourseMaterialAnswerChallengeQueryKey = (
+  options: Options<GetCourseMaterialAnswerChallengeData>,
+) => createQueryKey("getCourseMaterialAnswerChallenge", options)
+
+/**
+ * GET `/api/v0/course-material/exercises/:exercise_id/answer-challenge` - A proof-of-work challenge to
+ * solve before submitting or pasting an answer to the exercise, and uploading its files. Send the
+ * solution in the `X-Answer-Proof` header of those requests.
+ */
+export const getCourseMaterialAnswerChallengeOptions = (
+  options: Options<GetCourseMaterialAnswerChallengeData>,
+) =>
+  queryOptions<
+    GetCourseMaterialAnswerChallengeResponse,
+    GetCourseMaterialAnswerChallengeError,
+    GetCourseMaterialAnswerChallengeResponse,
+    ReturnType<typeof getCourseMaterialAnswerChallengeQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseMaterialAnswerChallenge({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseMaterialAnswerChallengeQueryKey(options),
+  })
+
 export const fetchPeerReviewDataReceivedByExerciseIdQueryKey = (
   options: Options<FetchPeerReviewDataReceivedByExerciseIdData>,
 ) => createQueryKey("fetchPeerReviewDataReceivedByExerciseId", options)
@@ -2258,10 +2321,10 @@ export const fetchPeerOrSelfReviewDataByExerciseIdOptions = (
  */
 export const postSubmissionMutation = (
   options?: Partial<Options<PostSubmissionData>>,
-): UseMutationOptions<PostSubmissionResponse, DefaultError, Options<PostSubmissionData>> => {
+): UseMutationOptions<PostSubmissionResponse, PostSubmissionError, Options<PostSubmissionData>> => {
   const mutationOptions: UseMutationOptions<
     PostSubmissionResponse,
-    DefaultError,
+    PostSubmissionError,
     Options<PostSubmissionData>
   > = {
     mutationFn: async (fnOptions) =>

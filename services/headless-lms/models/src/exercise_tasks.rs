@@ -30,6 +30,9 @@ pub struct CourseMaterialExerciseTask {
     be configured to the system.
     */
     pub exercise_iframe_url: Option<String>,
+    /// Whether the iframe must prepare its answer before it is submitted or pasted; see
+    /// `ExerciseServiceInfoApi::prepares_answers`.
+    pub prepares_answers: bool,
     /**
     Unique for each (exercise_service, user) combo. If none, the task is not completable at the moment because the service needs to
     be configured to the system.
@@ -61,6 +64,7 @@ pub struct ExerciseTaskSpec {
     pub updated_at: DateTime<Utc>,
     pub exercise_type: String,
     pub private_spec: Option<serde_json::Value>,
+    pub exercise_id: Uuid,
     pub exercise_name: String,
     pub course_module_id: Uuid,
     pub course_module_name: Option<String>,
@@ -251,6 +255,7 @@ pub async fn get_course_material_exercise_tasks(
             exercise_service_slug: exercise_task.exercise_type,
             exercise_slide_id: exercise_task.exercise_slide_id,
             exercise_iframe_url: Some(exercise_iframe_url.to_string()),
+            prepares_answers: service_info.prepares_answers,
             pseudonumous_user_id: user_id
                 .map(|uid| pseudonymous_user_id(&service_info.exercise_service_id, &uid)),
             assignment: exercise_task.assignment,
@@ -622,6 +627,7 @@ pub fn stream_course_exercise_tasks(
         t.updated_at,
         t.exercise_type,
         t.private_spec,
+        e.id as exercise_id,
         e.name as exercise_name,
         mod.id as course_module_id,
         mod.name as course_module_name

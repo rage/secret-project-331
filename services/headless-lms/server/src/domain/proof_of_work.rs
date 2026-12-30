@@ -2,11 +2,12 @@
 //! from [`create_challenge`], and the form handler redeems the solution with [`verify_and_spend`].
 //!
 //! Each challenge is signed with what it is for, so a solution is accepted only by that form.
+//! Exercise answers use the same challenges through [`crate::domain::answer_proof`].
 
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
-use altcha::{Challenge, CreateChallengeOptions, Payload, VerifySolutionOptions};
+use altcha::{Challenge, CreateChallengeOptions, Payload, Solution, VerifySolutionOptions};
 use base64::Engine;
 use chrono::Duration;
 use headless_lms_models::altcha_spent_challenges;
@@ -16,7 +17,7 @@ use utoipa::ToSchema;
 use crate::config::server_runtime_config;
 use crate::prelude::*;
 
-const ALGORITHM: &str = "PBKDF2/SHA-256";
+pub(crate) const ALGORITHM: &str = "PBKDF2/SHA-256";
 const CHALLENGE_LIFETIME_MINUTES: i64 = 10;
 /// The browser derives a key for every counter up to the secret one, so the work is the counter
 /// times the cost.
@@ -55,15 +56,32 @@ fn create_challenge_blocking(context: &ChallengeContext) -> anyhow::Result<Chall
         "purpose".to_string(),
         serde_json::to_value(context.purpose)?,
     );
-    let secret = config.altcha_hmac_secret.expose_secret().to_string();
+    sign_challenge(
+        config.altcha_hmac_secret.expose_secret(),
+        config.altcha_cost,
+        rand::rng().random_range(counter_range),
+        data,
+        Utc::now() + Duration::minutes(CHALLENGE_LIFETIME_MINUTES),
+    )
+}
+
+/// A deterministic challenge whose solution is `counter`, signed with `secret`. Derives one key at
+/// `cost`, so call it off the async executor.
+pub(crate) fn sign_challenge(
+    secret: &str,
+    cost: u32,
+    counter: u32,
+    data: BTreeMap<String, serde_json::Value>,
+    expires_at: DateTime<Utc>,
+) -> anyhow::Result<Challenge> {
     Ok(altcha::create_challenge(CreateChallengeOptions {
         algorithm: ALGORITHM.to_string(),
-        cost: config.altcha_cost,
-        counter: Some(rand::rng().random_range(counter_range)),
+        cost,
+        counter: Some(counter),
         data: Some(data),
-        expires_at: Some((Utc::now() + Duration::minutes(CHALLENGE_LIFETIME_MINUTES)).timestamp()),
-        hmac_signature_secret: Some(secret.clone()),
-        hmac_key_signature_secret: Some(key_signature_secret(&secret)),
+        expires_at: Some(expires_at.timestamp()),
+        hmac_signature_secret: Some(secret.to_string()),
+        hmac_key_signature_secret: Some(key_signature_secret(secret)),
         ..Default::default()
     })?)
 }
@@ -87,9 +105,9 @@ pub async fn verify_and_spend(
         // Browsers refuse to solve on the plain-HTTP development host; the form sends nothing there.
         return Ok(());
     }
-    let submitted = decode(payload).ok_or_else(refusal)?;
-    let signature = submitted.challenge.signature.clone().ok_or_else(refusal)?;
-    let challenge = verified_challenge(submitted).ok_or_else(refusal)?;
+    let secret = server_runtime_config().altcha_hmac_secret.expose_secret();
+    let (challenge, _) = decode_and_verify(payload, secret).ok_or_else(refusal)?;
+    let signature = challenge.signature.clone().ok_or_else(refusal)?;
     let signed_purpose = challenge
         .parameters
         .data
@@ -111,22 +129,21 @@ pub async fn verify_and_spend(
     Ok(())
 }
 
-fn decode(payload: &str) -> Option<Payload> {
+/// Decodes the widget's base64 `payload` and checks signature, expiry and solution. `None` if any
+/// fails. Cheap: the key is checked against its signature, not derived again. The challenge's signed
+/// data is still the caller's to check.
+pub(crate) fn decode_and_verify(payload: &str, secret: &str) -> Option<(Challenge, Solution)> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(payload)
         .ok()?;
-    serde_json::from_slice(&bytes).ok()
-}
-
-/// Checks the signature, the expiry and the solution. Cheap: the key is checked against its
-/// signature rather than derived again.
-fn verified_challenge(payload: Payload) -> Option<Challenge> {
-    let secret = server_runtime_config().altcha_hmac_secret.expose_secret();
+    let payload: Payload = serde_json::from_slice(&bytes).ok()?;
     let mut options =
         VerifySolutionOptions::new(&payload.challenge, &payload.solution, secret.to_string());
     options.hmac_key_signature_secret = Some(key_signature_secret(secret));
     let result = altcha::verify_solution(options).ok()?;
-    result.verified.then_some(payload.challenge)
+    result
+        .verified
+        .then_some((payload.challenge, payload.solution))
 }
 
 fn refusal() -> ControllerError {
@@ -137,7 +154,8 @@ fn refusal() -> ControllerError {
     .with_message_key(headless_lms_models::errors::MessageKey::FormVerificationFailed)
 }
 
-async fn delete_expired_occasionally(conn: &mut PgConnection) -> ModelResult<()> {
+/// Deletes long-expired spent challenges on about one call in a hundred, so no job is needed.
+pub(crate) async fn delete_expired_occasionally(conn: &mut PgConnection) -> ModelResult<()> {
     if !rand::rng().random_bool(EXPIRED_CLEANUP_PROBABILITY) {
         return Ok(());
     }

@@ -285,6 +285,17 @@
             "name": "consecutive_listing_failures"
           }
         }
+      },
+      {
+        "ordinal": 22,
+        "name": "completes_as_partial_attainment",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "external_credit_target_codes",
+            "name": "completes_as_partial_attainment"
+          }
+        }
       }
     ],
     "parameters": {
@@ -314,6 +325,7 @@
       true,
       true,
       true,
+      false,
       false
     ]
   },

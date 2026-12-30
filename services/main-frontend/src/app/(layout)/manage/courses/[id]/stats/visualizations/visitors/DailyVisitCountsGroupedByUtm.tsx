@@ -4,7 +4,6 @@ import { css } from "@emotion/css"
 import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import type { PageVisitDatumSummaryByCourse } from "@/generated/api/types.generated"
 import useCoursePageVisitDatumSummary from "@/hooks/useCoursePageVisitDatumSummary"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
@@ -13,6 +12,16 @@ import { Disclosure, QueryResult, Table } from "@/shared-module/components"
 import { InstructionBox } from "../../CourseStatsPage"
 import StatsHeader from "../../StatsHeader"
 import NoDataMessage from "../NoDataMessage"
+
+const COLUMN_ID = {
+  VISIT_DATE: "visitDate",
+  UTM_SOURCE: "utmSource",
+  UTM_MEDIUM: "utmMedium",
+  UTM_CAMPAIGN: "utmCampaign",
+  UTM_TERM: "utmTerm",
+  UTM_CONTENT: "utmContent",
+  VISITORS: "visitors",
+} as const
 
 export interface DailyVisitCountsGroupedByUtmProps {
   courseId: string
@@ -87,22 +96,49 @@ const DailyVisitCountsGroupedByUtm: React.FC<
               >
                 <Table
                   caption={t("header-grouped-by-utm-tags")}
-                  density={DENSITY_COMPACT}
                   rows={aggregatedData}
                   rowKey={rowToGroupingKey}
                   columns={[
-                    { header: t("header-visit-date"), cell: (row) => row.visit_date },
-                    // oxlint-disable-next-line i18next/no-literal-string
-                    { header: "UTM Source", cell: (row) => row.utm_source },
-                    // oxlint-disable-next-line i18next/no-literal-string
-                    { header: "UTM Medium", cell: (row) => row.utm_medium },
-                    // oxlint-disable-next-line i18next/no-literal-string
-                    { header: "UTM Campaign", cell: (row) => row.utm_campaign },
-                    // oxlint-disable-next-line i18next/no-literal-string
-                    { header: "UTM Term", cell: (row) => row.utm_term },
-                    // oxlint-disable-next-line i18next/no-literal-string
-                    { header: "UTM Content", cell: (row) => row.utm_content },
-                    { header: t("header-number-of-visitors"), cell: (row) => row.num_visitors },
+                    {
+                      id: COLUMN_ID.VISIT_DATE,
+                      header: t("header-visit-date"),
+                      cell: ({ row }) => row.original.visit_date,
+                    },
+                    {
+                      id: COLUMN_ID.UTM_SOURCE,
+                      // oxlint-disable-next-line i18next/no-literal-string
+                      header: "UTM Source",
+                      cell: ({ row }) => row.original.utm_source,
+                    },
+                    {
+                      id: COLUMN_ID.UTM_MEDIUM,
+                      // oxlint-disable-next-line i18next/no-literal-string
+                      header: "UTM Medium",
+                      cell: ({ row }) => row.original.utm_medium,
+                    },
+                    {
+                      id: COLUMN_ID.UTM_CAMPAIGN,
+                      // oxlint-disable-next-line i18next/no-literal-string
+                      header: "UTM Campaign",
+                      cell: ({ row }) => row.original.utm_campaign,
+                    },
+                    {
+                      id: COLUMN_ID.UTM_TERM,
+                      // oxlint-disable-next-line i18next/no-literal-string
+                      header: "UTM Term",
+                      cell: ({ row }) => row.original.utm_term,
+                    },
+                    {
+                      id: COLUMN_ID.UTM_CONTENT,
+                      // oxlint-disable-next-line i18next/no-literal-string
+                      header: "UTM Content",
+                      cell: ({ row }) => row.original.utm_content,
+                    },
+                    {
+                      id: COLUMN_ID.VISITORS,
+                      header: t("header-number-of-visitors"),
+                      cell: ({ row }) => row.original.num_visitors,
+                    },
                   ]}
                 />
               </Disclosure>

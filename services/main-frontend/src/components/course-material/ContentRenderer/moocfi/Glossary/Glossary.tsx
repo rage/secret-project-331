@@ -8,6 +8,11 @@ import { useTranslation } from "react-i18next"
 import { getCourseMaterialGlossary } from "@/generated/course-material-api/sdk.generated"
 import { QueryResult, Table, pageTitleCss } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  TERM: "term",
+  DEFINITION: "definition",
+} as const
+
 interface Props {
   courseId: string
 }
@@ -40,14 +45,16 @@ const Glossary: React.FC<React.PropsWithChildren<Props>> = ({ courseId }) => {
         rowKey={(entry) => entry.id}
         columns={[
           {
+            id: COLUMN_ID.TERM,
             header: t("term"),
-            minWidth: "8rem",
-            cell: (entry) => entry.term,
+            cell: ({ row }) => row.original.term,
+            meta: { minWidth: "8rem" },
           },
           {
+            id: COLUMN_ID.DEFINITION,
             header: t("definition"),
-            grow: 1,
-            cell: (entry) => entry.definition,
+            cell: ({ row }) => row.original.definition,
+            meta: { grow: 1 },
           },
         ]}
       />

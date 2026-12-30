@@ -52,6 +52,9 @@ pub struct ExternalCreditTargetCode {
     pub last_listed_at: Option<DateTime<Utc>>,
     pub last_listing_error: Option<CreditRegistrationErrorCode>,
     pub consecutive_listing_failures: i32,
+    /// Sisu is not expected to compose a course unit attainment from this code's registrations, so
+    /// verify accepts the assessment item attainment as final.
+    pub completes_as_partial_attainment: bool,
 }
 
 /// Whether a completion of `tier` earns a code of `minimum_tier`. An untiered completion earns
@@ -94,6 +97,7 @@ impl ExternalCreditTargetCode {
             enrolment_link: self.enrolment_link.clone(),
             prerequisite_code_id: self.prerequisite_code_id,
             equivalent_course_codes: self.equivalent_course_codes.clone(),
+            completes_as_partial_attainment: self.completes_as_partial_attainment,
         }
     }
 }
@@ -115,6 +119,7 @@ pub struct ExternalCreditTargetCodeConfiguration {
     /// Must be a live code of the same target, and must not lead back to this one.
     pub prerequisite_code_id: Option<Uuid>,
     pub equivalent_course_codes: Vec<String>,
+    pub completes_as_partial_attainment: bool,
 }
 
 /// Adds a code to a target. A code the target already has fails with the
@@ -139,9 +144,10 @@ INSERT INTO external_credit_target_codes (
     enrolment_link,
     prerequisite_code_id,
     equivalent_course_codes,
-    name
+    name,
+    completes_as_partial_attainment
   )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING id
         "#,
         pkey_policy.into_uuid(),
@@ -154,6 +160,7 @@ RETURNING id
         configuration.prerequisite_code_id,
         &configuration.equivalent_course_codes,
         configuration.name,
+        configuration.completes_as_partial_attainment,
     )
     .fetch_one(conn)
     .await?;
@@ -176,7 +183,8 @@ SET uh_course_code = $2,
   enrolment_link = $6,
   prerequisite_code_id = $7,
   equivalent_course_codes = $8,
-  name = $9
+  name = $9,
+  completes_as_partial_attainment = $10
 WHERE id = $1
   AND deleted_at IS NULL
 RETURNING id
@@ -190,6 +198,7 @@ RETURNING id
         configuration.prerequisite_code_id,
         &configuration.equivalent_course_codes,
         configuration.name,
+        configuration.completes_as_partial_attainment,
     )
     .fetch_one(conn)
     .await?;
@@ -330,7 +339,8 @@ SELECT code.id,
   code.last_listing_attempted_at,
   code.last_listed_at,
   code.last_listing_error,
-  code.consecutive_listing_failures
+  code.consecutive_listing_failures,
+  code.completes_as_partial_attainment
 FROM external_credit_target_codes code
   JOIN external_credit_targets t ON t.id = code.external_credit_target_id
 WHERE code.deleted_at IS NULL
